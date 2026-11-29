@@ -9,7 +9,8 @@ target_transform=None, name=None)` takes the model to test first, as one of:
 
 - a model: anything with `fit(history)` and `predict(future_index)`, copied
   fresh before every case (through `clone_unfitted()` when it has one), even if
-  it can also be called;
+  it can also be called; with `fit(history, context)` it also receives
+  [what is known besides the history](tasks-and-forecasts.md#what-a-model-is-told-besides-the-history);
 - a list of scikit-learn steps ending in a regressor, such as
   `Pipeline([StandardScaler(), Ridge()], window_length=24)`, which becomes one
   scikit-learn pipeline; a scikit-learn pipeline you already have is taken as
@@ -40,10 +41,11 @@ and a pipeline with no model tests the last value, as
 `Pipeline(LastValueForecaster())` does. They will be removed in a later
 release.
 
-`.predict(history, future_index)` returns the model's Forecast for inspection.
-`history` may be a DataFrame, a Series, or a list or NumPy array (labelled 0, 1,
-2, ...), and `future_index` any sequence of the labels to forecast, such as
-`range(120, 132)` after 120 values.
+`.predict(history, future_index, context=None)` returns the model's Forecast for
+inspection. `history` may be a DataFrame, a Series, or a list or NumPy array
+(labelled 0, 1, 2, ...), `future_index` any sequence of the labels to forecast,
+such as `range(120, 132)` after 120 values, and `context` a dictionary such as
+`{"regime": "calm"}`.
 A model's `predict(future_index)` returns one value per requested step: a list
 or NumPy array (one column per series when there are several), a `Forecast`, a
 pandas `DataFrame` indexed by the requested dates with one column per series,

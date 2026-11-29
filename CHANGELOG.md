@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+- A model can now be told what you know besides the history: a dictionary
+  of values that are one value for a forecast rather than one per step, such
+  as a product's category, a setting or the market regime when the forecast
+  is made. A model whose `fit` takes a second argument,
+  `fit(self, history, context)`, receives it; models whose `fit` takes the
+  history alone are fitted as before, and the built-in models ignore it.
+  Give it with `cases_from_series(..., context=...)` (one dictionary for
+  every case, or a list with one per origin), `pipeline.predict(history,
+  future_index, context={...})` or `ForecastTask(history, future_index,
+  context={...})`; a `Pattern`'s `simulate` may return one for each series,
+  and its `attainable_by` model receives it too. The scorecard's built-in
+  rows tell the model nothing, so every score stays as it was.
+- A run records each case's context with its result: `result.metrics` has
+  one column per key, saved reports keep it, and `by=` and `cluster=` in
+  `compare` and `calibration` take a context key as they take a manifest
+  key. Context values must be text, numbers, True/False, None, or lists and
+  dictionaries of those; NumPy numbers become plain numbers.
+- `task.context`, which 1.16.1 still read as the history with a warning, is
+  now the dictionary. `context=` given a DataFrame and
+  no history, in `ForecastTask`, `Pipeline.predict` and
+  `check_shift_equivariance`, still means the history and warns.
+
 ## 1.16.1 — 2026-11-28
 
 - Made `Pipeline.run` the one call for testing a model. Its result now

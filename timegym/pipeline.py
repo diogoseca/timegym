@@ -8,7 +8,7 @@ from ._internal import (
     _renamed_keywords,
     _warn_deprecated,
 )
-from ._internal import _current_manifest
+from ._internal import _current_manifest, _context_was_history, _fit_model
 import dataclasses
 import inspect
 import secrets
@@ -34,6 +34,7 @@ from .diagnostics import (
     _metric_requests,
     _rebuild_checks,
     _rebuild_metrics,
+    _recorded_manifest,
 )
 from .reporting import CaseResult, DiagnosticResult, TestReport
 from .evaluation import EvaluatedCase, ForecastRun, _checked_name
@@ -172,6 +173,16 @@ def _ready_made(cases):
             raise ValueError(
                 f"cases[{position}].manifest['kind'] must be a nonempty string"
             )
+        context = getattr(case.task, "context", None)
+        if (
+            context
+            and "context" in case.manifest
+            and case.manifest["context"] != context
+        ):
+            raise ValueError(
+                f"cases[{position}].manifest['context'] is kept for case.task.context, what the model "
+                "is told; give your notes another name"
+            )
         seed = case.manifest.get("seed")
         if seed is not None:
             seed = nonnegative_int(seed, f"cases[{position}].manifest['seed']")
@@ -223,7 +234,7 @@ def _evaluate_case(
                 )
             ],
             metrics={},
-            manifest=case.manifest,
+            manifest=_recorded_manifest(case),
         )
     return forecast, result
 
@@ -336,6 +347,13 @@ class Pipeline:
     one of REDUCTIONS; neither setting changes native models. An optional
     ``target_transform`` is refitted on each history before the model and
     inverted on the forecast it returns.
+
+    A model whose ``fit`` takes a second argument, ``fit(self, history,
+    context)``, also receives each case's context: a dictionary of what is
+    known besides the history, such as a product's category, a setting or the
+    market regime when the forecast is made (see ``ForecastTask``). It is
+    passed by position, so the name is yours. A model whose ``fit`` takes the
+    history alone is fitted as before; the built-in models are, and ignore it.
 
     ``name`` names the model wherever a run shows it: ``Pipeline(model,
     name="Forest")`` titles the scorecard "Forest", heads the run's plots,
@@ -483,27 +501,31 @@ class Pipeline:
         """Rebuild allowlisted built-in models and target transforms without dynamic imports."""
         return cls(**pipeline_from_config(config))
 
-    @_renamed_keywords(context="history")
-    def predict(self, history, future_index):
+    @_context_was_history()
+    def predict(self, history, future_index, context=None):
         """Fit on the history and predict the supplied index, without future targets.
 
         ``history`` is the past: a DataFrame with one column per series, a
         Series, or a list or NumPy array, whose rows are labelled 0, 1, 2, ...
         ``future_index`` is any sequence of the labels to forecast; after a
         list of 120 values the next 12 steps are ``range(120, 132)``.
+        ``context`` is what is known besides the history, a dictionary such as
+        ``{"regime": "calm"}`` (see ``ForecastTask``); a model whose ``fit``
+        takes a second argument receives it there.
 
         A target transform is refitted on this history alone and the model sees
         only the transformed history. A forecast that meets its contract is
         inverted to the original scale; one that violates it is returned
         unchanged, so evaluation reports the model's fault, not the inversion's.
-        The old keyword ``context=`` still works and warns.
+        ``context=`` given the history and no ``history``, its old name, still
+        works and warns.
         """
         self._ask_for_a_model()
         history = _as_history(history)
         if not isinstance(future_index, pd.Index):
             future_index = pd.Index(future_index)
         # Share the public task contract, including unique target names.
-        task = ForecastTask(history=history, future_index=future_index)
+        task = ForecastTask(history=history, future_index=future_index, context=context)
         transform = None
         if self.target_transform is not None:
             transform = self.target_transform.clone_unfitted()
@@ -514,9 +536,10 @@ class Pipeline:
             task = ForecastTask(
                 history=transform.fit_transform(history.copy(deep=True)),
                 future_index=future_index,
+                context=task.context,
             )
         model = self._model(len(future_index))
-        model.fit(task.history.copy(deep=True))
+        _fit_model(model, task.history.copy(deep=True), task.context)
         forecast = _as_forecast(model.predict(future_index.copy()), task)
         if transform is not None and not forecast.validate(task):
             forecast = transform.inverse_transform(forecast)
@@ -731,7 +754,7 @@ class Pipeline:
             results = _evaluate_ready_made(
                 cases,
                 lambda position, case: self.predict(
-                    case.task.history, case.task.future_index
+                    case.task.history, case.task.future_index, case.task.context
                 ),
                 settings,
                 metrics,
@@ -752,7 +775,9 @@ class Pipeline:
                 case = scenario.generate(seed=case_seed)
                 forecast, result = _evaluate_case(
                     case,
-                    lambda c: self.predict(c.task.history, c.task.future_index),
+                    lambda c: self.predict(
+                        c.task.history, c.task.future_index, c.task.context
+                    ),
                     scenario.kind,
                     int(case_seed),
                     int(case_seed) + dependence_seed_offset,

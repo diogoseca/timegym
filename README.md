@@ -105,7 +105,11 @@ mine = Pipeline(RepeatLast())
 
 It makes the same forecasts as `LastValueForecaster`, so it gets the same
 scorecard. [Write and test a custom model](https://diogoseca.github.io/timegym/tutorials/02_custom_model/)
-adds several series, quantiles and a nearest-analogues forecaster.
+adds several series, quantiles and a nearest-analogues forecaster. When you
+know something besides the history that is one value per forecast, such as a
+product's category or the market regime, give `fit` a second argument,
+`fit(self, history, context)`: see
+[what a model is told besides the history](https://diogoseca.github.io/timegym/docs/api/tasks-and-forecasts/#what-a-model-is-told-besides-the-history).
 
 ### 3. Run it and look at the scorecard
 

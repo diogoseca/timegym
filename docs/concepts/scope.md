@@ -53,8 +53,9 @@ forecast of 70% came true about 70% of the time.
 
 ## The model never sees the future
 
-During a test the model gets two things: the history, and the dates it has to
-forecast. It never gets the values at those dates. TimeGym scores the forecast
+During a test the model gets the history and the dates it has to forecast,
+and, when its `fit` asks for it, the case's context: what you know besides the
+history. It never gets the values at those dates. TimeGym scores the forecast
 afterwards, against what happened and against the answer key. So inside a
 TimeGym test there is no data leakage: a model cannot use future values, even
 by accident.
@@ -68,7 +69,8 @@ What TimeGym cannot see is leakage in how you prepared your own data before
 the test. If a feature was computed with a window that reaches forward in
 time, values were scaled using the whole series, or irregular readings were
 put on a grid with a reading from after each step, the future has already
-leaked in, and no test here will notice.
+leaked in, and no test here will notice. The same goes for a context: a market
+regime labelled with hindsight tells the model how the period went.
 [Data preparation](../api/data-preparation.md#irregular-readings) shows how
 to put readings on a regular grid without that last leak.
 

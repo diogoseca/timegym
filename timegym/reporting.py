@@ -427,6 +427,12 @@ def _metrics_table(cases, metadata=None):
     if any(origin is not None for origin in origins):
         labels["origin"] = origins
     columns = {label: values for label, values in labels.items() if label not in names}
+    # What each case's model was told besides its history, one column per key, in the order first seen.
+    contexts = [case.manifest.get("context") for case in cases]
+    contexts = [context if isinstance(context, dict) else {} for context in contexts]
+    for key in dict.fromkeys(key for context in contexts for key in context):
+        column = f"context.{key}" if key in columns or key in names else key
+        columns[column] = [context.get(key) for context in contexts]
     scored = [all(_case_checks(case).values()) for case in cases]
     for name in names:
         columns[name] = [
@@ -496,7 +502,12 @@ class TestReport:
         has them too. Cases of your own data are labelled by ``kind``, the
         name they were cut under, and ``origin``, where their history ends; a
         report saved before runs recorded their labels gets ``kind`` and
-        ``seed``. One column per metric follows, in alphabetical order.
+        ``seed``. When the cases were told anything besides their history
+        (their context), one column per key of it comes next, such as
+        ``regime``, so ``report.metrics.groupby("regime")["mae"].mean()``
+        splits the errors by it; a key named like a label or a metric is
+        shown as ``context.<key>``. One column per metric follows, in
+        alphabetical order.
         A case that crashed or failed an output check is not scored, so its
         metrics are NaN, as in ``compare`` and the scorecard;
         ``case.metrics`` still holds any it recorded. The row label is the
@@ -710,7 +721,7 @@ class TestReport:
         ``compare_reports(report, baseline, metric="mae")``: the same paired
         test, the same table and the same arguments. ``baseline`` is a report,
         or a run, made on the same cases in the same order; ``by`` gives one
-        row per value of a manifest key, ``cluster`` names a manifest key whose
+        row per value of a manifest or context key, ``cluster`` names one whose
         cases move together, and lower is better unless
         ``higher_is_better=True``. To set several candidates against one
         baseline at once, use ``compare_reports([a, b], baseline, ...)``.

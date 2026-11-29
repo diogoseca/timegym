@@ -281,6 +281,11 @@ yours. The function returns a dict:
   given the history. This is the answer key.
 - `covariance` (optional): for steps to forecast that move together. Only the
   dependence check reads it; without it the steps count as independent.
+- `context` (optional): a dictionary the forecaster is told besides the
+  history, such as this series' season length. A model whose `fit` takes a
+  second argument receives it, and so does `attainable_by`; see
+  [What a model is told besides the history](tasks-and-forecasts.md#what-a-model-is-told-besides-the-history).
+  The ten built-in rows tell the model nothing.
 
 TimeGym cuts the history from the future and builds the case and its answer
 key. Before anything runs, the grid draws one series per cell and says what is
