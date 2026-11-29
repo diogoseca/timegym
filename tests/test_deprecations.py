@@ -243,9 +243,15 @@ def test_forecast_task_takes_history_and_still_its_old_name():
     task = ForecastTask(history, future)
     old = renamed_call("use ForecastTask(history=...)", ForecastTask, context=history, future_index=future)
     pd.testing.assert_frame_equal(old.history, task.history)
-    pd.testing.assert_frame_equal(renamed_call("use ForecastTask.history", getattr, task, "context"), history)
-    renamed_call("use ForecastTask.history", setattr, task, "context", history + 1)
-    pd.testing.assert_frame_equal(task.history, history + 1)
+    assert old.context == {}
+    # task.context, the history's old name until 1.16.1, is now what is known besides the history.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert task.context == {}
+        told = ForecastTask(history, future, context={"regime": "calm"})
+    assert told.context == {"regime": "calm"}
+    with pytest.raises(TypeError, match="context must be a dictionary"):
+        ForecastTask(history, future, context=history)
 
 
 def test_predict_metrics_and_the_shift_check_take_the_old_keyword():

@@ -8,7 +8,7 @@ from ._internal import (
     _has_complex_values,
     _levels,
 )
-from ._internal import _renamed_keywords, _old_name
+from ._internal import _checked_context, _context_was_history
 import hashlib
 import json
 from dataclasses import dataclass, field
@@ -139,18 +139,30 @@ def _describe_shift(k):
 
 
 # %% ../source/08_forecast_contracts.ipynb #08_forecast_contract-11
-@_renamed_keywords(context="history")
+@_context_was_history()
 @dataclass
 class ForecastTask:
     """The information a forecaster may observe at a single forecast origin.
 
     ``history`` is the past, one row per time step and one column per series, and
     ``future_index`` the labels of the steps to forecast, which begin after it ends.
-    ``context`` is the old name of ``history``; it still works and warns.
+
+    ``context`` is what is known besides the history: a dictionary of values that
+    are one value for this forecast rather than one per step, such as a product's
+    category, a setting, or the market regime when the forecast is made. A value
+    that changes from step to step belongs in the history. Its keys are text and
+    its values text, numbers, True/False, None, or lists and dictionaries of
+    those, so it can be saved with a report; NumPy numbers become plain numbers.
+    It is empty when nothing is given. A model whose ``fit`` takes a second
+    argument receives it there.
+
+    ``context=`` given a DataFrame and no history is the history's old name; it
+    still works and warns.
     """
 
     history: pd.DataFrame
     future_index: pd.Index
+    context: dict = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not isinstance(self.history, pd.DataFrame):
@@ -187,18 +199,7 @@ class ForecastTask:
             raise ValueError("history and future indexes must be comparable") from exc
         if not follows_history:
             raise ValueError("future index must begin after the history ends")
-
-    @property
-    def context(self) -> pd.DataFrame:
-        """The old name of ``history``; it still works and warns."""
-        _old_name("ForecastTask", "context", "history")
-        return self.history
-
-    @context.setter
-    def context(self, value) -> None:
-        """Set ``history`` by its old name, with a warning."""
-        _old_name("ForecastTask", "context", "history")
-        self.history = value
+        self.context = _checked_context(self.context)
 
     @property
     def target_names(self) -> tuple:
@@ -684,7 +685,9 @@ def _history_rows(origin, index: pd.Index) -> int:
     return rows
 
 
-def cases_from_series(series, origins, horizon, *, name="series", manifest=None):
+def cases_from_series(
+    series, origins, horizon, *, name="series", context=None, manifest=None
+):
     """Cut one series, or a table of series, into cases that end their history at different times.
 
     ``series`` is a pandas Series or a DataFrame with one column per series,
@@ -701,9 +704,17 @@ def cases_from_series(series, origins, horizon, *, name="series", manifest=None)
     ``kind`` (``name``), ``seed`` (None), ``origin`` (the last history label as
     text), ``history_length``, ``horizon``, ``target_names`` and
     ``series_sha256``, a fingerprint of the whole series, then the keys of
-    ``manifest``, which must not repeat those names. Missing values in a case's
-    history or future are refused, with the origin named, because TimeGym
-    does not fill them in for you.
+    ``manifest``, which must not repeat those names. The manifest is for you:
+    the model never sees it. Missing values in a case's history or future are
+    refused, with the origin named, because TimeGym does not fill them in for
+    you.
+
+    ``context`` is what each case's model is told besides its history, as in
+    ``ForecastTask``: one dictionary for every case, such as
+    ``{"exchange": "NYSE"}``, or a list with one dictionary per origin, in the
+    same order, such as the market regime at each origin. A run records it with
+    each case, so ``result.metrics`` shows it and ``compare(..., by=...)`` can
+    split the results by one of its keys.
     """
     if isinstance(series, pd.Series):
         history = series.to_frame(name=name if series.name is None else series.name)
@@ -753,9 +764,24 @@ def cases_from_series(series, origins, horizon, *, name="series", manifest=None)
         raise ValueError(
             f"manifest keys {clashes} are set by cases_from_series; use other names"
         )
+    if "context" in extra:
+        raise ValueError(
+            "manifest key 'context' is kept for what each case's model is told; pass context= instead"
+        )
+    if isinstance(context, (list, tuple)):
+        if len(context) != len(origins):
+            raise ValueError(
+                f"context has {len(context)} dictionaries for {len(origins)} origins; give one per "
+                "origin, in the same order, or one dictionary for every case"
+            )
+        contexts = [
+            _checked_context(entry, f"context[{i}]") for i, entry in enumerate(context)
+        ]
+    else:
+        contexts = [_checked_context(context)] * len(origins)
     fingerprint = _series_fingerprint(history)
     cases = []
-    for origin in origins:
+    for origin, case_context in zip(origins, contexts):
         rows = _history_rows(origin, index)
         n_future = len(index) - rows if horizon == "rest" else horizon
         if rows + n_future > len(index):
@@ -783,6 +809,8 @@ def cases_from_series(series, origins, horizon, *, name="series", manifest=None)
             **extra,
         }
         observed = history.iloc[rows : rows + n_future].copy()
-        task = ForecastTask(history.iloc[:rows].copy(), observed.index.copy())
+        task = ForecastTask(
+            history.iloc[:rows].copy(), observed.index.copy(), case_context
+        )
         cases.append(Case(task, observed, None, case_manifest))
     return cases

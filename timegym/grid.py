@@ -45,7 +45,11 @@ class Pattern:
     ``values`` for all ``history_length + horizon`` steps (one column per series
     when there are several), and the ``mean`` and ``variance`` of each step to
     forecast, given the history. An optional ``covariance`` is for future steps
-    that move together; without it they count as independent. ``rng`` is a
+    that move together; without it they count as independent. An optional
+    ``context`` is a dictionary the forecaster is told besides the history,
+    such as the season length of this series (see ``ForecastTask``): a model
+    whose ``fit`` takes a second argument receives it, and so does
+    ``attainable_by``. The built-in rows tell the forecaster nothing. ``rng`` is a
     NumPy random generator seeded by the scorecard and ``noise`` the column's
     standard deviation, which a pattern may use or ignore. TimeGym builds the
     case and its answer key from these. ``build(noise, history_length,
@@ -55,7 +59,7 @@ class Pattern:
     function may name them as it likes.
 
     ``attainable_by`` is a model of the generator's own family with every
-    numeric parameter unknown, with ``fit(history)`` and ``predict(future_index)``:
+    numeric parameter unknown, with ``fit(history)`` (or ``fit(history, context)``) and ``predict(future_index)``:
     a model object, copied fresh for each series, or a class or function that
     returns a fresh one. Its score on the row is the row's attainable score; a
     pattern without one (``None``) has none. ``fitted`` is its old name and still
@@ -190,14 +194,15 @@ class _Simulated:
         missing = [name for name in ("values", "mean", "variance") if name not in parts]
         unknown = sorted(
             str(name)
-            for name in set(parts) - {"values", "mean", "variance", "covariance"}
+            for name in set(parts)
+            - {"values", "mean", "variance", "covariance", "context"}
         )
         if missing or unknown:
             problems = ([f"no {', '.join(missing)}"] if missing else []) + (
                 [f"unknown {', '.join(unknown)}"] if unknown else []
             )
             raise ValueError(
-                f"{where} must return values, mean and variance (and optionally covariance); "
+                f"{where} must return values, mean and variance (and optionally covariance and context); "
                 f"got {'; '.join(problems)}"
             )
         values = np.asarray(parts["values"], dtype=float)
@@ -249,7 +254,11 @@ class _Simulated:
             "horizon": horizon,
             "noise": self.noise,
         }
-        return Case(ForecastTask(history, future), observed, answer_key, manifest)
+        try:
+            task = ForecastTask(history, future, parts.get("context"))
+        except (TypeError, ValueError) as error:
+            raise type(error)(f"{where}: {error}") from None
+        return Case(task, observed, answer_key, manifest)
 
 
 def _cycle_coefficients(period=16.0, damping=0.95):

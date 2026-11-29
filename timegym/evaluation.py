@@ -274,8 +274,9 @@ class ForecastRun:
 
         Its labels come first: the scorecard's ``pattern`` and ``noise``, or
         for scenarios you built their ``scenario``, then the ``seed``; for
-        your own data its name and where its history ends. One column per
-        metric follows. A case that
+        your own data its name and where its history ends; then one column
+        per key of what the cases were told besides their history (their
+        context), if anything. One column per metric follows. A case that
         crashed or failed an output check has NaN metrics. It reads only the
         metrics, so it works whether or not the run kept its data.
         """
@@ -328,7 +329,7 @@ class ForecastRun:
         It reads every forecast of a 0/1 outcome, such as rain or no rain, and
         what happened, so the run must keep its data (``keep_data=True``).
         ``bins`` splits the chances into that many bins of equal width;
-        ``cluster`` names a manifest key whose cases are resampled together,
+        ``cluster`` names a manifest or context key whose cases are resampled together,
         such as ``cluster="station"``; the slope's interval is at
         ``interval_level``, from bootstrap resamples drawn with ``seed``.
         ``calibration(observed, predicted)`` reads arrays instead.

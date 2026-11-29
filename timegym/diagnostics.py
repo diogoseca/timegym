@@ -785,6 +785,22 @@ def evaluate_forecast(
     )
 
 
+def _recorded_manifest(case):
+    """The case's manifest as its result records it: with ``context``, what the model was told, when it was told anything."""
+    manifest = dict(case.manifest)
+    context = getattr(
+        case.task, "context", None
+    )  # a task pickled before contexts existed has none
+    if context:
+        if "context" in manifest and manifest["context"] != context:
+            raise ValueError(
+                "the case manifest's key 'context' is kept for case.task.context, what the model is "
+                "told; give your notes another name"
+            )
+        manifest["context"] = context
+    return manifest
+
+
 def _evaluate_forecast(
     case,
     forecast,
@@ -802,7 +818,7 @@ def _evaluate_forecast(
         check_dependence=check_dependence, n_calibration=n_calibration, alpha=alpha
     )
     n_calibration, alpha = settings["n_calibration"], settings["alpha"]
-    manifest = dict(case.manifest)
+    manifest = _recorded_manifest(case)
     if (
         "schema_version" in manifest
     ):  # drawn from a TimeGym scenario: never guess its identity
@@ -1320,22 +1336,30 @@ def _same_cases(label, report, baseline):
 
 
 def _manifest_values(report, key, argument):
-    """Each case's value of manifest ``key``, which must be one plain value in every case."""
+    """Each case's value of ``key``, from its manifest or else its context, which must be one plain value in every case."""
     if key is None:
         return None
     if not isinstance(key, str) or not key:
         raise TypeError(
-            f"{argument} must be the name of a manifest key, such as {argument}='store'"
+            f"{argument} must be the name of a manifest or context key, such as {argument}='store'"
         )
     values = []
     for index, case in enumerate(report.cases):
         manifest = (
             case.manifest if key in case.manifest else _current_manifest(case.manifest)
         )
+        context = manifest.get("context")
+        context = context if isinstance(context, dict) else {}
+        if key not in manifest and key in context:
+            manifest = context
         if key not in manifest:
+            keys = (
+                ", ".join(map(repr, (k for k in case.manifest if k != "context")))
+                or "none"
+            )
             raise ValueError(
-                f"case {index} has no manifest key {key!r}, which {argument}={key!r} needs; "
-                f"its keys are {', '.join(map(repr, case.manifest)) or 'none'}"
+                f"case {index} has no manifest key {key!r}, nor a context key of that name, which {argument}={key!r} needs; "
+                f"its manifest keys are {keys} and its context keys {', '.join(map(repr, context)) or 'none'}"
             )
         value = manifest[key]
         if not (value is None or isinstance(value, (str, bool, int, float))):
@@ -1379,8 +1403,9 @@ def compare_reports(
     Each row says whether the candidate is ``"better"``, ``"worse"`` or shows
     ``"no clear difference"``, from a two-sided paired sign-flip test on the
     mean difference over the cases both reports scored. ``by`` names a
-    manifest key and gives one row per value, such as ``by="region"``.
-    ``cluster`` names a manifest key whose cases move together, such as
+    manifest key, or a key of the cases' context, and gives one row per value,
+    such as ``by="region"``. ``cluster`` names a manifest or context key
+    whose cases move together, such as
     ``cluster="store"`` for cases cut from one store's series: their signs flip
     together, so they count as one piece of evidence. A row is ``"too few to
     tell"`` when too few cases, or clusters, differ for any difference to
@@ -1852,8 +1877,8 @@ def calibration(
 
     The slope's interval, at ``interval_level``, comes from 2,000 bootstrap resamples
     with ``seed``. With a run each case is resampled whole, since its steps
-    move together; ``cluster`` names a manifest key whose cases are
-    resampled together, such as ``cluster="series"``. With arrays each value
+    move together; ``cluster`` names a manifest or context key whose cases
+    are resampled together, such as ``cluster="series"``. With arrays each value
     is resampled on its own, or ``cluster`` gives one label per value.
     ``level``, the old name of ``interval_level``, still works and warns.
     """

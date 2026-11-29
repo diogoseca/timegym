@@ -6,7 +6,7 @@ from .contracts import ForecastTask
 from .reporting import CHECKS, DiagnosticResult
 from .diagnostics import exception_evidence
 from .provenance import diagnostic_settings
-from ._internal import _renamed_keywords
+from ._internal import _context_was_history
 
 __all__ = ["check_shift_equivariance", "within", "dependence"]
 
@@ -14,25 +14,26 @@ __all__ = ["check_shift_equivariance", "within", "dependence"]
 
 
 # %% ../source/09_scores_and_diagnostics.ipynb #09_scores_and_diagno-43
-@_renamed_keywords(context="history")
+@_context_was_history()
 def check_shift_equivariance(
-    pipeline, history, future_index, *, shift=10.0, atol=1e-8, rtol=1e-7
+    pipeline, history, future_index, *, context=None, shift=10.0, atol=1e-8, rtol=1e-7
 ):
     """Check f(y+c)=f(y)+c for a model declaring location equivariance.
 
     The pipeline forecasts ``future_index`` from ``history`` and from the
-    history shifted by ``shift``. This property is not universal:
+    history shifted by ``shift``, telling both the same ``context`` (see
+    ``Pipeline.predict``). This property is not universal:
     regularization, clipping or absolute features may intentionally violate
-    it. Callers choose whether it applies to their model. The old keyword
-    ``context=`` still works and warns.
+    it. Callers choose whether it applies to their model. ``context=`` given
+    the history and no ``history``, its old name, still works and warns.
     """
     if not np.isfinite(shift) or shift == 0:
         raise ValueError("shift must be finite and nonzero")
     if not np.isfinite(atol) or not np.isfinite(rtol) or atol < 0 or rtol < 0:
         raise ValueError("atol and rtol must be finite and nonnegative")
     try:
-        original = pipeline.predict(history, future_index)
-        shifted = pipeline.predict(history + shift, future_index)
+        original = pipeline.predict(history, future_index, context)
+        shifted = pipeline.predict(history + shift, future_index, context)
         violations = original.validate(
             ForecastTask(history, future_index)
         ) + shifted.validate(ForecastTask(history + shift, future_index))
