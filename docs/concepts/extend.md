@@ -11,6 +11,7 @@ script.
 | scikit-learn regressor | `Pipeline(Ridge(), window_length=12)` | [Models and reductions](../api/models.md) |
 | Target transform | an object with `clone_unfitted()`, `fit_transform(history)` and `inverse_transform(forecast)` | [Data preparation](../api/data-preparation.md#reversible-target-transforms) |
 | Data | `cases_from_series(series, origins, horizon)` or `Case(...)`, then `pipeline.run(cases=...)` | [Tasks and forecasts](../api/tasks-and-forecasts.md#your-own-data) |
+| What a model is told besides the history | `fit(self, history, context)`, with `cases_from_series(..., context=...)` | [Tasks and forecasts](../api/tasks-and-forecasts.md#what-a-model-is-told-besides-the-history) |
 | Forecasts made elsewhere | `ForecastRun.from_forecasts(cases, forecasts)` | [Pipeline and reports](../api/pipeline.md) |
 | Metric | a function whose argument names say what it needs, passed with `metrics=` | [Metrics and diagnostics](../api/diagnostics.md#your-own-metrics) |
 | Output check | `within(lower, upper)`, or a function that returns True or a message, passed with `checks=` | [Metrics and diagnostics](../api/diagnostics.md#your-own-output-checks) |
@@ -107,6 +108,38 @@ result = Pipeline(LastValueForecaster()).run(cases=cases)
 
 To prepare readings taken at irregular times, see
 [Irregular readings](../api/data-preparation.md#irregular-readings).
+
+## What a model is told besides the history
+
+What is one value for a forecast rather than one per step, such as a category,
+a setting or the season, goes in the case's context: a dictionary beside the
+history. A model gets it when its `fit` takes a second argument; the built-in
+models ignore it.
+
+```python
+class SeasonAware:
+    def fit(self, history, context):
+        days = 3 if context["season"] == "wet" else 30  # rain comes in spells in the wet season
+        self.level = history.iloc[-days:].mean().item()
+        return self
+
+    def predict(self, future_index):
+        return [self.level] * len(future_index)
+
+
+seasons = cases_from_series(
+    rain,
+    origins=[60, 80, 100],
+    horizon=7,
+    name="rain",
+    context=[{"season": "dry"}, {"season": "wet"}, {"season": "wet"}],  # one per origin
+)
+by_season = Pipeline(SeasonAware()).run(cases=seasons)
+by_season.metrics.groupby("season")["mae"].mean()
+```
+
+[What a model is told besides the history](../api/tasks-and-forecasts.md#what-a-model-is-told-besides-the-history)
+says what a context may hold and which models it can help.
 
 ## Forecasts made elsewhere
 
