@@ -282,8 +282,8 @@ yours. The function returns a dict:
 - `covariance` (optional): for steps to forecast that move together. Only the
   dependence check reads it; without it the steps count as independent.
 - `context` (optional): a dictionary the forecaster is told besides the
-  history, such as this series' season length. A model whose `fit` takes a
-  second argument receives it, and so does `attainable_by`; see
+  history, such as this series' season length. A model whose `fit` has a
+  parameter named `context` receives it, and so does `attainable_by`; see
   [What a model is told besides the history](tasks-and-forecasts.md#what-a-model-is-told-besides-the-history).
   The ten built-in rows tell the model nothing.
 

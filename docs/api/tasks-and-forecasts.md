@@ -108,7 +108,8 @@ beside the history. A value that changes from step to step belongs in the
 history, but every column of the history is a series the model must forecast
 and is scored on, and it must be a number.
 
-A model receives the context when its `fit` takes a second argument:
+A model receives the context when its `fit` has a parameter named `context`
+after the history:
 
 ```python
 class RegimeModel:
@@ -121,9 +122,13 @@ class RegimeModel:
         return [self.level] * len(future_index)
 ```
 
-TimeGym passes it by position, so the name is yours. Each case gets its own
-copy, so a model may change it. A model whose `fit` takes the history alone is
-fitted as before, and so are the built-in models, which ignore the context.
+The name matters: TimeGym looks for `context` and passes it by that name, so
+`fit(self, history, context=None)` and `fit(self, history, *, context)` work
+too. Each case gets its own copy, so a model may change it. Any other model is
+fitted on the history alone, as before, and so are the built-in models, which
+ignore the context. That includes a model whose `fit` takes a second argument
+for something else, such as `fit(self, history, exog=None)`: it never receives
+the context there.
 
 Give each case its context when you cut your series: one dictionary for every
 case, or a list with one per origin, in the same order.

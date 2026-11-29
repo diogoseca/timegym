@@ -281,22 +281,37 @@ def _checked_context(context: Any, where: str = "context") -> dict:
     return checked
 
 
-def _takes_context(fit) -> bool:
-    """Whether a model's ``fit`` takes a second argument, which receives the context."""
+def _context_argument(fit) -> str | None:
+    """How a model's ``fit`` takes the context: ``"keyword"``, ``"position"``, or None when it does not.
+
+    Only a parameter named ``context``, after the first, receives it. A
+    ``fit(self, history, exog=None)`` written for something else is fitted on
+    the history alone, as before, and an older ``fit(self, context)``, where
+    ``context`` was the history's old name, still gets the history.
+    """
     try:
-        parameters = inspect.signature(fit).parameters.values()
+        parameters = list(inspect.signature(fit).parameters.values())
     except (TypeError, ValueError):
-        return False
-    positional = (
-        inspect.Parameter.POSITIONAL_ONLY,
-        inspect.Parameter.POSITIONAL_OR_KEYWORD,
-    )
-    return sum(parameter.kind in positional for parameter in parameters) >= 2
+        return None
+    for place, parameter in enumerate(parameters[1:], start=1):
+        if parameter.name != "context":
+            continue
+        if parameter.kind is inspect.Parameter.POSITIONAL_ONLY:
+            return "position" if place == 1 else None
+        if parameter.kind in (
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        ):
+            return "keyword"
+    return None
 
 
 def _fit_model(model, history, context) -> None:
-    """Fit a model on the history, and give it a copy of the context too when its ``fit`` takes a second argument."""
-    if _takes_context(model.fit):
+    """Fit a model on the history, and give it a copy of the context too when its ``fit`` has a ``context`` parameter."""
+    taken = _context_argument(model.fit)
+    if taken == "keyword":
+        model.fit(history, context=copy.deepcopy(context))
+    elif taken == "position":
         model.fit(history, copy.deepcopy(context))
     else:
         model.fit(history)

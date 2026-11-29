@@ -1,4 +1,4 @@
-"""What a forecaster is told besides the history: a dictionary on each case, given to fit as its second argument."""
+"""What a forecaster is told besides the history: a dictionary on each case, given to a fit parameter named context."""
 
 import warnings
 
@@ -74,6 +74,45 @@ class TakesStarArgs(Recorder):
         CALLS.append(("args", len(args)))
 
 
+class TakesContextByKeywordOnly(Recorder):
+    def fit(self, history, *, context):
+        CALLS.append(("context", context))
+
+
+class TakesContextByPositionOnly(Recorder):
+    def fit(self, history, context, /):
+        CALLS.append(("context", context))
+
+
+class TakesContextAfterSomethingElse(Recorder):
+    def fit(self, history, exog=None, context=None):
+        CALLS.append(("exog and context", exog, context))
+
+
+class TakesSomethingElse(Recorder):
+    """A model written before 1.17: its optional second argument is not the context."""
+
+    def fit(self, history, exog=None):
+        CALLS.append(("exog", exog))
+
+
+class TakesSomethingElseByKeyword(Recorder):
+    def fit(self, history, **options):
+        CALLS.append(("options", options))
+
+
+class NamesTheHistoryContext(Recorder):
+    """A model written before 1.16.1, when the history was called context."""
+
+    def fit(self, context):
+        CALLS.append(("history", type(context).__name__))
+
+
+class NamesTheHistoryContextAndTakesMore(Recorder):
+    def fit(self, context, exog=None):
+        CALLS.append(("history and exog", type(context).__name__, exog))
+
+
 def regime_cases():
     return cases_from_series(
         prices(),
@@ -110,20 +149,44 @@ def test_a_context_must_be_plain_text_numbers_and_lists(context, error, message)
         ForecastTask(pd.DataFrame({"y": [1.0, 2.0]}), pd.RangeIndex(2, 4), context)
 
 
-def test_fit_gets_the_context_only_when_it_takes_a_second_argument(calls):
+def test_fit_gets_the_context_only_in_a_parameter_named_context(calls):
     history, future = pd.DataFrame({"y": np.arange(10.0)}), range(10, 12)
+    told = {"region": "north"}
     for model, expected in [
         (TakesHistoryOnly, [("history only",)]),
-        (TakesContext, [("context", {"region": "north"})]),
-        (TakesContextOptionally, [("context", {"region": "north"})]),
+        (TakesContext, [("context", told)]),
+        (TakesContextOptionally, [("context", told)]),
+        (TakesContextByKeywordOnly, [("context", told)]),
+        (TakesContextByPositionOnly, [("context", told)]),
+        (TakesContextAfterSomethingElse, [("exog and context", None, told)]),
         (TakesStarArgs, [("args", 1)]),
+        (TakesSomethingElse, [("exog", None)]),
+        (TakesSomethingElseByKeyword, [("options", {})]),
+        (NamesTheHistoryContext, [("history", "DataFrame")]),
+        (NamesTheHistoryContextAndTakesMore, [("history and exog", "DataFrame", None)]),
     ]:
         calls.clear()
-        Pipeline(model()).predict(history, future, context={"region": "north"})
+        Pipeline(model()).predict(history, future, context=told)
         assert calls == expected, model.__name__
     calls.clear()
     Pipeline(TakesContext()).predict(history, future)
     assert calls == [("context", {})]
+
+
+def test_a_second_argument_for_something_else_keeps_its_default(calls):
+    """A model with fit(self, history, exog=None) is fitted as it was before contexts existed."""
+    cases = cases_from_series(prices(), ["2020-03-31", "2021-06-30"], horizon=5)
+    told = cases_from_series(prices(), ["2020-03-31", "2021-06-30"], horizon=5, context={"exchange": "NYSE"})
+    for given in (cases, told):
+        calls.clear()
+        Pipeline(TakesSomethingElse()).run(cases=given)
+        assert calls == [("exog", None)] * 2
+    calls.clear()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        check_shift_equivariance(Pipeline(TakesSomethingElse()), pd.DataFrame({"y": np.arange(10.0)}), range(10, 12),
+                                 context={"exchange": "NYSE"})
+    assert calls == [("exog", None)] * 2
 
 
 def test_a_model_gets_a_copy_it_may_change(calls):

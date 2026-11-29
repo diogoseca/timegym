@@ -48,7 +48,7 @@ class Pattern:
     that move together; without it they count as independent. An optional
     ``context`` is a dictionary the forecaster is told besides the history,
     such as the season length of this series (see ``ForecastTask``): a model
-    whose ``fit`` takes a second argument receives it, and so does
+    whose ``fit`` has a parameter named ``context`` receives it, and so does
     ``attainable_by``. The built-in rows tell the forecaster nothing. ``rng`` is a
     NumPy random generator seeded by the scorecard and ``noise`` the column's
     standard deviation, which a pattern may use or ignore. TimeGym builds the

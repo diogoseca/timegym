@@ -348,12 +348,13 @@ class Pipeline:
     ``target_transform`` is refitted on each history before the model and
     inverted on the forecast it returns.
 
-    A model whose ``fit`` takes a second argument, ``fit(self, history,
-    context)``, also receives each case's context: a dictionary of what is
-    known besides the history, such as a product's category, a setting or the
-    market regime when the forecast is made (see ``ForecastTask``). It is
-    passed by position, so the name is yours. A model whose ``fit`` takes the
-    history alone is fitted as before; the built-in models are, and ignore it.
+    A model whose ``fit`` has a parameter named ``context`` after the
+    history, ``fit(self, history, context)``, also receives each case's
+    context: a dictionary of what is known besides the history, such as a
+    product's category, a setting or the market regime when the forecast is
+    made (see ``ForecastTask``). Any other model is fitted on the history
+    alone, as before, even when its ``fit`` takes a second argument for
+    something else; the built-in models are, and ignore it.
 
     ``name`` names the model wherever a run shows it: ``Pipeline(model,
     name="Forest")`` titles the scorecard "Forest", heads the run's plots,
@@ -511,7 +512,7 @@ class Pipeline:
         list of 120 values the next 12 steps are ``range(120, 132)``.
         ``context`` is what is known besides the history, a dictionary such as
         ``{"regime": "calm"}`` (see ``ForecastTask``); a model whose ``fit``
-        takes a second argument receives it there.
+        has a parameter named ``context`` receives it there.
 
         A target transform is refitted on this history alone and the model sees
         only the transformed history. A forecast that meets its contract is

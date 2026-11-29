@@ -5,9 +5,11 @@
 - A model can now be told what you know besides the history: a dictionary
   of values that are one value for a forecast rather than one per step, such
   as a product's category, a setting or the market regime when the forecast
-  is made. A model whose `fit` takes a second argument,
-  `fit(self, history, context)`, receives it; models whose `fit` takes the
-  history alone are fitted as before, and the built-in models ignore it.
+  is made. A model whose `fit` has a parameter named `context` after the
+  history, `fit(self, history, context)`, receives it; every other model is
+  fitted on the history alone as before, including one whose `fit` takes a
+  second argument for something else, such as `fit(self, history,
+  exog=None)`. The built-in models ignore it.
   Give it with `cases_from_series(..., context=...)` (one dictionary for
   every case, or a list with one per origin), `pipeline.predict(history,
   future_index, context={...})` or `ForecastTask(history, future_index,
