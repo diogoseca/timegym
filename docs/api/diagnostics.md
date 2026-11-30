@@ -296,7 +296,7 @@ known to be correct, which gives a Monte Carlo p-value, and returns a frozen
 `RankAlarm` with `observed`, `p_value`, `status`, `threshold`, `rank`, `n` and
 `alpha`:
 
-```
+```text
 p_value = (1 + number of calibration values >= observed) / (n + 1)
 ```
 

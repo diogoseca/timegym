@@ -462,7 +462,7 @@ statistic is the mean of `d`. It flips the sign of each difference at random
 [`rank_alarm`](diagnostics.md#statistical-and-metamorphic-diagnostics), a
 one-sided p-value for a mean above zero:
 
-```
+```text
 p = (1 + number of flipped means >= observed mean) / 10,000
 ```
 
