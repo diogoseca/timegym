@@ -135,6 +135,60 @@ Never replace an existing version's package files or move its tag. A code or
 packaging correction requires a new fix counter. A manually dispatched release
 must select a version tag; branch dispatches do not publish.
 
+## The documentation site
+
+The site at <https://diogoseca.github.io/timegym/> documents the latest
+release, the version `pip install timegym` installs, and its header shows that
+version number. `pages.yml` publishes it after every merge into `main`, after
+every successful run of `release.yml`, and when you open **Actions → docs site →
+Run workflow**. Each run picks the pages to publish:
+
+- `main`'s pages, when the package code on `main` (`timegym/`) is the code of
+  the latest release. A correction to the pages then goes live as soon as it is
+  merged.
+- Otherwise the pages of the latest release's tag, because `main` already
+  describes changes that are not on PyPI. The newer pages go live when the next
+  release is published.
+
+The latest release is the newest published GitHub release, which `release.yml`
+publishes after PyPI. The `documentation` job in `checks.yml` still builds
+`main`'s pages in every pull request, so they are checked before they are
+merged.
+
+Each page also has a Markdown copy at its address followed by `index.html.md`.
+`llms.txt` lists those copies, and `llms-full.txt` holds the core pages in one
+file; the build fails if `llms-full.txt` grows past 400,000 characters (about
+100,000 tokens). The research and maintainer pages (`paper/`, `experiments/`,
+`tools/`, `source/` and `docs/images/`) stay readable at their addresses but are
+kept out of search engines, the sitemap and the site search; the list is
+`UNLISTED` in `tools/docs_hooks.py`.
+
+### Search engines
+
+A project site under `github.io` cannot have a `robots.txt` of its own, so
+search engines learn about its sitemap only when the owner submits it. Once:
+
+1. In [Google Search Console](https://search.google.com/search-console), add a
+   **URL prefix** property for `https://diogoseca.github.io/timegym/` and choose
+   the **HTML tag** method. Copy the tag's `content` value into `mkdocs.yml`:
+
+   ```yaml
+   extra:
+     site_verification:
+       google-site-verification: "the value Google gives"
+   ```
+
+2. Merge that change. The tag reaches the home page with the next publication
+   of `main`'s pages: at once if `main` has no unreleased package changes,
+   otherwise with the next release. Then click **Verify**, open **Sitemaps** and
+   submit `sitemap.xml`.
+3. In [Bing Webmaster Tools](https://www.bing.com/webmasters), import the site
+   from Google Search Console, or add it and put Bing's tag in the same place as
+   `msvalidate.01: "the value Bing gives"`.
+
+Keep the tags in `mkdocs.yml` afterwards: both services check them again from
+time to time.
+
 ## Automatic Python compatibility proposals
 
 Every Monday at 07:23 UTC, or on manual dispatch, `python-compatibility.yml`
