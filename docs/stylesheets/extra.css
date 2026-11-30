@@ -27,6 +27,14 @@
   object-fit: contain;
 }
 
+/* Links in running text are underlined, so they do not rely on colour alone. */
+.md-typeset :is(p, li, td, dd, figcaption) a:not(.headerlink),
+.jupyter-wrapper .jp-RenderedHTMLCommon :is(p, li, td) a:is(:link, :visited) {
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 0.15em;
+}
+
 /* The header names the version these pages document. */
 .md-header__version {
   margin-left: 0.3em;
@@ -40,3 +48,16 @@
   font-size: 0.75rem;
 }
 
+/* On phones, notebook prompts (In [1]:, Out[1]:) and nested padding take a
+   quarter of the width: give it to the code, the tables and the plots. */
+@media screen and (max-width: 44.984375em) {
+  .md-typeset .jupyter-wrapper .jp-Cell .jp-Cell-inputWrapper .jp-InputPrompt,
+  .md-typeset .jupyter-wrapper .jp-OutputPrompt {
+    display: none;
+  }
+  .md-typeset .jupyter-wrapper .jp-Notebook,
+  .md-typeset .jupyter-wrapper .jp-Cell .jp-Cell {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
