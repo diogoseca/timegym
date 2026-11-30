@@ -1,13 +1,50 @@
 {#-
-  Page head additions, filled in by tools/docs_hooks.py: the stylesheets that
-  notebook pages share.
+  Page head additions, filled in by tools/docs_hooks.py: a descriptive home page
+  title, link-preview (Open Graph) tags, noindex for research and maintainer
+  pages, the notebook stylesheets and search engine ownership tags.
 -#}
 {% extends "base.html" %}
 
+{% block htmltitle %}
+  {% if page and page.is_homepage and config.extra.home_title %}
+    <title>{{ config.extra.home_title | e }}</title>
+  {% else %}
+    {{ super() }}
+  {% endif %}
+{% endblock %}
+
 {% block extrahead %}
   {% if page %}
+    {% if page.meta.robots %}
+      <meta name="robots" content="{{ page.meta.robots }}">
+    {% endif %}
+    {% if page.is_homepage and config.extra.home_title %}
+      {% set title = config.extra.home_title %}
+    {% else %}
+      {% set title = (page.meta.title or (page.title | e)) ~ " - " ~ config.site_name %}
+    {% endif %}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ config.site_name }}">
+    <meta property="og:title" content="{{ title | striptags | e }}">
+    <meta property="og:description" content="{{ page.meta.description or (config.site_description | e) }}">
+    {% if page.canonical_url %}
+      <meta property="og:url" content="{{ page.canonical_url }}">
+    {% endif %}
+    {% set image = config.extra.social_image %}
+    {% if image and image.path %}
+      <meta property="og:image" content="{{ config.site_url }}{{ image.path }}">
+      {% if image.alt %}
+        <meta property="og:image:alt" content="{{ image.alt | e }}">
+      {% endif %}
+      <meta name="twitter:card" content="summary_large_image">
+    {% endif %}
     {% for href in page.meta.stylesheets or [] %}
       <link rel="stylesheet" href="{{ href }}">
     {% endfor %}
+    {% if page.is_homepage %}
+      {% for name, content in (config.extra.site_verification or {}).items() %}
+        <meta name="{{ name | e }}" content="{{ content | e }}">
+      {% endfor %}
+    {% endif %}
   {% endif %}
 {% endblock %}

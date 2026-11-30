@@ -6,12 +6,17 @@ Rendered notebooks keep their repository-relative links, so the hook also
 points those links at the built pages, or at GitHub for files the site does not
 render. Pages that moved keep their old URLs as small redirect pages.
 
-The hook also lightens the pages:
+The hook also finishes each page for readers and machines:
+- every page gets a title that matches its heading and a description taken from
+  its first paragraph, which the theme override turns into meta and link-preview
+  tags;
 - notebook pages link their stylesheets instead of repeating them, serve plots as
   PNG files with alt text, offer Download and Open in Colab links, and keep
   prompts and copy-button text out of the search index;
 - pictures below the first one load when scrolled to, and the notebook plugin's
-  MathJax loader stays only on pages with maths.
+  MathJax loader stays only on pages with maths;
+- research and maintainer pages (UNLISTED) stay readable but are kept out of
+  search engines, the sitemap and the site search.
 """
 from __future__ import annotations
 
@@ -170,6 +175,7 @@ def on_page_content(html, page, config, files):
     html = lazy_images(html)
     if has_maths(html):
         _BUILD.maths.add(page.url)
+    finish_page(html, page, config)
     return html
 
 
@@ -248,6 +254,19 @@ def package_version(root):
     match = re.search(r'^__version__ = "([^"]+)"$', init.read_text(encoding="utf-8"), re.M)
     return match.group(1) if match else None
 
+
+# Research and maintainer pages: readable at their addresses and linked where they
+# are needed, but kept out of search engines, the sitemap and the site search.
+UNLISTED = ("paper/", "experiments/", "tools/", "source/", "docs/images/")
+
+# Descriptions for pages whose first paragraph does not summarise them.
+DESCRIPTIONS = {
+    "CHANGELOG.md": "What changed in each TimeGym release, newest first.",
+    "docs/release.md": (
+        "How TimeGym versions are numbered and released, which Python versions it "
+        "supports, and which version the documentation site describes."
+    ),
+}
 
 # ---------------------------------------------------------------------------
 # Notebook pages
@@ -433,7 +452,7 @@ def on_post_page(output, page, config):
 
 
 # ---------------------------------------------------------------------------
-# Every page: pictures load as they scroll into view
+# Every page: title, description, search and sitemap, lazy images
 
 
 _IMG = re.compile(r"<img\b[^>]*>")
@@ -461,6 +480,156 @@ def lazy_images(html):
     return _IMG.sub(lazy, html)
 
 
+def finish_page(html, page, config):
+    """Set the page's title, description and indexing."""
+    src = page.file.src_uri
+    if src.startswith(UNLISTED):
+        page.meta["robots"] = "noindex"
+        page.meta["search"] = {"exclude": True}
+    tree = parse_html(html)
+    heading = next(tree.find("h1"), None)
+    title = plain_text(heading) if heading is not None else page.title
+    if title and title != page.title and "title" not in page.meta:
+        page.meta["title"] = html_text.escape(title, quote=False)
+    if page.is_homepage:
+        description = config.get("site_description")
+    else:
+        description = page.meta.get("description") or DESCRIPTIONS.get(src) or summary(tree)
+    if description:
+        page.meta["description"] = html_text.escape(description)
+
+
+def summary(tree, limit=160):
+    """The page's first real paragraph, cut to about a search snippet's length."""
+    started = False
+    for element in tree.iter():
+        if element.tag == "h1":
+            started = True
+        if not started or element.tag != "p" or element.inside(_NOT_SUMMARY):
+            continue
+        text = re.sub(r"^In short\.\s*", "", plain_text(element))
+        if len(text) < 40 or text.endswith(":"):
+            continue
+        if len(text) <= limit:
+            return text
+        cut = text[:limit]
+        end = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
+        if end >= 70:
+            return cut[:end + 1]
+        return cut.rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return None
+
+
+_NOT_SUMMARY = {"table", "li", "blockquote", "details", "admonition", "notebook-links",
+                "doc-signature", "jp-OutputArea"}
+
+
+# ---------------------------------------------------------------------------
+# A small HTML tree, for the pages' titles and descriptions
+
+
+_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+         "param", "source", "track", "wbr"}
+
+
+class _Element:
+    __slots__ = ("tag", "attrs", "children", "parent")
+
+    def __init__(self, tag, attrs=None, parent=None):
+        self.tag, self.attrs, self.children, self.parent = tag, attrs or {}, [], parent
+
+    @property
+    def classes(self):
+        return set((self.attrs.get("class") or "").split())
+
+    def iter(self):
+        yield self
+        for child in self.children:
+            if isinstance(child, _Element):
+                yield from child.iter()
+
+    def find(self, tag):
+        return (element for element in self.iter() if element.tag == tag)
+
+    def inside(self, names):
+        """Whether this element or an ancestor has one of these tags or classes."""
+        element = self
+        while element is not None:
+            if element.tag in names or element.classes & names:
+                return True
+            element = element.parent
+        return False
+
+
+class _TreeBuilder(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.root = self.current = _Element("root")
+
+    def handle_starttag(self, tag, attrs):
+        element = _Element(tag, {name: value or "" for name, value in attrs}, self.current)
+        self.current.children.append(element)
+        if tag not in _VOID:
+            self.current = element
+
+    def handle_startendtag(self, tag, attrs):
+        self.current.children.append(
+            _Element(tag, {name: value or "" for name, value in attrs}, self.current))
+
+    def handle_endtag(self, tag):
+        element = self.current
+        while element is not self.root and element.tag != tag:
+            element = element.parent
+        if element is not self.root:
+            self.current = element.parent
+
+    def handle_data(self, data):
+        self.current.children.append(data)
+
+
+def parse_html(source):
+    builder = _TreeBuilder()
+    builder.feed(source)
+    builder.close()
+    return builder.root
+
+
+# Page furniture that is not content: permalink signs, notebook prompts and the
+# hidden copies the copy buttons read.
+_SKIP_TAGS = {"script", "style", "svg", "button", "template", "noscript", "link", "meta", "input"}
+_SKIP_CLASSES = {"headerlink", "anchor-link", "jp-InputPrompt", "jp-OutputPrompt",
+                 "zeroclipboard-container", "clipboard-copy-txt", "jp-Collapser"}
+_BLOCKS = {"p", "div", "section", "article", "pre", "ul", "ol", "li", "table", "thead", "tbody",
+           "tfoot", "tr", "th", "td", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "hr",
+           "dl", "dt", "dd", "details", "summary", "figure", "figcaption", "main", "header",
+           "footer", "nav", "aside", "caption"}
+
+
+def _skipped(element):
+    return (element.tag in _SKIP_TAGS or bool(element.classes & _SKIP_CLASSES)
+            or "hidden" in element.attrs)
+
+
+def plain_text_raw(element):
+    """The visible text of an element as written, for code blocks."""
+    parts = []
+
+    def walk(node):
+        for child in node.children:
+            if isinstance(child, str):
+                parts.append(child)
+            elif not _skipped(child):
+                walk(child)
+
+    walk(element)
+    return "".join(parts)
+
+
+def plain_text(element):
+    """The visible text of an element, with spaces collapsed."""
+    return re.sub(r"\s+", " ", plain_text_raw(element)).strip()
+
+
 # ---------------------------------------------------------------------------
 # After the build: shared files
 
@@ -474,3 +643,6 @@ def write_build_files(site, base, config):
         target = site / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+    image = ((config.get("extra") or {}).get("social_image") or {}).get("path")
+    if image and not (site / image).is_file():
+        raise PluginError(f"The link-preview picture is not in the built site: {image}")
