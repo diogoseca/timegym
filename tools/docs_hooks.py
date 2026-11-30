@@ -6,7 +6,7 @@ Rendered notebooks keep their repository-relative links, so the hook also
 points those links at the built pages, or at GitHub for files the site does not
 render. Pages that moved keep their old URLs as small redirect pages.
 
-The hook also finishes each page for readers and machines:
+The hook also finishes each page for people and for programs that read it:
 - every page gets a title that matches its heading and a description taken from
   its first paragraph, which the theme override turns into meta and link-preview
   tags;
