@@ -15,6 +15,8 @@ from pathlib import Path
 import re
 import subprocess
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 FEATURE, FIX = 'feature', 'fix'
 VERSION = re.compile(r'__version__ = "(\d+)\.(\d+)\.(\d+)"')
@@ -80,8 +82,12 @@ def apply(root: Path, version: str, released: date, prs: list[dict]) -> None:
     citation = root / 'CITATION.cff'
     text = re.sub(r'^version: .*$', f'version: {version}', citation.read_text(), flags=re.M)
     text = re.sub(r'^date-released: .*$', f'date-released: {released.isoformat()}', text, flags=re.M)
-    # A previous version DOI cannot identify this new version.
-    text = re.sub(r'^doi: .*\n', '', text, flags=re.M)
+    # The concept DOI, also listed under identifiers, names every version and
+    # stays. Any other root DOI is a previous version's and cannot identify this one.
+    concept = {str(item.get('value')) for item in yaml.safe_load(text).get('identifiers') or []
+               if item.get('type') == 'doi'}
+    text = re.sub(r'^doi: (\S+)\n', lambda match: match.group(0) if match.group(1).strip('"\'') in concept else '',
+                  text, flags=re.M)
     citation.write_text(text)
     changelog = root / 'CHANGELOG.md'
     text, notes = release_notes(changelog.read_text(), prs)
