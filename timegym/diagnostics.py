@@ -2268,12 +2268,34 @@ def _run_bands(run):
     return records, sum(left_out.values())
 
 
+def _band_shares(counts):
+    """The shares ``below``, ``inside`` and ``above`` a band, from ``(values, below, above)`` counts on the last axis."""
+    values, below, above = np.moveaxis(np.asarray(counts, dtype=float), -1, 0)
+    return {
+        "below": below / values,
+        "inside": (values - below - above) / values,
+        "above": above / values,
+    }
+
+
+def _resampled_sums(sums, rng, batch=100):
+    """``sums``, one row per unit, summed over each of 2,000 resamples of whole units, a batch at a time."""
+    return np.concatenate(
+        [
+            _resampled_counts(
+                rng, len(sums), min(batch, _CALIBRATION_RESAMPLES - first)
+            )
+            @ sums
+            for first in range(0, _CALIBRATION_RESAMPLES, batch)
+        ]
+    )
+
+
 def _coverage_verdict(row):
     """Read a row's intervals against the shares its band promises; see ``coverage``."""
 
-    def side(
-        name, promised
-    ):  # 1: more than promised, -1: fewer, 0: the interval holds the promise
+    def side(name, promised):
+        """1 when the share's interval lies above what the band promises, -1 when below, else 0."""
         low, high = row[f"{name}_low"], row[f"{name}_high"]
         return 1 if low > promised else -1 if high < promised else 0
 
@@ -2332,98 +2354,58 @@ def coverage(run, *, by=None, cluster=None, interval_level=0.95, seed=0):
     rows = []
     for group in dict.fromkeys(group_of(record[0]) for record in records):
         mine = [record for record in records if group_of(record[0]) == group]
-        bands = sorted(
-            {(lower, upper) for _, lower, upper, *_ in mine},
+        # The widest band first: the one the interval_coverage metric reads.
+        for lower, upper in sorted(
+            {record[1:3] for record in mine},
             key=lambda band: (band[0] - band[1], band[0]),
-        )
-        for lower, upper in bands:
+        ):
             chosen = [record for record in mine if record[1:3] == (lower, upper)]
-            sums = {}  # each unit's values, values below and values above
-            for index, _, _, values, below, above in chosen:
-                sums[unit_of(index)] = sums.get(unit_of(index), np.zeros(3)) + (
-                    values,
-                    below,
-                    above,
-                )
-            sums = np.array(list(sums.values()))
-            total, below, above = sums.sum(axis=0)
+            units = {}  # each unit's values, values below and values above
+            for index, _, _, *counts in chosen:
+                units[unit_of(index)] = units.get(unit_of(index), 0) + np.array(counts)
+            sums = np.array(list(units.values()))
             row = {
                 "group": group,
                 "level": round(upper - lower, 12),
                 "lower": lower,
                 "upper": upper,
-                "values": int(total),
+                "values": int(sums[:, 0].sum()),
                 "cases": len(chosen),
                 "clusters": len(sums),
-                "below": below / total,
-                "inside": (total - below - above) / total,
-                "above": above / total,
             }
-            ends = dict.fromkeys(
-                [
-                    "below_low",
-                    "below_high",
-                    "inside_low",
-                    "inside_high",
-                    "above_low",
-                    "above_high",
-                ],
-                np.nan,
+            row.update(
+                (name, float(share))
+                for name, share in _band_shares(sums.sum(axis=0)).items()
             )
-            if len(sums) >= needed:
-                rng = np.random.default_rng(seed)
-                drawn = np.concatenate(
-                    [
-                        _resampled_counts(
-                            rng, len(sums), min(100, _CALIBRATION_RESAMPLES - first)
-                        )
-                        @ sums
-                        for first in range(0, _CALIBRATION_RESAMPLES, 100)
-                    ]
-                )
-                shares = {
-                    "below": drawn[:, 1] / drawn[:, 0],
-                    "above": drawn[:, 2] / drawn[:, 0],
-                }
-                shares["inside"] = (drawn[:, 0] - drawn[:, 1] - drawn[:, 2]) / drawn[
-                    :, 0
-                ]
-                for name, values in shares.items():
-                    ends[f"{name}_low"], ends[f"{name}_high"] = (
-                        float(value) for value in np.quantile(values, [tail, 1 - tail])
+            for name in ("below", "inside", "above"):
+                row[f"{name}_low"] = row[f"{name}_high"] = np.nan
+            if len(sums) < needed:
+                row["verdict"] = "too few to tell"
+            else:
+                for name, shares in _band_shares(
+                    _resampled_sums(sums, np.random.default_rng(seed))
+                ).items():
+                    row[f"{name}_low"], row[f"{name}_high"] = (
+                        float(end) for end in np.quantile(shares, [tail, 1 - tail])
                     )
-            row.update(ends)
-            row["verdict"] = (
-                _coverage_verdict(row) if len(sums) >= needed else "too few to tell"
-            )
+                row["verdict"] = _coverage_verdict(row)
             rows.append(row)
-    table = pd.DataFrame(rows)
+    metric_names = {name for case in report.cases for name in case.metrics}
     labels = _metrics_table(report.cases, report.metadata)
-    labels = labels[
-        [
-            column
-            for column in labels.columns
-            if column not in {name for case in report.cases for name in case.metrics}
-        ]
+    per_case = labels[
+        [column for column in labels.columns if column not in metric_names]
     ]
-    per_case = labels.iloc[[record[0] for record in records]].copy()
-    for name, values in {
-        "level": [round(upper - lower, 12) for _, lower, upper, *_ in records],
-        "lower": [record[1] for record in records],
-        "upper": [record[2] for record in records],
-        "values": [record[3] for record in records],
-        "below": [record[4] / record[3] for record in records],
-        "inside": [
-            (record[3] - record[4] - record[5]) / record[3] for record in records
-        ],
-        "above": [record[5] / record[3] for record in records],
-    }.items():
-        per_case[name] = values
-    sizes = {
-        record[0]: record[3] for record in records
-    }  # each case's values, counted once
+    per_case = per_case.iloc[[record[0] for record in records]].assign(
+        level=[round(record[2] - record[1], 12) for record in records],
+        lower=[record[1] for record in records],
+        upper=[record[2] for record in records],
+        values=[record[3] for record in records],
+        **_band_shares([record[3:] for record in records]),
+    )
+    # Each case's values once, however many bands it has.
+    sizes = {record[0]: record[3] for record in records}
     return Coverage(
-        table=table,
+        table=pd.DataFrame(rows),
         per_case=per_case,
         interval_level=interval_level,
         values=int(sum(sizes.values())),
