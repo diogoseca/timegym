@@ -443,6 +443,22 @@ def _metrics_table(cases, metadata=None):
 
 
 # %% ../source/10_reports_and_replay.ipynb #10_reports_and_repla-15
+def _run_words(metadata, cases, checks):
+    """What a run or a report is in a few words: its model, its cases, how many failed and which checks."""
+    name = metadata.get("name") or metadata.get("model")
+    failed = sum(
+        any(diagnostic.failed for diagnostic in case.diagnostics) for case in cases
+    )
+    checks = ", ".join(
+        f"{row['title']} ({row['failed']})" for row in checks if row["failed"]
+    )
+    return (
+        (f"{name!r}, " if isinstance(name, str) else "")
+        + f"{len(cases)} case{'' if len(cases) == 1 else 's'}, {failed} failed"
+        + (f": {checks}" if checks else "")
+    )
+
+
 def _case_names(cases, metadata):
     """How a failure line names each case: its row and noise level on the scorecard, or its scenario, then its
     seed; a case cut from your own series is named by the series and where its history ends.
@@ -488,6 +504,15 @@ class TestReport:
                 raise ValueError("report.cases must contain CaseResult objects")
             case.__post_init__()
         self.metadata = _json_safe(self.metadata)
+
+    def __repr__(self):
+        """A short line, such as ``TestReport('LastValueForecaster', 200 cases, 0 failed)``.
+
+        A report holds every case's findings, hundreds of thousands of characters for a scorecard run, so a
+        notebook that shows a report, as it shows the value of ``result.assert_passed()`` on its own line,
+        prints this line instead; ``report.cases`` holds the rest.
+        """
+        return f"TestReport({_run_words(self.metadata, self.cases, self.checks)})"
 
     @property
     def summary(self):

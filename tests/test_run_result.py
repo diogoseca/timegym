@@ -181,6 +181,16 @@ def test_failure_lines_name_the_noise_level_and_where_your_own_cases_end():
         TestReport.from_json(report.to_json()).assert_passed()
 
 
+def test_a_report_and_a_run_show_as_one_short_line():
+    result = Pipeline(LastValueForecaster()).run()
+    # In a notebook, result.assert_passed() on its own line shows the report it returns.
+    assert repr(result.assert_passed()) == "TestReport('LastValueForecaster', 200 cases, 0 failed)"
+    assert repr(result) == "ForecastRun('LastValueForecaster', 200 cases, 0 failed)"
+    broken = Pipeline(_Crashes(), name="Broken").run(["trend"], instances=2)
+    assert repr(broken.report) == "TestReport('Broken', 4 cases, 4 failed: Runs without errors (4))"
+    assert repr(TestReport(cases=[])) == "TestReport(0 cases, 0 failed)"
+
+
 def test_save_writes_the_report_and_load_reads_it_back(tmp_path):
     result = Pipeline(LastValueForecaster()).run(["trend"], instances=2)
     path = tmp_path / "report.json"

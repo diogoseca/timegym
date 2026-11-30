@@ -54,6 +54,10 @@
   names its rows as `result.metrics` does, such as `ar1 (2)`, and a case cut
   from your own series is named by where its history ends, such as
   `sales[origin=2024-06-30]`.
+- A `TestReport` and a run now show as one short line, such as
+  `TestReport('LastValueForecaster', 200 cases, 0 failed)`, with any failed
+  checks named. `result.assert_passed()` returns the report, so on its own
+  line in a notebook it printed about 316,000 characters.
 
 ## 1.16.1 — 2026-11-28
 
