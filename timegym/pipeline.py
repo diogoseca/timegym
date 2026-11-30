@@ -392,11 +392,15 @@ class Pipeline:
     of the steps to forecast, continuing the history's index. ``predict``
     returns one value per step: a list or NumPy array (one column per series
     when there are several), a Series or DataFrame indexed by ``future_index``,
-    or a Forecast, which can also carry quantiles and samples. A scikit-learn
-    regressor forecasts from windows of the last ``window_length`` steps, with
-    one of REDUCTIONS; neither setting changes native models. An optional
-    ``target_transform`` is refitted on each history before the model and
-    inverted on the forecast it returns.
+    or a Forecast, which can also carry quantiles and samples. A Series and a
+    DataFrame keep their own index and names, and both are checked: name a
+    Series like the history's column or leave it unnamed (statsmodels, for
+    one, names its forecasts ``"simulation"``), and give a DataFrame the
+    history's columns, in order. A scikit-learn regressor forecasts from
+    windows of the last ``window_length`` steps, with one of REDUCTIONS;
+    neither setting changes native models. An optional ``target_transform``
+    is refitted on each history before the model and inverted on the
+    forecast it returns.
 
     A model whose ``fit`` has a parameter named ``context`` after the
     history, ``fit(self, history, context)``, also receives each case's

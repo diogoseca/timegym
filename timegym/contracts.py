@@ -208,6 +208,37 @@ class ForecastTask:
 
 
 # %% ../source/08_forecast_contracts.ipynb #08_forecast_contract-13
+def _labels_text(index: pd.Index) -> str:
+    """How many labels an index holds, with its first and last, for a message."""
+    if len(index) == 0:
+        return "no labels"
+    if len(index) == 1:
+        return f"1 label, {index[0]}"
+    return f"{len(index)} labels from {index[0]} to {index[-1]}"
+
+
+def _index_difference(expected: pd.Index, got: pd.Index) -> str:
+    """Say how a forecast's index differs from the one asked for: its size and ends, or its first wrong label."""
+    wanted, given = _labels_text(expected), _labels_text(got)
+    if wanted != given:
+        return f"expected {wanted}, got {given}"
+    step = next(
+        (
+            step
+            for step, (want, have) in enumerate(zip(expected, got))
+            if repr(want) != repr(have)
+        ),
+        0,
+    )
+    return f"expected {wanted}, got {given}, but step {step + 1} is {got[step]!r}, not {expected[step]!r}"
+
+
+def _names_text(names: tuple) -> str:
+    """Series names for a message: all of them, or the first five of many."""
+    shown = ", ".join(repr(name) for name in names[:5])
+    return f"({shown}{', ...' if len(names) > 5 else ''})"
+
+
 @dataclass
 class Forecast:
     """A model output, including malformed outputs that need diagnosis.
@@ -255,7 +286,9 @@ class Forecast:
             if task is not None and not self.index.equals(task.future_index):
                 add(
                     "index_mismatch",
-                    "Forecast index does not match the requested future index.",
+                    "Forecast index does not match the requested future index: "
+                    f"{_index_difference(task.future_index, self.index)}. A returned Series or DataFrame "
+                    "keeps its own index: index it by future_index.",
                 )
         declared = self.target_names
         if declared is None:
@@ -271,7 +304,10 @@ class Forecast:
         if task is not None and names != task.target_names:
             add(
                 "target_mismatch",
-                "Forecast targets or their order do not match the task.",
+                f"Forecast series names {_names_text(names)} do not match the task's "
+                f"{_names_text(task.target_names)}, in that order. A returned Series or DataFrame keeps its own "
+                "names: name a Series like the history's column or leave it unnamed, and give a DataFrame the "
+                "history's columns.",
             )
         dimensions = len(names)
 

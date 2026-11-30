@@ -30,6 +30,14 @@
   shows how to wrap it in a class with `fit` and `predict`. Before, the
   function was called with no arguments in every case, so every case
   crashed and the scorecard showed 0 with no reason.
+- A forecast whose series names or index do not match the task now says what
+  was expected and what came back, such as `Forecast series names
+  ('simulation') do not match the task's ('y')` or `expected 24 labels from
+  120 to 143, got 24 labels from 0 to 23`, and how to fix a returned Series
+  or DataFrame. statsmodels names its forecast Series `"simulation"`, so a
+  model that returned it failed every case with no hint why. The `Pipeline`
+  docstring now states the rule: a Series is named like the history's column
+  or left unnamed, and indexed by `future_index`.
 
 ## 1.16.1 — 2026-11-28
 
