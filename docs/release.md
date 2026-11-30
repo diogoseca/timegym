@@ -26,10 +26,13 @@ Pull requests do not edit the version, `CITATION.cff` or the changelog heading;
 the release workflow writes them in its release pull request. Label a pull
 request `feature` or `fix` when it should produce a release, and leave
 documentation, paper and tooling changes unlabeled. A pull request may add
-user-facing notes under a `## Unreleased` heading at the top of `CHANGELOG.md`.
-When that section has text it becomes the version's CHANGELOG entry; otherwise
-the entry lists the labeled pull request titles. GitHub generates the
-release-page notes. To check the release metadata by hand:
+user-facing notes under a `## Unreleased` heading at the top of `CHANGELOG.md`,
+sorted under the subheadings `### Added`, `### Changed`, `### Deprecated`,
+`### Removed` and `### Fixed`, in that order, leaving out those it does not
+need; `tests/test_release_version.py` checks the layout. When that section has
+text it becomes the version's CHANGELOG entry; otherwise the entry lists the
+labeled pull request titles, features under Added and fixes under Fixed.
+GitHub generates the release-page notes. To check the release metadata by hand:
 
 ```bash
 .venv/bin/python tools/sync_citation.py --check

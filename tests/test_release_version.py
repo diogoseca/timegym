@@ -1,6 +1,7 @@
 """Check the major.features.fixes counters and the release metadata they write."""
 from datetime import date
 import json
+import re
 import shutil
 
 import pytest
@@ -37,7 +38,34 @@ def test_release_notes_prefer_unreleased_text_and_otherwise_list_titles():
     rest, notes = release_notes('# Changelog\n\n## 1.1.0 — 2026-11-05\n', [
         pr(7, 'feature', title='Add seasonal references'), pr(8, title='Fix a docs typo'),
         pr(9, 'fix', title='Keep index labels in evidence')])
-    assert notes == '- Add seasonal references (#7)\n- Keep index labels in evidence (#9)'
+    assert notes == '### Added\n\n- Add seasonal references (#7)\n\n### Fixed\n\n- Keep index labels in evidence (#9)'
+    assert release_notes('# Changelog\n', [pr(5, 'fix', 'feature', title='Both')])[1] == '### Added\n\n- Both (#5)'
+    assert release_notes('# Changelog\n', [])[1] == '### Changed\n\n- Start a new major version.'
+
+
+def test_release_notes_keep_subheadings_and_drop_empty_ones():
+    changelog = ('# Changelog\n\n## Unreleased\n\n### Added\n\n- New call.\n\n### Changed\n\n'
+                 '### Fixed\n\n- Right answer.\n\n## 1.1.0 — 2026-11-05\n\n### Added\n\n- Old.\n')
+    rest, notes = release_notes(changelog, [pr(9, 'fix', title='Ignored title')])
+    assert notes == '### Added\n\n- New call.\n\n### Fixed\n\n- Right answer.'
+    assert rest == '# Changelog\n\n## 1.1.0 — 2026-11-05\n\n### Added\n\n- Old.\n'
+    # Subheadings with nothing under them are not notes: the pull request titles are.
+    empty = '# Changelog\n\n## Unreleased\n\n### Added\n\n### Fixed\n\n## 1.1.0 — 2026-11-05\n'
+    assert release_notes(empty, [pr(9, 'fix', title='Keep labels')])[1] == '### Fixed\n\n- Keep labels (#9)'
+
+
+def test_changelog_entries_use_the_standard_subheadings():
+    """Each entry sorts its notes under Added, Changed, Deprecated, Removed and Fixed, in that order."""
+    order = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed']
+    entries = re.split(r'(?m)^## ', (ROOT / 'CHANGELOG.md').read_text())[1:]
+    assert entries
+    for entry in entries:
+        heading, body = entry.split('\n', 1)
+        if heading.startswith('1.0.0 '):
+            continue  # The unpublished first version is one paragraph.
+        assert body.lstrip('\n').startswith('### '), f'{heading}: notes before the first subheading'
+        names = re.findall(r'(?m)^### (.*)$', body)
+        assert names == sorted(set(names), key=order.index), f'{heading}: {names}'
 
 
 def test_apply_updates_notebook_citation_and_changelog_consistently(tmp_path):
@@ -56,9 +84,29 @@ def test_apply_updates_notebook_citation_and_changelog_consistently(tmp_path):
     assert package_version(tmp_path) == version
     assert ids == [cell['id'] for cell in json.loads((tmp_path / 'source/12_package.ipynb').read_text())['cells']]
     changelog = (tmp_path / 'CHANGELOG.md').read_text()
-    assert changelog.startswith(f'# Changelog\n\n## {version} — 2027-01-02\n\n- Add a feature (#10)\n\n## {current} — ')
+    assert changelog.startswith(f'# Changelog\n\n## {version} — 2027-01-02\n\n### Added\n\n- Add a feature (#10)\n\n## {current} — ')
     assert '\ndoi:' not in citation.read_text()
     assert '    doi: "10.48550/arXiv.2105.01404"' in citation.read_text()
+    (tmp_path / 'timegym').mkdir()
+    (tmp_path / 'timegym/__init__.py').write_text(f'__version__ = "{version}"\n')
+    metadata = read_metadata(tmp_path)
+    assert (str(metadata['version']), str(metadata['date-released'])) == (version, '2027-01-02')
+
+
+def test_apply_moves_subheaded_unreleased_notes_under_the_new_version(tmp_path):
+    for name in ('source/12_package.ipynb', 'CITATION.cff', 'CHANGELOG.md'):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, tmp_path / name)
+    changelog = tmp_path / 'CHANGELOG.md'
+    released = release_notes(changelog.read_text(), [])[0].removeprefix('# Changelog\n').lstrip('\n')
+    changelog.write_text('# Changelog\n\n## Unreleased\n\n### Added\n\n- A new call.\n\n'
+                         '### Deprecated\n\n- An old name.\n\n' + released)
+    current = package_version(tmp_path)
+    version = next_version(current, [pr(11, 'fix')])
+    apply(tmp_path, version, date(2027, 1, 2), [pr(11, 'fix', title='Ignored title')])
+    text = changelog.read_text()
+    assert text.startswith(f'# Changelog\n\n## {version} — 2027-01-02\n\n### Added\n\n- A new call.\n\n'
+                           f'### Deprecated\n\n- An old name.\n\n## {current} — ')
     (tmp_path / 'timegym').mkdir()
     (tmp_path / 'timegym/__init__.py').write_text(f'__version__ = "{version}"\n')
     metadata = read_metadata(tmp_path)

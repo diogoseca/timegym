@@ -18,7 +18,10 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 FEATURE, FIX = 'feature', 'fix'
 VERSION = re.compile(r'__version__ = "(\d+)\.(\d+)\.(\d+)"')
+# A version's entry runs to the next "## " heading; its "### Added", "### Changed",
+# "### Deprecated", "### Removed" and "### Fixed" subheadings stay inside it.
 UNRELEASED = re.compile(r'^## Unreleased[^\n]*\n(.*?)(?=^## |\Z)', re.M | re.S)
+EMPTY_SUBHEADING = re.compile(r'^### [^\n]*\n\s*(?=^### |\Z)', re.M)
 
 
 def labels(pr: dict) -> set[str]:
@@ -53,18 +56,23 @@ def package_version(root: Path = ROOT) -> str:
 def release_notes(changelog: str, prs: list[dict]) -> tuple[str, str]:
     """Return the changelog without its Unreleased section, and the release notes.
 
-    Hand-written notes under ``## Unreleased`` win; otherwise each labelled pull
-    request contributes its title.
+    Hand-written notes under ``## Unreleased`` win, with their ``### Added``,
+    ``### Changed``, ``### Deprecated`` or ``### Fixed`` subheadings; a
+    subheading with nothing under it is dropped. Otherwise each labelled pull
+    request contributes its title, under ``### Added`` for a feature and
+    ``### Fixed`` for a fix.
     """
     match = UNRELEASED.search(changelog)
-    written = match[1].strip() if match else ''
+    written = EMPTY_SUBHEADING.sub('', match[1]).strip() if match else ''
     if match:
         changelog = changelog[:match.start()] + changelog[match.end():]
     if written:
         return changelog, written
-    lines = [f"- {pr['title'].strip()} (#{pr['number']})" for pr in prs
-             if labels(pr) & {FEATURE, FIX}]
-    return changelog, '\n'.join(lines) or '- Start a new major version.'
+    sections = {'Added': [pr for pr in prs if FEATURE in labels(pr)],
+                'Fixed': [pr for pr in prs if FIX in labels(pr) and FEATURE not in labels(pr)]}
+    notes = ['### ' + name + '\n\n' + '\n'.join(f"- {pr['title'].strip()} (#{pr['number']})" for pr in found)
+             for name, found in sections.items() if found]
+    return changelog, '\n\n'.join(notes) or '### Changed\n\n- Start a new major version.'
 
 
 def apply(root: Path, version: str, released: date, prs: list[dict]) -> None:
