@@ -5,6 +5,7 @@ repo_url: https://github.com/diogoseca/timegym
 repo_name: diogoseca/timegym
 edit_uri: ""
 site_url: https://diogoseca.github.io/timegym/
+copyright: Made by <a href="https://diogoseca.com/?utm_source=timegym&utm_medium=docs">Diogo Seca</a>
 theme:
   name: material
   features:

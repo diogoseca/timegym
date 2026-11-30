@@ -493,3 +493,5 @@ The 2021 preprint (arXiv version 1, the original prototype):
 
 MIT license. Datasets and cited works keep their own attribution; see
 [data provenance](experiments/data/README.md).
+
+Made by [Diogo Seca](https://diogoseca.com/?utm_source=timegym&utm_medium=readme).
