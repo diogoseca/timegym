@@ -27,6 +27,7 @@ from .reporting import (
     TestReport,
     _metric_name,
     _is_scored,
+    _scenario_labels,
 )
 from .provenance import diagnostic_settings
 
@@ -1336,13 +1337,18 @@ def _same_cases(label, report, baseline):
 
 
 def _manifest_values(report, key, argument):
-    """Each case's value of ``key``, from its manifest or else its context, which must be one plain value in every case."""
+    """Each case's value of ``key``: its label in ``report.metrics``, such as ``pattern`` or ``noise``, or else
+    its manifest or context value, which must be one plain value in every case."""
     if key is None:
         return None
     if not isinstance(key, str) or not key:
         raise TypeError(
-            f"{argument} must be the name of a manifest or context key, such as {argument}='store'"
+            f"{argument} must name a label, manifest key or context key, such as {argument}='store'"
         )
+    # The labels report.metrics shows first: the scorecard's pattern and noise, or the scenario of one you built.
+    labels = _scenario_labels(report.cases, report.metadata)
+    if labels is not None and key in labels[0]:
+        return [entry[key] for entry in labels]
     values = []
     for index, case in enumerate(report.cases):
         manifest = (
@@ -1353,14 +1359,7 @@ def _manifest_values(report, key, argument):
         if key not in manifest and key in context:
             manifest = context
         if key not in manifest:
-            keys = (
-                ", ".join(map(repr, (k for k in case.manifest if k != "context")))
-                or "none"
-            )
-            raise ValueError(
-                f"case {index} has no manifest key {key!r}, nor a context key of that name, which {argument}={key!r} needs; "
-                f"its manifest keys are {keys} and its context keys {', '.join(map(repr, context)) or 'none'}"
-            )
+            raise ValueError(_missing_key(index, case, labels, context, key, argument))
         value = manifest[key]
         if not (value is None or isinstance(value, (str, bool, int, float))):
             raise ValueError(
@@ -1369,6 +1368,29 @@ def _manifest_values(report, key, argument):
             )
         values.append(value)
     return values
+
+
+def _missing_key(index, case, labels, context, key, argument):
+    """Why ``argument=key`` names nothing in case ``index``, with the labels and keys the case does have."""
+
+    def names(keys):
+        return ", ".join(map(repr, keys)) or "none"
+
+    message = f"case {index} has no label, manifest key or context key {key!r}, which {argument}={key!r} needs; its "
+    if labels:
+        message += f"labels are {names(labels[index])}, its "
+    message += (
+        f"manifest keys are {names(k for k in case.manifest if k != 'context')} "
+        f"and its context keys {names(context)}"
+    )
+    runs = {
+        "pattern": "the scorecard's kinds of series",
+        "noise": "the scorecard's kinds of series",
+        "scenario": "scenarios you built",
+    }
+    if key in runs:
+        message += f". Only a run of {runs[key]} labels its cases by {key!r}"
+    return message
 
 
 def _case_state(case, metric):
@@ -1402,14 +1424,23 @@ def compare_reports(
 
     Each row says whether the candidate is ``"better"``, ``"worse"`` or shows
     ``"no clear difference"``, from a two-sided paired sign-flip test on the
-    mean difference over the cases both reports scored. ``by`` names a
-    manifest key, or a key of the cases' context, and gives one row per value,
-    such as ``by="region"``. ``cluster`` names a manifest or context key
-    whose cases move together, such as
+    mean difference over the cases both reports scored. ``by`` gives one row
+    per value of a label of ``result.metrics``, such as ``by="pattern"`` for
+    one row per row of the scorecard or ``by="noise"`` for one per noise level,
+    or of a manifest or context key, such as ``by="region"``. A list of them
+    gives one row per combination: ``by=["pattern", "noise"]`` gives one row
+    per cell of the scorecard. ``cluster`` names a label, manifest key or
+    context key whose cases move together, such as
     ``cluster="store"`` for cases cut from one store's series: their signs flip
     together, so they count as one piece of evidence. A row is ``"too few to
     tell"`` when too few cases, or clusters, differ for any difference to
     reach ``alpha``: six at the default 0.05.
+
+    The scorecard draws every row and noise level on the same seeds, so its
+    cases with the same seed share their random numbers. Add
+    ``cluster="seed"`` when a row of the comparison holds several of them:
+    with no ``by``, ``by="pattern"`` or ``by="noise"``. With
+    ``by=["pattern", "noise"]`` each row holds one case per seed.
 
     A case the baseline scored that crashes or fails an output check in the
     candidate makes its row worse. With several groups, p-values are adjusted
@@ -1456,7 +1487,16 @@ def compare_reports(
         raise ValueError(
             f"no case has a metric {metric!r}; the reports have {', '.join(found) or 'no metrics'}"
         )
-    groups = _manifest_values(base, by, "by")
+    if isinstance(by, (list, tuple)):
+        if not by or not all(isinstance(key, str) and key for key in by):
+            raise TypeError(
+                "by must name a label, manifest key or context key, or be a list of them, "
+                "such as by=['pattern', 'noise']"
+            )
+        by = tuple(by)
+        groups = list(zip(*(_manifest_values(base, key, "by") for key in by)))
+    else:
+        groups = _manifest_values(base, by, "by")
     clusters = _manifest_values(base, cluster, "cluster")
     group_order = ["all cases"] if groups is None else list(dict.fromkeys(groups))
     units = list(range(len(base.cases))) if clusters is None else clusters
@@ -1556,10 +1596,11 @@ class ReportComparison:
     """Candidates compared with a baseline on the same cases, one row per candidate and group.
 
     ``table`` has the ``candidate``'s label, the ``group`` (the ``by`` value,
-    or ``"all cases"``), the number of ``cases`` both reports scored and of
-    ``clusters`` among them, the ``baseline_mean`` and ``candidate_mean`` of
-    the metric over those cases and their ``mean_difference`` (candidate minus
-    baseline), the ``p_value`` adjusted for every group and candidate tried,
+    a tuple of values when ``by`` is a list, or ``"all cases"``), the number
+    of ``cases`` both reports scored and of ``clusters`` among them, the
+    ``baseline_mean`` and ``candidate_mean`` of the metric over those cases
+    and their ``mean_difference`` (candidate minus baseline), the
+    ``p_value`` adjusted for every group and candidate tried,
     the ``verdict`` (``"better"``, ``"worse"``, ``"no clear difference"`` or
     ``"too few to tell"``), and the cases that ``newly_failing`` crash or fail
     an output check in the candidate after the baseline scored them, and that
@@ -1583,7 +1624,7 @@ class ReportComparison:
     table: pd.DataFrame
     metric: str
     higher_is_better: bool
-    by: str | None
+    by: str | tuple | None
     cluster: str | None
     alpha: float
     seed: int
@@ -1631,12 +1672,15 @@ class ReportComparison:
             raise AssertionError("\n".join(lines))
 
     def _label(self, row):
-        """``north`` or ``small, north``: the candidate when there are several, then the group."""
+        """``region north``, ``small, region north`` or ``pattern trend, noise Low noise``: the candidate
+        when there are several, then each ``by`` key with its value."""
         parts = []
         if self.table["candidate"].nunique() > 1:
             parts.append(str(row["candidate"]))
-        if self.by is not None:
+        if isinstance(self.by, str):
             parts.append(f"{self.by} {row['group']}")
+        elif self.by is not None:
+            parts += [f"{key} {value}" for key, value in zip(self.by, row["group"])]
         return ", ".join(parts) or str(row["candidate"])
 
     def _numbers(self, row):
