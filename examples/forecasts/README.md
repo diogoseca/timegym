@@ -37,8 +37,14 @@ python -m pip install -e '.[examples]' chronos-forecasting==2.3.2
 
 Set `RUN_MODEL = True` in the notebook's first code cell and run all cells.
 The notebook then asks the model for every forecast, which takes a minute or
-two, and its last code cell writes both files. The first run downloads the
-model from Hugging Face.
+two. The first run downloads the model from Hugging Face. Two cells write the
+files, over the copies in this folder:
+
+- the scorecard cell, under "What each one can do" (the one that calls
+  `save_baseline`), writes `ready-made-scorecard.json`;
+- the last code cell, under "What to do about it", writes
+  `ready-made-model.csv`, with every forecast the notebook asked for after the
+  scorecard.
 
 Another machine or another version of PyTorch can change the last digits of a
 forecast. The scorecard file was written on Linux; on another system a few of
