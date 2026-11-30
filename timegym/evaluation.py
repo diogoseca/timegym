@@ -131,7 +131,7 @@ class ForecastRun:
     ``kept_data`` says whether each case still holds its series, answer key
     and forecast. ``Pipeline.run`` drops them once every case is scored
     unless it was called with ``keep_data=True``; the scorecard keeps what it
-    draws. ``plot_forecasts()`` and ``calibration()`` read
+    draws. ``plot_forecasts()``, ``calibration()`` and ``coverage()`` read
     the forecasts, so they need a run that kept them; ``plot_errors()`` reads
     only the metrics. ``titles`` optionally names each scenario position in
     plain words for the plots (a run on the scorecard's kinds of series sets
@@ -347,6 +347,27 @@ class ForecastRun:
 
         return calibration(
             self, bins=bins, cluster=cluster, interval_level=interval_level, seed=seed
+        )
+
+    def coverage(self, *, by=None, cluster=None, interval_level=0.95, seed=0):
+        """How often what happened fell inside, below and above each band of this run's quantiles; returns a Coverage.
+
+        ``result.coverage()`` is ``timegym.diagnostics.coverage(result)``. It
+        reads every forecast's quantiles and what happened, so the run must
+        keep its data (``keep_data=True``). The 0.1 and 0.9 quantiles make an
+        80% band, which should hold 80% of what happened, with 10% below and
+        10% above; too few inside means too narrow, and misses that lean to one
+        side mean it is off-centre. ``by`` gives one row per value of a label,
+        manifest key or context key, as in ``compare``: ``by="pattern"`` gives
+        one row per row of the scorecard. ``cluster`` names one whose cases are
+        resampled together, such as ``cluster="seed"`` on the scorecard's
+        series; each share's interval is at ``interval_level``, from bootstrap
+        resamples drawn with ``seed``.
+        """
+        from timegym.diagnostics import coverage
+
+        return coverage(
+            self, by=by, cluster=cluster, interval_level=interval_level, seed=seed
         )
 
     def save(self, path):
