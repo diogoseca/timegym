@@ -37,16 +37,18 @@ python -m pytest tests/test_contracts.py  # the tests of the module you changed
 
 Do not edit generated modules; the next export replaces them. The [build guide](../tools/README.md) gives the directives, ownership rules and what check mode compares.
 
-To find the cell that defines a function, search the generated package and read
-the `# %%` line above the definition. It names the notebook and the cell id:
+To find the cell that defines a function, search the generated package, then
+read the nearest line starting with `# %%` above the definition. It names the
+notebook and the cell id:
 
 ```bash
-grep -rn "def cases_from_series" timegym/
-# timegym/contracts.py:688:def cases_from_series(
-# The nearest "# %%" line above line 688 of timegym/contracts.py reads
-# "# %% ../source/08_forecast_contracts.ipynb #cases-from-series":
-# edit the cell with id cases-from-series in source/08_forecast_contracts.ipynb.
+grep -rn "def cases_from_series" timegym/   # prints timegym/contracts.py and a line number
 ```
+
+Above that line in `timegym/contracts.py`, the nearest `# %%` line reads
+`# %% ../source/08_forecast_contracts.ipynb #cases-from-series`, so the code to
+edit is the cell with id `cases-from-series` in
+`source/08_forecast_contracts.ipynb`.
 
 Tests are plain pytest files in `tests/`, not notebook cells. Add or extend a
 test in the file for the module you change, such as `tests/test_contracts.py`
