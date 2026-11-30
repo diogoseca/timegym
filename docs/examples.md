@@ -256,18 +256,19 @@ links to the tutorials for the tools it uses.
     days. Run through TimeGym, where a model only ever gets the past, it does
     no better than always saying "up".
 
-    Data: daily Bitcoin price, 2014 to 2021. Runs in about 15 seconds.
+    Data: daily Bitcoin price, 2010 to 2021, used from 2014 on. Runs in about 15 seconds.
 
--   [![Share of each year's weeks that fell inside a 90% range, 1970 to 2015; the range built from all history drops to 56% in 1974 and 60% in 2008, the one built from the last 26 weeks stays near 90%](images/examples/sp500.png)](../examples/sp500.ipynb)
+-   [![Share of each year's weeks that fell inside a 90% range, 1970 to 2015; the range built from all history drops to 56% in 1974 and 60% in 2008, the one built from the last 26 weeks never falls under 77%](images/examples/sp500.png)](../examples/sp500.ipynb)
 
     **[The S&P 500 next week: the direction and the size are different questions](../examples/sp500.ipynb)**
 
     *Finance*
 
-    No forecaster here calls next week's direction better than always saying
-    "up". The size of the move can be forecast: a 90% range built from the
-    last 26 weeks held in calm years and in crashes, while one built from all
-    of history held on 60% of the weeks of 2008. The same weeks in random
+    None of the four forecasters tried calls next week's direction better than
+    always saying "up". The size of the move can be forecast: a 90% range built
+    from the last 26 weeks held on 89% of all weeks and 85% of the weeks of
+    2008, and never under 77% in a year, while one built from all of history
+    held on 60% of the weeks of 2008. The same weeks in random
     order show the gain comes from the market, not the code.
 
     Data: the S&P 500 index week by week, 1950 to 2015. Runs in about 85 seconds.
@@ -290,10 +291,11 @@ links to the tutorials for the tools it uses.
 
     *Lessons that cut across domains*
 
-    Fifty settings on one backtest, and a winner ahead by 0.2%. Each case's
-    score shows nine others cannot be told apart from it, and that a winning
-    score flatters by about 4%. The next year the winner comes tenth. The
-    scorecard gives better reasons to choose among the tied.
+    Fifty settings on one backtest, and a winner ahead by 0.2%. Comparing all
+    49 rivals with it together shows twenty that cannot be told apart from it.
+    Chosen on half of the products, a winner scores about 4% worse on the other
+    half. The next year the winner comes tenth. The scorecard gives better
+    reasons to choose among the tied.
 
     Data: monthly patient counts for 114 medical products, 2000 to 2006. Runs in about 40 seconds.
 
@@ -317,7 +319,7 @@ links to the tutorials for the tools it uses.
 ## Run an example yourself
 
 The notebooks are in the repository's
-[`examples/`](../examples/README.md) folder, not in the installed package.
+[`examples/`](https://github.com/diogoseca/timegym/tree/main/examples) folder, not in the installed package.
 From a clone:
 
 ```bash
@@ -335,11 +337,23 @@ One example also reads forecasts that a large pretrained model made in
 advance. [Saved forecasts](../examples/forecasts/README.md) says what they
 are and how to make them again.
 
+From the next release, a notebook also runs on its own, for example in Colab,
+after `pip install timegym`. With no `example_data.py` beside it, its first
+code cell downloads that file from GitHub, and the loader then downloads the
+samples and saved forecasts it needs, all at the tag of the installed TimeGym
+release. Each file is downloaded once into `~/.cache/timegym-examples` (or the
+folder named by `TIMEGYM_EXAMPLES_CACHE`), and each sample is checked against
+its recorded checksum. With TimeGym 1.16.1 you still need a clone.
+
 ## The data
 
-Each dataset is public and comes with a license that allows sharing it with
-credit. [Example data](../examples/data/README.md) lists, for each one, the
-source, the license, the credit line, what we changed and the checksums.
+Each dataset is public, and its license allows sharing it with credit. Nine
+of the 21 also ask that an adapted version be shared under the same license:
+seven under the GPL (airline passengers, bank calls, site views, the Southern
+Oscillation index, souvenir sales, sunspots and US births) and two under
+CC BY-SA 3.0 AU (city temperatures and rain).
+[Example data](../examples/data/README.md) lists, for each one, the source,
+the license, the credit line, what we changed and the checksums.
 
 The committed samples are small: from a few hundred rows to one year of
 half-hours, or a few dozen products.

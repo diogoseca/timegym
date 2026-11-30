@@ -57,7 +57,8 @@ def test_apply_updates_notebook_citation_and_changelog_consistently(tmp_path):
     assert ids == [cell['id'] for cell in json.loads((tmp_path / 'source/12_package.ipynb').read_text())['cells']]
     changelog = (tmp_path / 'CHANGELOG.md').read_text()
     assert changelog.startswith(f'# Changelog\n\n## {version} — 2027-01-02\n\n- Add a feature (#10)\n\n## {current} — ')
-    assert '\ndoi:' not in citation.read_text()
+    assert 'doi: 10.5281/zenodo.1234567' not in citation.read_text()
+    assert '\ndoi: 10.5281/zenodo.24139652\n' in citation.read_text()
     assert '    doi: "10.48550/arXiv.2105.01404"' in citation.read_text()
     (tmp_path / 'timegym').mkdir()
     (tmp_path / 'timegym/__init__.py').write_text(f'__version__ = "{version}"\n')

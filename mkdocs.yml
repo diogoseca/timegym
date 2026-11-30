@@ -85,11 +85,14 @@ validation:
   links:
     anchors: warn
     unrecognized_links: warn
-not_in_nav: |
+# The folder guides of tutorials/ and examples/ are for the repository; the site has
+# its own Tutorials and Examples pages, and their old addresses redirect there.
+exclude_docs: |
   /tutorials/README.md
+  /examples/README.md
+not_in_nav: |
   /source/**
   /docs/images/README.md
-  /examples/README.md
   /examples/data/**
   /examples/forecasts/**
   /experiments/**
@@ -127,6 +130,17 @@ nav:
           - The forest that cannot follow growth: examples/passenger-growth.ipynb
           - "You tried 50 models: is the winner real?": examples/best-of-fifty.ipynb
           - "Ready-made model or your own? Five products decide": examples/ready-made-model.ipynb
+  - Guides:
+      - Reading the scorecard: docs/guides/reading-the-scorecard.md
+      - Your own model: docs/guides/your-own-model.md
+      - Your own data: docs/guides/your-own-data.md
+      - Compare two models: docs/guides/compare-two-models.md
+      - Use in CI: docs/guides/use-in-ci.md
+      - Run time and large models: docs/guides/run-time.md
+      - Upgrading: docs/guides/upgrading.md
+      - Cite and license: docs/guides/cite.md
+      - Extend TimeGym: docs/concepts/extend.md
+      - Using TimeGym from an agent or a script: docs/guides/agents.md
   - Tutorials:
       - Overview: docs/tutorials.md
       - Start:
@@ -149,8 +163,7 @@ nav:
   - Concepts:
       - How TimeGym decides: docs/concepts/how-timegym-decides.md
       - Capability map: docs/concepts/capability-map.md
-      - What TimeGym tests, and what it does not: docs/concepts/scope.md
-      - Extend TimeGym: docs/concepts/extend.md
+      - "Limitations: what TimeGym tests, and what it does not": docs/concepts/scope.md
       - Synthetic scenarios: docs/stress-cases.md
       - Scenario equations: docs/scenario-equations.md
   - API reference:

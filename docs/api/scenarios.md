@@ -7,7 +7,7 @@ the expected value and the spread of every future step, given that past. Your
 model never sees the future or the answer key; only the scorer does.
 [Synthetic scenarios](../stress-cases.md) describes each recipe in plain terms.
 
-`Scenario(kind, history_length=120, horizon=12, parameters=<factory>, n_targets=1,
+`Scenario(kind, history_length=120, horizon=12, parameters={}, n_targets=1,
 seed=0).generate(seed=None)` returns a `Case(task, observed, reference, manifest)`.
 Core kinds: `white_noise`, `trend`, `seasonal`, `ar1`, `random_walk`. Additional
 joint-capable kinds: `composite`, `merton_jump_diffusion`, `garch`,
@@ -83,6 +83,10 @@ The old `Pipeline.test()` drew them when given no scenarios; `Pipeline.run()`
 draws the scorecard's ten kinds instead.
 
 ## Signatures
+
+**Deprecated members below.** `Scenario(context_length=...)` and
+`scenario.context_length` still work, warn and will be removed in a later
+release: use `history_length` ([Upgrading](../guides/upgrading.md)).
 
 ::: timegym.Scenario
 

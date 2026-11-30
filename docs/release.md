@@ -64,16 +64,17 @@ Done before 1.1.0; redo it only if the project moves. PyPI's trusted publisher f
    archived repository. If the record lacks the PDF, add it through Zenodo's
    supported record/file editing process or archive it separately and relate it
    to the software record. [Zenodo release processing](https://help.zenodo.org/docs/github/archive-software/github-upload/).
-4. Put the actual version DOI in the root `doi:` field of `CITATION.cff` in a
-   follow-up metadata PR for that same package version, rerun the citation
-   renderer, and add both DOI links to the GitHub release notes. Never put the
-   2021 arXiv DOI in the software DOI field. `tools/release_version.py` removes
-   the previous version's DOI when `tag-release.yml` writes the next version.
+4. Add both DOI links to the GitHub release notes. The root `doi:` field of
+   `CITATION.cff` holds the concept DOI, which resolves to the latest version,
+   and it is also listed under `identifiers`; leave it there rather than
+   replacing it with a version DOI, so the citation never goes stale. Never put
+   the 2021 arXiv DOI in the software DOI field. When `tag-release.yml` writes
+   the next version, `tools/release_version.py` keeps the concept DOI and
+   removes any other root DOI, which could only be a previous version's.
 
-A DOI is minted only after the release is archived, so the first immutable tag
-cannot contain its own newly minted DOI through the GitHub integration alone.
-`CITATION.cff` therefore has no software DOI until Zenodo registers one. The
-follow-up CFF correction does not rewrite the tag or the PyPI files. If a DOI
+A version DOI is minted only after the release is archived, so a tag cannot
+contain its own version DOI through the GitHub integration alone; the concept
+DOI in `CITATION.cff` covers it in the meantime. If a DOI
 must be inside the immutable artifacts, reserve a DOI in a manual Zenodo deposit
 before building and use that deposit as the release archive instead of creating
 a second archive through the GitHub integration.

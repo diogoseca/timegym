@@ -128,7 +128,7 @@ It parses Markdown links after code spans/fences are escaped, supports link
 titles and reference links, fails on missing local targets, and does not execute
 notebooks.
 
-`sync_citation.py` renders README citations from `CITATION.cff`; `--check`
+`sync_citation.py` renders the citations in README.md and docs/guides/cite.md from `CITATION.cff`; `--check`
 compares the block without writing and verifies the package/changelog identity.
 `attainable_table.py` recomputes the scorecard's stored attainable scores: for
 each of the 20 default cells, the pattern's own model family fitted to 200 fresh
