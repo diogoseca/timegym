@@ -310,6 +310,53 @@ def _steps_pipeline(steps):
     return make_pipeline(*steps)
 
 
+def _required_arguments(model):
+    """The parameters a function in the model's place needs, or [] when it can be called with none, as a maker of models is."""
+    if inspect.isclass(model) or not _is_maker(model):
+        return []
+    try:
+        parameters = inspect.signature(model).parameters.values()
+    except (TypeError, ValueError):  # no signature to read: the call will tell
+        return []
+    return [
+        parameter.name
+        for parameter in parameters
+        if parameter.default is parameter.empty
+        and parameter.kind not in (parameter.VAR_POSITIONAL, parameter.VAR_KEYWORD)
+    ]
+
+
+def _refuse_forecast_function(model):
+    """Refuse a function that forecasts, such as ``f(history, horizon)``, given where a model goes, and show how to wrap it.
+
+    ``Pipeline`` calls a function in the model's place with no arguments, for every case, to make a fresh
+    model. A function that needs arguments would crash in every case and score 0, so it is refused at once.
+    """
+    needed = _required_arguments(model)
+    if not needed:
+        return
+    name = getattr(model, "__name__", "")
+    name = name if name.isidentifier() else "my_forecast"
+    wrapper = "".join(part.capitalize() for part in name.split("_")) or "MyForecast"
+    listed = (
+        ", ".join(repr(item) for item in needed[:-1])
+        + (" and " if len(needed) > 1 else "")
+        + repr(needed[-1])
+    )
+    raise TypeError(
+        f"Pipeline calls a function in the model's place with no arguments, to make a fresh model for every "
+        f"case, but {name}() needs {listed}. To test a function that makes forecasts, wrap it in a class "
+        f"with fit and predict, and give Pipeline an instance:\n\n"
+        f"    class {wrapper}:\n"
+        f'        def fit(self, history):           # the past: a DataFrame, column "y" for one series\n'
+        f"            self.history = history\n"
+        f"            return self\n\n"
+        f"        def predict(self, future_index):  # the steps to forecast; len(future_index) of them\n"
+        f'            return {name}(self.history["y"], len(future_index))  # adapt to {name}\'s arguments\n\n'
+        f"    Pipeline({wrapper}())"
+    )
+
+
 def _old_settings(settings):
     """The diagnostic settings the old plot helpers passed through, with their old defaults."""
     allowed = {
@@ -334,8 +381,11 @@ class Pipeline:
     - a list of scikit-learn steps ending in a regressor, such as
       ``[StandardScaler(), Ridge()]``, which becomes one scikit-learn
       pipeline; a scikit-learn pipeline you already have is taken as it is;
-    - a class, or a function that returns a fresh model, called for every case,
-      as ``Pattern(attainable_by=...)`` takes them.
+    - a class, or a function that returns a fresh model, called with no
+      arguments for every case, as ``Pattern(attainable_by=...)`` takes them.
+      A function that makes forecasts itself, such as
+      ``my_forecast(history, horizon)``, is refused with a TypeError that
+      shows how to wrap it in a class with ``fit`` and ``predict``.
 
     The history is the past as a DataFrame, one row per time step and one
     column per series (``y`` for one series). ``future_index`` holds the labels
@@ -402,6 +452,7 @@ class Pipeline:
             )
         if isinstance(model, (list, tuple)):
             model = _steps_pipeline(model)
+        _refuse_forecast_function(model)
         window_length = positive_int(window_length, "window_length")
         if model_factory is not None:
             _warn_deprecated(_FACTORY_MOVED)

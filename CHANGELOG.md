@@ -25,6 +25,11 @@
   now the dictionary. `context=` given a DataFrame and
   no history, in `ForecastTask`, `Pipeline.predict` and
   `check_shift_equivariance`, still means the history and warns.
+- `Pipeline(my_forecast)` with a function that makes forecasts itself, such
+  as `my_forecast(history, horizon)`, now raises a TypeError at once that
+  shows how to wrap it in a class with `fit` and `predict`. Before, the
+  function was called with no arguments in every case, so every case
+  crashed and the scorecard showed 0 with no reason.
 
 ## 1.16.1 — 2026-11-28
 
