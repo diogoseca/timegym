@@ -163,6 +163,10 @@ with what can and cannot be predicted in each. The
 composed and financial ones beyond the scorecard: price jumps, volatility
 clusters (GARCH) and hidden regime switches.
 
+Every row uses the same seeds, so pure noise and noise around a fixed level
+are the same noise, 10 apart. A forecaster that moves with the level, such as
+the last value, scores exactly the same on both rows.
+
 <a id="what-run-gives-you"></a>
 
 ## What `run()` gives you

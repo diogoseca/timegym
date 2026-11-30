@@ -2,8 +2,8 @@
 
 Upgrading TimeGym rarely needs more than a few renamed calls. An old name
 keeps working and warns, and the warning says what to use instead. This page
-lists every old name since 1.4 with its replacement, then the few changes that
-cannot warn, which are the ones to read before you upgrade.
+lists the few changes that cannot warn, which are the ones to read before you
+upgrade, then every old name since 1.4 with its replacement.
 
 ```bash
 pip install --upgrade timegym
@@ -23,7 +23,7 @@ pytest -W error::FutureWarning -W error::DeprecationWarning
 
 ## Changes that do not warn
 
-These changes cannot warn, so code that relies on the old behaviour changes
+These changes cannot warn, so code that relies on the old behavior changes
 without a message, or fails with an error that does not name the cause.
 
 | Since | What changed | What to do |

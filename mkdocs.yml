@@ -100,17 +100,6 @@ not_in_nav: |
   /tools/**
 nav:
   - Home: README.md
-  - Guides:
-      - Reading the scorecard: docs/guides/reading-the-scorecard.md
-      - Your own model: docs/guides/your-own-model.md
-      - Your own data: docs/guides/your-own-data.md
-      - Compare two models: docs/guides/compare-two-models.md
-      - Use in CI: docs/guides/use-in-ci.md
-      - Run time and large models: docs/guides/run-time.md
-      - Upgrading: docs/guides/upgrading.md
-      - Cite and license: docs/guides/cite.md
-      - Extend TimeGym: docs/concepts/extend.md
-      - Using TimeGym from an agent or a script: docs/guides/agents.md
   - Examples:
       - Overview: docs/examples.md
       - Demand and operations:
@@ -141,6 +130,17 @@ nav:
           - The forest that cannot follow growth: examples/passenger-growth.ipynb
           - "You tried 50 models: is the winner real?": examples/best-of-fifty.ipynb
           - "Ready-made model or your own? Five products decide": examples/ready-made-model.ipynb
+  - Guides:
+      - Reading the scorecard: docs/guides/reading-the-scorecard.md
+      - Your own model: docs/guides/your-own-model.md
+      - Your own data: docs/guides/your-own-data.md
+      - Compare two models: docs/guides/compare-two-models.md
+      - Use in CI: docs/guides/use-in-ci.md
+      - Run time and large models: docs/guides/run-time.md
+      - Upgrading: docs/guides/upgrading.md
+      - Cite and license: docs/guides/cite.md
+      - Extend TimeGym: docs/concepts/extend.md
+      - Using TimeGym from an agent or a script: docs/guides/agents.md
   - Tutorials:
       - Overview: docs/tutorials.md
       - Start:
