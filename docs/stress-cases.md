@@ -64,7 +64,7 @@ the generating equations and the answer key of each.
 | --- | --- | --- |
 | `composite` | A trend, a season and noise together, with optional scheduled changes and jumps | Whether a model separates the parts, and how it copes when one changes |
 | `merton_jump_diffusion` | A price that drifts and diffuses, with occasional sudden jumps | Whether forecasts and their spread account for jumps |
-| `garch` | Returns whose volatility clusters: calm periods and turbulent periods | Whether the forecast spread widens and narrows with recent volatility |
+| `garch` | Returns whose spread changes over time: calm periods and turbulent periods | With the default output, returns, the answer key's point forecast is the same at every step, so a point score shows only whether a model avoids chasing recent returns. Whether a forecast's spread widens and narrows with recent volatility needs interval or sample-path scores ([tutorial 08](../tutorials/08_univariate_uncertainty.ipynb)) |
 | `markov_switching` | Hidden regimes, such as calm and stressed, with different behavior in each | Whether a model infers the regime it cannot see |
 
 ## Available mechanisms
@@ -101,7 +101,7 @@ its declared assumptions; it does not establish real-market accuracy or profits.
 
 ## Reference limits
 
-Multi-step GARCH distributions need not be Gaussian, and regime switching with jumps uses a numerical approximation, so its covariance check returns `UNSUPPORTED`. [Composed and joint processes](api/processes.md) says which answer keys are exact and which are estimated; inspect reference metadata and `UNSUPPORTED` outcomes alongside scores.
+Multi-step GARCH distributions need not be Gaussian. Hidden regimes with jumps (`markov_switching` with a `regime_jump_rate` above zero) have an answer key drawn by a numerical approximation, so the covariance check, `dependence()`, returns `UNSUPPORTED` on them, for one series or several; every other scenario kind supports it. The check also returns `UNSUPPORTED` on any scenario when the forecast has no sample paths, when one series is forecast one step ahead, or when the scenario has no noise. [Composed and joint processes](api/processes.md) says which answer keys are exact and which are estimated; inspect reference metadata and `UNSUPPORTED` outcomes alongside scores.
 
 ## Extend a mechanism to dependent targets
 
