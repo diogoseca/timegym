@@ -81,6 +81,11 @@
   module it imports, so code of your own that used an old name, such as
   `Scenario(context_length=...)`, ran with no warning; a `FutureWarning`
   shows by default, pointing at the line that made the call.
+- `help(timegym)` and `timegym.__doc__` now describe the package, the two
+  methods a forecaster needs and a first run, with a link to the
+  documentation; before, help showed the generated-file banner. The notebook
+  export keeps a docstring that opens a module's first exported cell as the
+  module's docstring.
 
 ## 1.16.1 — 2026-11-28
 
