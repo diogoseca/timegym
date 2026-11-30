@@ -169,6 +169,9 @@ MOVED_PAGES = {
     "notebooks/27_joint_financial_uncertainty/": "tutorials/12_joint_financial_uncertainty/",
     "docs/notebooks/": "docs/tutorials/",
     "docs/api/market-data/": "docs/reference/",
+    # The folder guides of tutorials/ and examples/ left the site for its own pages.
+    "tutorials/": "docs/tutorials/",
+    "examples/": "docs/examples/",
 }
 
 _REDIRECT = """<!doctype html>

@@ -1,4 +1,4 @@
-# What TimeGym tests, and what it does not
+# Limitations: what TimeGym tests, and what it does not
 
 TimeGym simulates the series it tests on, so it knows the best possible
 forecast for every future step: the answer key. That lets it answer some

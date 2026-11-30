@@ -317,7 +317,7 @@ links to the tutorials for the tools it uses.
 ## Run an example yourself
 
 The notebooks are in the repository's
-[`examples/`](../examples/README.md) folder, not in the installed package.
+[`examples/`](https://github.com/diogoseca/timegym/tree/main/examples) folder, not in the installed package.
 From a clone:
 
 ```bash
@@ -337,9 +337,13 @@ are and how to make them again.
 
 ## The data
 
-Each dataset is public and comes with a license that allows sharing it with
-credit. [Example data](../examples/data/README.md) lists, for each one, the
-source, the license, the credit line, what we changed and the checksums.
+Each dataset is public, and its license allows sharing it with credit. Nine
+of the 21 also ask that an adapted version be shared under the same license:
+seven under the GPL (airline passengers, bank calls, site views, the Southern
+Oscillation index, souvenir sales, sunspots and US births) and two under
+CC BY-SA 3.0 AU (city temperatures and rain).
+[Example data](../examples/data/README.md) lists, for each one, the source,
+the license, the credit line, what we changed and the checksums.
 
 The committed samples are small: from a few hundred rows to one year of
 half-hours, or a few dozen products.
