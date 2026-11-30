@@ -16,7 +16,9 @@ The hook also finishes each page for readers and machines:
 - pictures below the first one load when scrolled to, and the notebook plugin's
   MathJax loader stays only on pages with maths;
 - research and maintainer pages (UNLISTED) stay readable but are kept out of
-  search engines, the sitemap and the site search.
+  search engines, the sitemap and the site search;
+- after the build, every page gets a Markdown copy next to it (index.html.md),
+  and llms.txt and llms-full.txt list and hold them.
 """
 from __future__ import annotations
 
@@ -31,7 +33,7 @@ import posixpath
 import re
 import shutil
 from tempfile import TemporaryDirectory
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
 from markdown import markdown
 from mkdocs.exceptions import PluginError
@@ -99,7 +101,7 @@ def on_config(config):
                     continue
                 pending.append(source.parent / unquote(parts.path))
     config["docs_dir"] = str(stage)
-    # The header and the Colab links name the version these pages document.
+    # The header, the Colab links and llms.txt name the version these pages document.
     extra = config.get("extra")
     version = package_version(root)
     if extra is not None and version:
@@ -233,8 +235,10 @@ def on_post_build(config):
 
 class _Build:
     def __init__(self):
+        self.nav = None
         self.stylesheets = {}  # site path -> CSS text shared by notebook pages
         self.figures = {}  # site path -> PNG bytes of a notebook plot
+        self.pages = {}  # page URL -> (page, title, description, Markdown copy)
         self.maths = set()  # URLs of pages whose text holds maths
 
 
@@ -244,6 +248,11 @@ _BUILD = _Build()
 def on_pre_build(config):
     global _BUILD
     _BUILD = _Build()
+
+
+def on_nav(nav, config, files):
+    _BUILD.nav = nav
+    return nav
 
 
 def package_version(root):
@@ -256,7 +265,7 @@ def package_version(root):
 
 
 # Research and maintainer pages: readable at their addresses and linked where they
-# are needed, but kept out of search engines, the sitemap and the site search.
+# are needed, but kept out of search engines, the sitemap, the site search and llms.txt.
 UNLISTED = ("paper/", "experiments/", "tools/", "source/", "docs/images/")
 
 # Descriptions for pages whose first paragraph does not summarise them.
@@ -267,6 +276,17 @@ DESCRIPTIONS = {
         "supports, and which version the documentation site describes."
     ),
 }
+
+# Top-level nav sections that llms.txt lists under "Optional": pages for people
+# who change TimeGym rather than use it.
+LLMS_OPTIONAL = ("Develop",)
+
+# llms-full.txt holds every Markdown page outside the Examples and "Optional",
+# plus these notebooks, and must stay small enough to read in one go (about 4
+# characters a token: 400,000 characters is about 100,000 tokens).
+LLMS_FULL_NOTEBOOKS = ("tutorials/01_quick_start.ipynb", "tutorials/02_custom_model.ipynb")
+LLMS_FULL_LIMIT = 400_000
+
 
 # ---------------------------------------------------------------------------
 # Notebook pages
@@ -452,7 +472,7 @@ def on_post_page(output, page, config):
 
 
 # ---------------------------------------------------------------------------
-# Every page: title, description, search and sitemap, lazy images
+# Every page: title, description, search and sitemap, lazy images, Markdown copy
 
 
 _IMG = re.compile(r"<img\b[^>]*>")
@@ -481,7 +501,7 @@ def lazy_images(html):
 
 
 def finish_page(html, page, config):
-    """Set the page's title, description and indexing."""
+    """Set the page's title, description and indexing, and keep its Markdown copy."""
     src = page.file.src_uri
     if src.startswith(UNLISTED):
         page.meta["robots"] = "noindex"
@@ -497,6 +517,14 @@ def finish_page(html, page, config):
         description = page.meta.get("description") or DESCRIPTIONS.get(src) or summary(tree)
     if description:
         page.meta["description"] = html_text.escape(description)
+    copy = MarkdownCopy(site_url(config) + page.url).render(tree)
+    if heading is None:
+        copy = f"# {page.title}\n\n{copy}"
+    _BUILD.pages[page.url] = (page, title or page.title, description, copy)
+
+
+def site_url(config):
+    return (config.get("site_url") or "").rstrip("/") + "/"
 
 
 def summary(tree, limit=160):
@@ -525,7 +553,7 @@ _NOT_SUMMARY = {"table", "li", "blockquote", "details", "admonition", "notebook-
 
 
 # ---------------------------------------------------------------------------
-# A small HTML tree, for the pages' titles and descriptions
+# A small HTML tree and its Markdown rendering, for the pages' Markdown copies
 
 
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
@@ -630,8 +658,156 @@ def plain_text(element):
     return re.sub(r"\s+", " ", plain_text_raw(element)).strip()
 
 
+class MarkdownCopy:
+    """Render a page's HTML as Markdown: headings, prose, lists, tables and code,
+    with links made absolute and plots kept as images with their alt text."""
+
+    def __init__(self, address):
+        self.address = address
+
+    def render(self, tree):
+        text = "\n\n".join(block for block in self.blocks(tree) if block.strip())
+        return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
+
+    def url(self, href):
+        return urljoin(self.address, href) if href else href
+
+    def blocks(self, element):
+        out, run = [], []
+
+        def flush():
+            text = re.sub(r"[ \t]*\n[ \t]*", "\n", "".join(run))
+            text = re.sub(r"[ \t]{2,}", " ", text).strip()
+            if text:
+                out.append(text)
+            run.clear()
+
+        for child in element.children:
+            if isinstance(child, str):
+                run.append(self.inline(child))
+            elif _skipped(child):
+                continue
+            elif child.tag in _BLOCKS:
+                flush()
+                out.extend(self.block(child))
+            else:
+                run.append(self.inline(child))
+        flush()
+        return out
+
+    def block(self, element):
+        tag, classes = element.tag, element.classes
+        if tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            text = self.inline_children(element).strip()
+            return [f"{'#' * int(tag[1])} {text}"] if text else []
+        if tag == "p" and "admonition-title" in classes or tag in ("summary", "dt", "caption"):
+            text = self.inline_children(element).strip()
+            return [f"**{text}**"] if text else []
+        if tag == "p":
+            text = self.inline_children(element).strip()
+            return [text] if text else []
+        if tag == "pre":
+            return [self.code(element)]
+        if tag in ("ul", "ol"):
+            return [self.list(element)]
+        if tag == "table":
+            return [self.table(element)]
+        if tag == "hr":
+            return ["---"]
+        if tag == "blockquote" or tag == "details" or "admonition" in classes:
+            inner = "\n\n".join(self.blocks(element))
+            return ["\n".join(f"> {line}" if line else ">" for line in inner.splitlines())]
+        return self.blocks(element)
+
+    def inline_children(self, element):
+        return re.sub(r"\s+", " ", "".join(self.inline(child) for child in element.children))
+
+    def inline(self, node):
+        if isinstance(node, str):
+            return re.sub(r"\s+", " ", node)
+        if _skipped(node):
+            return ""
+        tag = node.tag
+        if tag == "br":
+            return "\n"
+        if tag == "img":
+            source = node.attrs.get("src")
+            return f"![{node.attrs.get('alt', '').strip()}]({self.url(source)})" if source else ""
+        if tag == "code":
+            text = plain_text(node)
+            if not text:
+                return ""
+            fence = "``" if "`" in text else "`"
+            return f"{fence}{text}{fence}"
+        inner = "".join(self.inline(child) for child in node.children)
+        if tag in ("strong", "b", "em", "i") and inner.strip():
+            mark = "**" if tag in ("strong", "b") else "*"
+            lead = " " if inner[:1].isspace() else ""
+            tail = " " if inner[-1:].isspace() else ""
+            return f"{lead}{mark}{inner.strip()}{mark}{tail}"
+        if tag == "a":
+            href = node.attrs.get("href")
+            if not href or not inner.strip():
+                return inner
+            return f"[{inner.strip()}]({self.url(href)})"
+        return inner
+
+    def code(self, element):
+        text = plain_text_raw(element).strip("\n")
+        language = ""
+        node = element
+        for _ in range(4):
+            if node is None:
+                break
+            for name in sorted(node.classes):
+                if name.startswith(("language-", "hl-")):
+                    language = name.split("-", 1)[1]
+                elif name == "mermaid":
+                    language = "mermaid"
+            if language or node.inside({"jp-OutputArea"}):
+                break
+            node = node.parent
+        if not language and element.inside({"jp-OutputArea"}):
+            language = "text"
+        fence = "~~~~" if "```" in text else "```"
+        return f"{fence}{language}\n{text}\n{fence}"
+
+    def list(self, element):
+        ordered = element.tag == "ol"
+        number = int(element.attrs.get("start") or 1)
+        items = []
+        for child in element.children:
+            if not isinstance(child, _Element) or child.tag != "li":
+                continue
+            marker = f"{number}. " if ordered else "- "
+            number += 1
+            body = "\n".join(self.blocks(child)) or ""
+            lines = body.splitlines() or [""]
+            items.append(marker + lines[0] + "".join(
+                f"\n{' ' * len(marker)}{line}" if line else "\n" for line in lines[1:]))
+        return "\n".join(items)
+
+    def table(self, element):
+        rows = []
+        for row in element.find("tr"):
+            cells = [child for child in row.children
+                     if isinstance(child, _Element) and child.tag in ("th", "td")]
+            rows.append([
+                " ".join(self.blocks(cell)).replace("\n", " ").replace("|", "\\|").strip()
+                for cell in cells
+            ])
+        rows = [row for row in rows if row]
+        if not rows:
+            return ""
+        width = max(len(row) for row in rows)
+        rows = [row + [""] * (width - len(row)) for row in rows]
+        lines = ["| " + " | ".join(rows[0]) + " |", "|" + "|".join([" --- "] * width) + "|"]
+        lines += ["| " + " | ".join(row) + " |" for row in rows[1:]]
+        return "\n".join(lines)
+
+
 # ---------------------------------------------------------------------------
-# After the build: shared files
+# After the build: shared files, Markdown copies, llms.txt and llms-full.txt
 
 
 def write_build_files(site, base, config):
@@ -643,6 +819,72 @@ def write_build_files(site, base, config):
         target = site / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+    for url, (_, _, _, copy) in _BUILD.pages.items():
+        if url == "" or url.endswith("/"):
+            (site / url / "index.html.md").write_text(copy, encoding="utf-8")
     image = ((config.get("extra") or {}).get("social_image") or {}).get("path")
     if image and not (site / image).is_file():
         raise PluginError(f"The link-preview picture is not in the built site: {image}")
+    if _BUILD.nav is not None:
+        index, full = llms_files(base, config)
+        (site / "llms.txt").write_text(index, encoding="utf-8")
+        (site / "llms-full.txt").write_text(full, encoding="utf-8")
+        if len(full) > LLMS_FULL_LIMIT:
+            raise PluginError(
+                f"llms-full.txt has {len(full):,} characters, more than {LLMS_FULL_LIMIT:,}: "
+                "take a page out of it (LLMS_FULL_NOTEBOOKS, LLMS_OPTIONAL) or shorten one."
+            )
+
+
+def nav_pages(item):
+    if item.is_page:
+        yield item
+    elif item.is_section:
+        for child in item.children:
+            yield from nav_pages(child)
+
+
+def llms_files(base, config):
+    """llms.txt lists the pages in nav order with their Markdown copies;
+    llms-full.txt holds the core pages (see LLMS_FULL_NOTEBOOKS) in one file."""
+    name = config.get("site_name") or "TimeGym"
+    about = config.get("site_description") or ""
+    version = (config.get("extra") or {}).get("timegym_version")
+    sections, optional = [], []
+    for item in _BUILD.nav.items:
+        pages = [page for page in nav_pages(item)
+                 if page.url in _BUILD.pages and not page.file.src_uri.startswith(UNLISTED)]
+        if item.title in LLMS_OPTIONAL:
+            optional += pages
+        elif pages:
+            sections.append((item.title, pages))
+
+    def entry(page):
+        _, title, description, _ = _BUILD.pages[page.url]
+        line = f"- [{title}]({base}{page.url}index.html.md)"
+        return f"{line}: {description}" if description else line
+
+    documents = f"TimeGym {version}" if version else "TimeGym"
+    lines = [f"# {name}", "", f"> {about}", "",
+             f"These pages document {documents}, the version `pip install timegym` installs. "
+             "Every page of the site has a Markdown copy at its address followed by "
+             "`index.html.md`; the links below point to those copies. "
+             f"[llms-full.txt]({base}llms-full.txt) holds the core pages in one file.", ""]
+    for title, pages in sections:
+        lines += [f"## {title}", "", *map(entry, pages), ""]
+    if optional:
+        lines += ["## Optional", "", *map(entry, optional), ""]
+
+    core = [page for title, pages in sections for page in pages if core_page(title, page)]
+    full = [f"# {name}: core documentation", "", f"> {about}", "",
+            f"The core pages of the {documents} documentation, in one file. Each page starts "
+            f"with its address. The full list of pages is in {base}llms.txt.", ""]
+    for page in core:
+        full += ["---", "", f"Source: {base}{page.url}", "", _BUILD.pages[page.url][3]]
+    return "\n".join(lines), "\n".join(full)
+
+
+def core_page(section, page):
+    if page.file.src_uri.endswith(".ipynb"):
+        return page.file.src_uri in LLMS_FULL_NOTEBOOKS
+    return section != "Examples"

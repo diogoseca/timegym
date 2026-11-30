@@ -1,7 +1,8 @@
 {#-
   Page head additions, filled in by tools/docs_hooks.py: a descriptive home page
   title, link-preview (Open Graph) tags, noindex for research and maintainer
-  pages, the notebook stylesheets and search engine ownership tags.
+  pages, the notebook stylesheets, the page's Markdown copy and search engine
+  ownership tags.
 -#}
 {% extends "base.html" %}
 
@@ -41,6 +42,9 @@
     {% for href in page.meta.stylesheets or [] %}
       <link rel="stylesheet" href="{{ href }}">
     {% endfor %}
+    {% if page.url == "" or page.url.endswith("/") %}
+      <link rel="alternate" type="text/markdown" href="index.html.md">
+    {% endif %}
     {% if page.is_homepage %}
       {% for name, content in (config.extra.site_verification or {}).items() %}
         <meta name="{{ name | e }}" content="{{ content | e }}">
