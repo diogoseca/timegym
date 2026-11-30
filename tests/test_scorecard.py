@@ -1,4 +1,5 @@
 """The scorecard grid, its exact references, seeding, scores, mistakes and checks."""
+import dataclasses
 import math
 import re
 import tomllib
@@ -235,6 +236,25 @@ def test_the_answer_key_scores_100_everywhere_with_no_mistakes():
     assert card.table["score"].min() == pytest.approx(100)
     assert (card.table["mistakes"] == "").all()
     assert len(card.good_at) == 10 and card.fails_at == []
+
+
+def test_good_at_and_fails_at_read_the_rounded_score_the_badges_show():
+    card = Pipeline(LastValueForecaster()).run(["level_shift", "mean_reverting"]).scorecard
+    shift = card.table[card.table["pattern"] == "level_shift"]
+    assert (shift["score"] < 70).all() and (shift["score"].round() == 70).all()  # 69.5: shown as "70 Good"
+    assert (shift["verdict"] == "Good").all()
+    assert "Sudden level shift" in card.good_at
+    assert "| Sudden level shift | 70 Good? | 70 Good? |" in card.to_markdown()
+
+    # Just under 40 and just over a drop of 25, as the badges round them.
+    table = card.table.copy()
+    table.loc[table["pattern"] == "level_shift", "score"] = [39.6, 39.6]
+    table.loc[table["pattern"] == "mean_reverting", "score"] = [64.6, 39.6]  # badges 65 and 40: a drop of 25
+    edited = dataclasses.replace(card, table=table)
+    assert edited.fails_at == [] and edited.good_at == []
+    assert edited.noise_sensitive == ["Mean reversion (AR(1)): shocks fade"]
+    table.loc[table["pattern"] == "level_shift", "score"] = [39.4, 80.0]
+    assert dataclasses.replace(card, table=table).fails_at == ["Sudden level shift"]
 
 
 def test_values_one_step_late_are_named_on_the_seasonal_cycle():

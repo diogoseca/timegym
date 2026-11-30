@@ -776,23 +776,27 @@ class Scorecard:
         return dict(zip(self.table["pattern"], self.table["title"]))
 
     def _by_pattern(self):
-        return self.table.groupby("pattern", sort=False)["score"]
+        """Each row's scores rounded to whole points, as its badges show them and as ``verdict`` reads them."""
+        return self.table["score"].round().groupby(self.table["pattern"], sort=False)
 
     @property
     def good_at(self):
-        """Patterns scoring at least 70 at every noise level."""
+        """Patterns scoring at least 70 at every noise level, on the rounded score the badges show.
+
+        A row whose badges read "70 Good" is listed, even when its score is 69.5.
+        """
         lowest = self._by_pattern().min()
         return [self._titles()[key] for key, value in lowest.items() if value >= 70]
 
     @property
     def fails_at(self):
-        """Patterns scoring below 40 at some noise level."""
+        """Patterns scoring below 40 at some noise level, on the rounded score the badges show."""
         lowest = self._by_pattern().min()
         return [self._titles()[key] for key, value in lowest.items() if value < 40]
 
     @property
     def noise_sensitive(self):
-        """Patterns whose score drops by 25 points or more from low to high noise."""
+        """Patterns whose score drops by 25 points or more from low to high noise, as the badges show them."""
         scores = self._by_pattern()
         return [
             self._titles()[key]

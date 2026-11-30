@@ -66,6 +66,10 @@
   failed check of your own, such as `within(0, None)`, still makes a case
   count as zero, and the docstrings of `Pipeline.run` and `dependence` now
   say so.
+- The scorecard's Good at, Fails at and "Breaks down under heavy noise"
+  lines now read the score rounded as its badges show it. A row shown as
+  "70 Good" at every noise level is now listed under Good at; before, the
+  last value's "Sudden level shift" (69.5) was left out.
 
 ## 1.16.1 — 2026-11-28
 
