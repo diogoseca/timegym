@@ -113,8 +113,8 @@ To prepare readings taken at irregular times, see
 
 What is one value for a forecast rather than one per step, such as a category,
 a setting or the season, goes in the case's context: a dictionary beside the
-history. A model gets it when its `fit` takes a second argument; the built-in
-models ignore it.
+history. A model gets it when its `fit` has a parameter named `context`; the
+built-in models ignore it.
 
 ```python
 class SeasonAware:
