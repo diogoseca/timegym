@@ -973,12 +973,15 @@ class Pipeline:
         history=None,
         **diagnostic_settings,
     ):
-        """Fit a display suite and return its forecast matrix Figure.
+        """Fit the model on a set of series and return a Figure of its forecasts; use ``run`` instead.
 
-        Display defaults use 240 steps of history and 80 to forecast;
-        ``test`` and ``run`` keep their defaults of 120 steps of history and 12
-        steps. To make several figures from the same fits, use ``run`` and its
-        plot methods.
+        ``pipeline.run(..., keep_data=True).plot_forecasts()`` draws the same
+        Figure, and can draw it again from the same fits. With no scenarios this
+        call draws ``default_scenarios()``, the five core kinds, 3 times each,
+        with 240 steps of history and 80 to forecast, so that the forecasts are
+        easy to see; ``run`` keeps its defaults of 120 steps of history and 24
+        to forecast, and ``test`` of 120 and 12. It warns and will be removed in
+        a later release.
         """
         _deprecated(
             "Pipeline.plot_tests",
@@ -1014,10 +1017,12 @@ class Pipeline:
         figsize=None,
         **diagnostic_settings,
     ):
-        """Fit once per requested case and plot the retained distribution of one metric.
+        """Fit the model on a set of series and plot how one metric spreads across the cases; use ``run`` instead.
 
-        This convenience call draws 20 instances by default. Use an existing
-        run's ``plot_errors`` method to inspect previously evaluated forecasts.
+        ``pipeline.run(...).plot_errors()`` draws the same plot from the run's
+        metrics, without fitting again. With no scenarios this call draws
+        ``default_scenarios()``, the five core kinds, 20 times each. It warns
+        and will be removed in a later release.
         """
         _deprecated(
             "Pipeline.plot_errors", "use Pipeline.run(...).plot_errors() instead"

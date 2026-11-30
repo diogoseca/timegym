@@ -86,6 +86,10 @@
   documentation; before, help showed the generated-file banner. The notebook
   export keeps a docstring that opens a module's first exported cell as the
   module's docstring.
+- The docstrings of `Pipeline.plot_tests` and `Pipeline.plot_errors` now say
+  that both are deprecated and what to use instead, as `add`, `test` and
+  `scorecard` do. The `plot_tests` docstring said `run` forecasts 12 steps
+  by default; it forecasts 24.
 
 ## 1.16.1 — 2026-11-28
 

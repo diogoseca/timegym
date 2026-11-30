@@ -198,6 +198,24 @@ def test_pipeline_plot_errors_matches_run_plot_errors():
     np.testing.assert_array_equal(_pixels(figure), _pixels(expected))
 
 
+@pytest.mark.parametrize("name", ["add", "test", "scorecard", "plot_tests", "plot_errors"])
+def test_each_deprecated_pipeline_method_says_so_and_what_to_use_in_its_docstring(name):
+    docstring = " ".join(getattr(Pipeline, name).__doc__.split())
+    first = getattr(Pipeline, name).__doc__.splitlines()[0]
+    assert first.endswith(" instead."), first
+    assert "will be removed in a later release" in docstring
+
+
+def test_the_plot_tests_docstring_gives_the_forecast_lengths_it_and_run_use():
+    docstring = " ".join(Pipeline.plot_tests.__doc__.split())
+    run_case = Pipeline(LastValueForecaster()).run(["noise"], seeds=[0], keep_data=True).cases[0].case
+    test_case = default_scenarios()[0]
+    assert (run_case.manifest["history_length"], run_case.manifest["horizon"]) == (120, 24)
+    assert (test_case.history_length, test_case.horizon) == (120, 12)
+    assert "``run`` keeps its defaults of 120 steps of history and 24 to forecast, and ``test`` of 120 and 12" in docstring
+    assert "240 steps of history and 80 to forecast" in docstring
+
+
 def test_old_default_scenarios_path_is_the_same_function_and_silent(recwarn):
     from timegym.data import synthetic
 
