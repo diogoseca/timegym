@@ -256,3 +256,20 @@ def test_calibration_keeps_its_numbers_after_sharing_its_resampling():
     cal = calibration(outcomes, truth, seed=2)
     # The slope's interval before coverage shared calibration's resampling.
     assert f"{cal.slope_interval[0]:.6f} {cal.slope_interval[1]:.6f}" == "0.943112 1.291869"
+
+
+def test_every_step_of_every_series_counts_once_and_the_method_passes_its_settings_on():
+    days = pd.date_range("2024-01-01", periods=40, freq="D")
+    rng = np.random.default_rng(2)
+    table = pd.DataFrame({"north": rng.normal(size=40), "south": rng.normal(size=40)}, index=days)
+    cases = cases_from_series(table, origins=[20, 25, 30, 35], horizon=5, name="two")
+    z = norm.ppf([0.1, 0.5, 0.9])
+    forecasts = [Forecast(case.task.future_index, point=np.zeros((5, 2)),
+                          quantiles=np.broadcast_to(z, (5, 2, 3)).copy(), levels=(0.1, 0.5, 0.9))
+                 for case in cases]
+    run = ForecastRun.from_forecasts(cases, forecasts)
+    found = run.coverage(interval_level=0.5, seed=1)
+    assert (found.values, found.cases) == (4 * 5 * 2, 4)
+    assert found.per_case["values"].tolist() == [10] * 4
+    assert found.table.equals(coverage(run, interval_level=0.5, seed=1).table)
+    assert list(found.per_case.columns[:2]) == ["kind", "origin"]
