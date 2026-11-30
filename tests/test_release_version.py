@@ -62,8 +62,8 @@ def test_changelog_entries_use_the_standard_subheadings():
     assert entries
     for entry in entries:
         heading, body = entry.split('\n', 1)
-        if heading.startswith('1.0.0 '):
-            continue  # The unpublished first version is one paragraph.
+        if heading.startswith('1.0.0 ') or not body.strip():
+            continue  # The unpublished first version is one paragraph; an empty Unreleased has no notes.
         assert body.lstrip('\n').startswith('### '), f'{heading}: notes before the first subheading'
         names = re.findall(r'(?m)^### (.*)$', body)
         assert names == sorted(set(names), key=order.index), f'{heading}: {names}'
