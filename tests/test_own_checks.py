@@ -318,6 +318,48 @@ def test_a_case_failing_your_check_counts_as_newly_failing_in_a_comparison():
     assert table.loc[0, "newly_failing"] == len(cases)
 
 
+def test_a_case_failing_your_check_is_not_scored():
+    cases = rain_cases()
+    made = [np.full(7, -1.0) if position == 2 else np.ones(7) for position in range(len(cases))]
+    metrics = ForecastRun.from_forecasts(cases, made, checks=[within(0, None)]).metrics
+    assert metrics["mae"].isna().tolist() == [position == 2 for position in range(len(cases))]
+    card = Pipeline(LastValueForecaster()).run(["level"], instances=4, checks=[within(-0.5, 0.5)]).scorecard
+    plain = Pipeline(LastValueForecaster()).run(["level"], instances=4).scorecard
+    assert (card.table["failed_checks"] > 0).any()
+    assert (card.table["score"] < plain.table["score"]).any()  # the failing series count as zero
+
+
+class _WideSamples:
+    """The last value as the forecast, with sample paths far too wide around it."""
+
+    def fit(self, history):
+        self.last = history.to_numpy()[-1]
+        return self
+
+    def predict(self, future_index):
+        noise = np.random.default_rng(0).normal(0, 50, (40, len(future_index), len(self.last)))
+        point = np.tile(self.last, (len(future_index), 1))
+        return Forecast(future_index, point=point, samples=point + noise)
+
+
+def test_a_case_failing_only_the_dependence_check_keeps_its_metrics_and_score():
+    from timegym.checks import dependence
+
+    checked = Pipeline(_WideSamples()).run(["level"], instances=3, checks=[dependence(n_calibration=19)])
+    plain = Pipeline(_WideSamples()).run(["level"], instances=3)
+    row = next(row for row in checked.checks if row["check"] == "dependence")
+    assert row["failed"] == 6 and row["passed"] == 0
+    with pytest.raises(AssertionError, match="Joint spread matches the answer key: failed in 6 of 6 cases"):
+        checked.assert_passed()
+    assert checked.metrics["mae"].notna().all()
+    pd.testing.assert_series_equal(checked.metrics["mae"], plain.metrics["mae"])
+    card, plain_card = checked.scorecard, plain.scorecard
+    np.testing.assert_allclose(card.table["score"], plain_card.table["score"])
+    assert card.table["mistakes"].str.contains("Fails check: joint spread matches the answer key").all()
+    comparison = checked.compare(plain, metric="mae").table
+    assert comparison.loc[0, "newly_failing"] == 0 and comparison.loc[0, "cases"] == 6
+
+
 def test_scorecard_names_a_failed_check_of_your_own():
     from timegym.scorecard import _check_problems
 

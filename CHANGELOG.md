@@ -25,6 +25,71 @@
   now the dictionary. `context=` given a DataFrame and
   no history, in `ForecastTask`, `Pipeline.predict` and
   `check_shift_equivariance`, still means the history and warns.
+- `Pipeline(my_forecast)` with a function that makes forecasts itself, such
+  as `my_forecast(history, horizon)`, now raises a TypeError at once that
+  shows how to wrap it in a class with `fit` and `predict`. Before, the
+  function was called with no arguments in every case, so every case
+  crashed and the scorecard showed 0 with no reason.
+- A forecast whose series names or index do not match the task now says what
+  was expected and what came back, such as `Forecast series names
+  ('simulation') do not match the task's ('y')` or `expected 24 labels from
+  120 to 143, got 24 labels from 0 to 23`, and how to fix a returned Series
+  or DataFrame. statsmodels names its forecast Series `"simulation"`, so a
+  model that returned it failed every case with no hint why. The `Pipeline`
+  docstring now states the rule: a Series is named like the history's column
+  or left unnamed, and indexed by `future_index`.
+- `card.plot()` and `card.save(...)` now draw a row of your own whose series
+  have dates or periods, such as a `Pattern(build=...)` row with weekly
+  dates. They stopped with `TypeError: unsupported operand type(s) for +:
+  'Timestamp' and 'float'`. Each example is now drawn by step, so the
+  built-in rows look as before.
+- When the model crashes, the scorecard's output checks line now says why,
+  with the first error and how many other errors there were, such as
+  `✗ Runs without errors (0/8): RuntimeError: the solver did not converge`;
+  before, it gave only the count. `result.assert_passed()` lists every case
+  with its error.
+- `assert_passed()` now names each failing case by its row and noise level
+  on the scorecard, such as `trend[Low noise, seed=0]`, so the low- and
+  high-noise lines no longer look the same; a run of scenarios you built
+  names its rows as `result.metrics` does, such as `ar1 (2)`, and a case cut
+  from your own series is named by where its history ends, such as
+  `sales[origin=2024-06-30]`.
+- A `TestReport` and a run now show as one short line, such as
+  `TestReport('LastValueForecaster', 200 cases, 0 failed)`, with any failed
+  checks named. `result.assert_passed()` returns the report, so on its own
+  line in a notebook it printed about 316,000 characters.
+- With `checks=[dependence()]`, a case that fails only the dependence check
+  now keeps its metrics in `result.metrics` and its score on the scorecard,
+  as it does in `compare`; before, every metric of such a case was NaN, so
+  averages per model quietly left those cases out. The failure still shows
+  in `result.checks`, `assert_passed()` and the scorecard's mistakes. A
+  failed check of your own, such as `within(0, None)`, still makes a case
+  count as zero, and the docstrings of `Pipeline.run` and `dependence` now
+  say so.
+- The scorecard's Good at, Fails at and "Breaks down under heavy noise"
+  lines now read the score rounded as its badges show it. A row shown as
+  "70 Good" at every noise level is now listed under Good at; before, the
+  last value's "Sudden level shift" (69.5) was left out.
+- `cases_from_series` now warns when the series' dates have no regular
+  frequency, as when a day is missing: the built-in models need one row for
+  every step and fail on such cases with a message about frequency. Its
+  refusal of missing values no longer suggests dropping them, which leads
+  straight to that failure: it says to fill a history using only earlier
+  values, and to choose origins whose steps to forecast were all measured.
+- Old names and keywords now warn with `FutureWarning` instead of
+  `DeprecationWarning`. Python hides a `DeprecationWarning` raised in a
+  module it imports, so code of your own that used an old name, such as
+  `Scenario(context_length=...)`, ran with no warning; a `FutureWarning`
+  shows by default, pointing at the line that made the call.
+- `help(timegym)` and `timegym.__doc__` now describe the package, the two
+  methods a forecaster needs and a first run, with a link to the
+  documentation; before, help showed the generated-file banner. The notebook
+  export keeps a docstring that opens a module's first exported cell as the
+  module's docstring.
+- The docstrings of `Pipeline.plot_tests` and `Pipeline.plot_errors` now say
+  that both are deprecated and what to use instead, as `add`, `test` and
+  `scorecard` do. The `plot_tests` docstring said `run` forecasts 12 steps
+  by default; it forecasts 24.
 
 ## 1.16.1 — 2026-11-28
 
