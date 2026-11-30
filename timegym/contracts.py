@@ -11,6 +11,7 @@ from ._internal import (
 from ._internal import _checked_context, _context_was_history
 import hashlib
 import json
+import warnings
 from dataclasses import dataclass, field
 from typing import Any, Callable
 import numpy as np
@@ -686,6 +687,24 @@ class Case:
 
 
 # %% ../source/08_forecast_contracts.ipynb #cases-from-series
+def _irregular_dates(index: pd.Index) -> bool:
+    """Whether dates skip a step or are spaced unevenly, so that no frequency fits them.
+
+    The built-in models forecast step by step and refuse such a history. Numbers, text and fewer than three
+    dates are not judged here.
+    """
+    if (
+        not isinstance(index, (pd.DatetimeIndex, pd.TimedeltaIndex, pd.PeriodIndex))
+        or len(index) < 3
+    ):
+        return False
+    if isinstance(index, pd.PeriodIndex):
+        return not index.equals(
+            pd.period_range(index[0], periods=len(index), freq=index.freq)
+        )
+    return index.freq is None and pd.infer_freq(index) is None
+
+
 def _series_fingerprint(history: pd.DataFrame) -> str:
     """SHA-256 of the column names, the index labels as text and the values as 64-bit floats."""
     digest = hashlib.sha256()
@@ -743,7 +762,11 @@ def cases_from_series(
     ``manifest``, which must not repeat those names. The manifest is for you:
     the model never sees it. Missing values in a case's history or future are
     refused, with the origin named, because TimeGym does not fill them in for
-    you.
+    you: fill a history using only earlier values, and choose origins whose
+    steps to forecast were all measured. Dropping the rows instead leaves
+    gaps in the dates, and dates with no regular frequency, such as a
+    missing day, give a warning, because the built-in models need one row
+    for every step and fail on such cases.
 
     ``context`` is what each case's model is told besides its history, as in
     ``ForecastTask``: one dictionary for every case, such as
@@ -830,9 +853,17 @@ def cases_from_series(
             ("future", values[rows : rows + n_future]),
         ):
             if not np.isfinite(rows_of_part).all():
+                if part == "history":
+                    raise ValueError(
+                        f"origin {origin!r}: the history has missing or infinite values; fill them before "
+                        "cutting cases, using only earlier values, such as the last one measured. Dropping "
+                        "those rows instead leaves the dates without a regular frequency, which the built-in "
+                        "models refuse."
+                    )
                 raise ValueError(
-                    f"origin {origin!r}: the {part} has missing or infinite values; "
-                    "fill or drop them before cutting cases"
+                    f"origin {origin!r}: the steps to forecast have missing or infinite values; choose an "
+                    "origin whose next steps were all measured, since each forecast is scored against what "
+                    "happened."
                 )
         case_manifest = {
             "kind": name,
@@ -849,4 +880,14 @@ def cases_from_series(
             history.iloc[:rows].copy(), observed.index.copy(), case_context
         )
         cases.append(Case(task, observed, None, case_manifest))
+    if _irregular_dates(index):
+        warnings.warn(
+            "cases_from_series: the series' dates have no regular frequency, as when a day is missing, so "
+            "the built-in models will fail on these cases: they need one row for every step. Give the series "
+            "a regular frequency, such as series.asfreq('D') for daily data, and fill the gaps that leaves in "
+            "each history using only earlier values. A model of your own that reads the dates may not need "
+            "this.",
+            UserWarning,
+            stacklevel=2,
+        )
     return cases

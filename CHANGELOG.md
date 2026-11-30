@@ -70,6 +70,12 @@
   lines now read the score rounded as its badges show it. A row shown as
   "70 Good" at every noise level is now listed under Good at; before, the
   last value's "Sudden level shift" (69.5) was left out.
+- `cases_from_series` now warns when the series' dates have no regular
+  frequency, as when a day is missing: the built-in models need one row for
+  every step and fail on such cases with a message about frequency. Its
+  refusal of missing values no longer suggests dropping them, which leads
+  straight to that failure: it says to fill a history using only earlier
+  values, and to choose origins whose steps to forecast were all measured.
 
 ## 1.16.1 — 2026-11-28
 
