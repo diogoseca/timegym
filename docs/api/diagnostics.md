@@ -182,6 +182,10 @@ values, quantile order) know nothing about your data: a rainfall forecast of
 `Pipeline.run` and `ForecastRun.from_forecasts` take
 `checks=`, a list of functions or a dictionary from name to function, and add
 each one to `result.checks` and `assert_passed` beside the built-in checks.
+They count like the built-in checks: a case that fails a check of yours is
+not scored, so its metrics are NaN in `result.metrics` and it counts as zero
+on the scorecard. To record something without changing any score, write it
+as a metric instead.
 
 `timegym.checks.within(lower=None, upper=None)` makes the most common one, a
 range:
@@ -224,7 +228,11 @@ result.checks            # now also "Joint spread matches the answer key"
 
 It needs sample paths and an answer key with a covariance; without them its
 finding is `UNSUPPORTED`. Its row in `result.checks` is `dependence` and its
-finding in each case is `reference_covariance`. A report records
+finding in each case is `reference_covariance`. Unlike the other checks,
+failing it does not stop a case being scored: a case that fails only
+`dependence()` keeps its metrics and its score on the scorecard, since its
+forecast's errors still mean what they say, and the failure shows in
+`result.checks`, `assert_passed` and the scorecard's mistakes. A report records
 `n_calibration` and `alpha` under `metadata["diagnostic_settings"]`, so replay
 runs the same check. Each case's calibration draws are seeded 100,000 after the
 case's own seed, so they never reuse the case's draws; `evaluate_forecast`
