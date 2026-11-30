@@ -107,12 +107,14 @@ worse model. Run the check when your model should behave this way:
 A score compares two errors: the error nobody could avoid, because the future
 has noise in it, and the extra error the model added. 100 means no extra
 error, and 50 means the extra error is as large as the noise. The formula is
-`100 * unavoidable / (unavoidable + avoidable)`, pooled over the cell's series
-([The score](../api/scorecard.md#the-score)). Read a score in four ways:
+`100 * unavoidable / (unavoidable + avoidable)`, with each error averaged over
+the cell's series first
+([How a score is computed](how-timegym-decides.md#how-a-score-is-computed)).
+Read a score in four ways:
 
 - **Against 100.** 100 is the answer key itself: the forecast of someone who
   knows exactly how the series was made.
-- **Against the attainable score.** The `attainable` column, the small
+- **Against the attainable mark.** The `attainable` column, the small
   triangle on the picture, is what the right kind of model scores when it has
   to estimate its parameters from the same history. It is an estimate from 200
   series, not a ceiling: a model can land above it on a given card
