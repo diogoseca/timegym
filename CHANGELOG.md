@@ -104,6 +104,20 @@
   labels too. A key that no case has now raises an error that lists the
   labels, manifest keys and context keys the cases do have, so a run of your
   own data, which has no pattern or noise, says what to group by instead.
+- `result.coverage()` says whether a forecaster's bands hold what they
+  promise. For every band its quantiles make, such as the 80% prediction
+  interval between the 0.1 and 0.9 quantiles, it pools every case of a run
+  and gives the share of what happened that fell inside, below and above,
+  each with an interval from resampling whole cases, and a verdict: too
+  narrow, too wide, too high, too low or about right. The misses below and
+  above tell a band that is off-centre from one that is too narrow, which
+  the share inside alone cannot. It counts how many values and cases each
+  share rests on, gives each case's shares in `per_case`, and takes `by=` and
+  `cluster=` as `compare` does. Before, the `interval_coverage` metric read
+  only the outermost band, one case at a time, and stayed `INCONCLUSIVE`
+  whether a band held 38%, 80% or 100%. The run must keep its data
+  (`keep_data=True`); a run of point forecasts only raises an error that says
+  what is needed.
 
 ## 1.16.1 — 2026-11-28
 

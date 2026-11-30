@@ -6,7 +6,10 @@ lower is better. Every report records these; more metrics, such as `brier` and
 `log_loss` for yes/no outcomes, or functions of your own, are recorded when you
 ask for them with `metrics=`. Output checks of your own, such as a range the
 values must stay in, are added with `checks=`. For forecasts of a yes/no outcome,
-`calibration` says whether a forecast of 70% came true about 70% of the time. A diagnostic is one check's result: a verdict (`PASS`, `FAIL`,
+`calibration` says whether a forecast of 70% came true about 70% of the time.
+For forecasts with quantiles, `coverage` says whether a band such as the 80%
+prediction interval held about 80% of what happened, and whether its misses
+fell evenly on both sides. A diagnostic is one check's result: a verdict (`PASS`, `FAIL`,
 `INCONCLUSIVE`, `UNSUPPORTED` or `ERROR`), a message, and the numbers it rests
 on, called its evidence. Accuracy diagnostics are always `INCONCLUSIVE`,
 because TimeGym sets no pass mark for accuracy; that threshold is yours.
@@ -88,7 +91,9 @@ quantile; `interval_nominal_coverage`, the highest level minus the lowest; and
 `interval_width`, the mean distance between those two quantiles. Coverage bears
 on calibration and width on sharpness. One path's coverage across possibly
 dependent coordinates does not establish calibration, so the `interval_coverage`
-diagnostic stays `INCONCLUSIVE`.
+diagnostic stays `INCONCLUSIVE`. Over the cases of a run, `result.coverage()`
+gives the share inside, below and above every band, with an interval and a
+verdict: [Are the bands honest?](#are-the-bands-honest).
 
 ### Yes/no outcomes
 
@@ -418,7 +423,7 @@ diagnostic, so it has no row.
 
 - **Emitted by:** `evaluate_forecast`, with a quantile output
 - **Evidence keys:** `INCONCLUSIVE`: `observed_coverage`, `nominal_coverage`, `lower_level`, `upper_level`, and `mean_width` when `interval_width` was recorded. `UNSUPPORTED`: none
-- **Threshold or tolerance:** None: descriptive; one path's coverage does not establish calibration
+- **Threshold or tolerance:** None: descriptive; one path's coverage does not establish calibration. [`result.coverage()`](#are-the-bands-honest) pools it over the cases of a run
 - **What a FAIL or ERROR usually means:** Never `FAIL` or `ERROR`. `UNSUPPORTED`: fewer than two quantile levels.
 
 ### `reference_covariance`
@@ -737,6 +742,123 @@ means they carry no information, not that they are too sure: the share of rainy
 steps so far, `MeanForecaster()`, forecasts between 40% and 60% on these
 cases and has a slope of −0.14.
 
+## Are the bands honest?
+
+Quantiles at the levels 0.1 and 0.9 make an 80% band, an 80% prediction
+interval: it should hold 80% of what happens, with 10% below it and 10% above.
+`result.coverage(*, by=None, cluster=None, interval_level=0.95, seed=0)`
+counts, over every case of a run made with `keep_data=True`, how many values
+fell inside, below and above each band; `timegym.diagnostics.coverage(result,
+...)` does the same. Too few inside means the band is too narrow, too many
+that it is too wide. Misses that fall mostly on one side mean it is
+off-centre, which the share inside alone can't show. It returns a `Coverage`:
+
+- `table`: one row per band, the widest first, or per group and band with
+  `by`. Each row has the band's `level` (0.8), its `lower` and `upper`
+  quantile levels (0.1 and 0.9), the number of `values` read and of `cases`
+  and `clusters` they come from, the shares `below`, `inside` and `above`
+  the band, each share's interval at `interval_level` (from `below_low` to
+  `below_high`, and so on), and the `verdict`.
+- `per_case`: the same shares for each case and band, with the case's
+  labels first, as in `result.metrics`.
+- `values`, `cases` and `clusters` count what the whole summary rests on,
+  and `skipped` the cases left out.
+
+Here a forecaster gives the mean of the history and the 0.1, 0.5 and 0.9
+quantiles of a normal curve as spread out as the history. On the
+scorecard's pure noise that band is right. Three copies make it 0.4 times as
+wide, 2.5 times as wide, and move it up by one spread:
+
+```python
+import numpy as np
+from scipy.stats import norm
+from timegym import Forecast, Pipeline
+
+LEVELS = (0.1, 0.5, 0.9)
+
+
+class MeanWithBand:
+    """The mean of the history, with quantiles of a normal curve as spread out as the history."""
+
+    def __init__(self, width=1.0, shift=0.0):
+        self.width, self.shift = width, shift  # times the right width; spreads above the mean
+
+    def fit(self, history):
+        self.mean_, self.spread_ = history.mean().to_numpy(), history.std().to_numpy()
+        return self
+
+    def predict(self, future_index):
+        point = np.tile(self.mean_, (len(future_index), 1))
+        middle = point + self.shift * self.spread_
+        quantiles = middle[:, :, None] + self.width * self.spread_[:, None] * norm.ppf(LEVELS)
+        return Forecast(future_index, point=point, quantiles=quantiles, levels=LEVELS)
+
+
+found = {}
+for label, model in {"0.4 times as wide": MeanWithBand(width=0.4), "the right width": MeanWithBand(),
+                     "2.5 times as wide": MeanWithBand(width=2.5), "one spread too high": MeanWithBand(shift=1.0)}.items():
+    result = Pipeline(model).run(["noise"], instances=30, keep_data=True)
+    found[label] = result.coverage(cluster="seed")
+    print(f"{label:<20} {found[label].table.loc[0, 'verdict']}")
+print(found["0.4 times as wide"])
+print(found["one spread too high"])
+```
+
+```text
+0.4 times as wide    too narrow
+the right width      about right
+2.5 times as wide    too wide
+one spread too high  too high
+Coverage of 1,440 values from 60 cases in 30 clusters by seed, with 95% intervals
+  A band from the 0.1 to the 0.9 quantile should have 10% of the values below it, 80% inside and 10% above.
+                    below           inside          above           verdict
+  80% (0.1 to 0.9)  32% (28 to 36)  38% (35 to 41)  31% (28 to 33)  too narrow
+Coverage of 1,440 values from 60 cases in 30 clusters by seed, with 95% intervals
+  A band from the 0.1 to the 0.9 quantile should have 10% of the values below it, 80% inside and 10% above.
+                    below           inside          above           verdict
+  80% (0.1 to 0.9)  41% (36 to 46)  58% (53 to 62)  1% (1 to 2)     too high
+```
+
+The scorecard gives all four the same score, 99.2, because it reads only the
+point forecast. The narrow band holds 38% and misses on both sides alike. The
+band moved up holds 58%, which on its own would read as too narrow, but its
+misses are 41% below and 1% above: it sits too high.
+
+**How the verdict is read.** Each share's interval comes from 2,000
+bootstrap resamples with `seed`, as for the calibration slope: each case is
+resampled whole, since its steps share one history, and `cluster` names a
+label, manifest key or context key whose cases are resampled together. The
+verdict is `"too high"` when more values than promised fell below the band
+and fewer above, and `"too low"` the other way round. Otherwise it is
+`"too narrow"` when the interval of the share inside lies below the promised
+share, `"too wide"` when it lies above, and `"about right"` when it holds it.
+A row with fewer cases, or clusters, than a comparison needs for a verdict,
+six at the default 95%, is `"too few to tell"` and has no interval. With few
+cases the intervals hold less often than their level. For an 80% band that
+was exactly right, the answer key's own, 1,000 runs gave another verdict 17%
+of the time with 6 cases, 10% with 10 cases and 6% with 30, so read the
+shares beside the verdict.
+
+**Which forecasts it reads.** Each forecast's quantiles: the lowest and the
+highest level make the widest band, the second lowest and the second highest
+the next, and so on; a median makes none. Every step of every series counts
+as one value, and a value on an end of a band counts as inside, as in the
+`interval_coverage` metric. Cases that crashed, failed a built-in check or
+give no quantiles at two or more levels are left out and counted in
+`skipped`. A run of point forecasts only raises a `ValueError` that says
+what is needed. For sample paths, return their quantiles as well, as
+`GaussianAR1Forecaster` does:
+`quantiles=np.moveaxis(np.quantile(samples, levels, axis=0), 0, -1)`.
+
+**Rows and clusters.** `by` gives one row per value of a label, manifest key
+or context key, or per combination of a list of them, as for
+[comparisons](#row-by-row-on-the-scorecard): on the scorecard's series,
+`by="pattern"` gives one row per row of the scorecard. The scorecard draws
+every row and noise level on the same seeds, so add `cluster="seed"`, as
+above. On pure noise, a forecaster that scales with the series gets the same
+shares at both noise levels, and counting them as separate evidence would
+make the intervals too narrow.
+
 ## Case-level uncertainty intervals
 
 `timegym.statistics.wilson_interval(values)` accepts a nonempty vector of binary
@@ -789,6 +911,10 @@ The t interval is for continuous differences in a metric, not differences in ala
 ::: timegym.diagnostics.Calibration
 
 ::: timegym.plotting.plot_calibration
+
+::: timegym.diagnostics.coverage
+
+::: timegym.diagnostics.Coverage
 
 ::: timegym.diagnostics.covariance_dependence_check
 
