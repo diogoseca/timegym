@@ -1,0 +1,13 @@
+{#-
+  Page head additions, filled in by tools/docs_hooks.py: the stylesheets that
+  notebook pages share.
+-#}
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {% if page %}
+    {% for href in page.meta.stylesheets or [] %}
+      <link rel="stylesheet" href="{{ href }}">
+    {% endfor %}
+  {% endif %}
+{% endblock %}

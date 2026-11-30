@@ -7,6 +7,8 @@ edit_uri: ""
 site_url: https://diogoseca.github.io/timegym/
 theme:
   name: material
+  # The version in the header and the notebook stylesheets: see overrides/.
+  custom_dir: overrides
   features:
     - navigation.path
     - navigation.top

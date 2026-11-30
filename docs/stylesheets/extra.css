@@ -26,3 +26,17 @@
   width: 100%;
   object-fit: contain;
 }
+
+/* The header names the version these pages document. */
+.md-header__version {
+  margin-left: 0.3em;
+  font-size: 0.7rem;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+/* Download and Open in Colab, under each notebook's title. */
+.md-typeset .notebook-links {
+  font-size: 0.75rem;
+}
+

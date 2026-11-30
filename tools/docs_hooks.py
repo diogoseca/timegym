@@ -5,12 +5,23 @@ Only documentation and its transitive local file links enter the temporary tree.
 Rendered notebooks keep their repository-relative links, so the hook also
 points those links at the built pages, or at GitHub for files the site does not
 render. Pages that moved keep their old URLs as small redirect pages.
+
+The hook also lightens the pages:
+- notebook pages link their stylesheets instead of repeating them, serve plots as
+  PNG files with alt text, offer Download and Open in Colab links, and keep
+  prompts and copy-button text out of the search index;
+- pictures below the first one load when scrolled to, and the notebook plugin's
+  MathJax loader stays only on pages with maths.
 """
 from __future__ import annotations
 
 import atexit
+import base64
+import hashlib
+import html as html_text
 from pathlib import Path, PurePosixPath
 from html.parser import HTMLParser
+import json
 import posixpath
 import re
 import shutil
@@ -19,6 +30,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 from markdown import markdown
 from mkdocs.exceptions import PluginError
+from mkdocs.plugins import event_priority
 from mkdocs.utils import get_relative_url
 
 
@@ -82,6 +94,11 @@ def on_config(config):
                     continue
                 pending.append(source.parent / unquote(parts.path))
     config["docs_dir"] = str(stage)
+    # The header and the Colab links name the version these pages document.
+    extra = config.get("extra")
+    version = package_version(root)
+    if extra is not None and version:
+        extra["timegym_version"] = version
     # `serve` otherwise watches only the temporary copies. Watch original
     # directories as well, so edits and new linked files trigger fresh staging.
     watch = list(config.get("watch", []))
@@ -141,15 +158,19 @@ def notebook_link(href, page_src, page_url, files, repo_url):
 
 
 def on_page_content(html, page, config, files):
-    if not page.file.src_uri.endswith(".ipynb"):
-        return html
-    repo_url = config.get("repo_url")
-    return _HREF.sub(
-        lambda match: match.group(1)
-        + notebook_link(match.group(2), page.file.src_uri, page.url, files, repo_url)
-        + match.group(3),
-        html,
-    )
+    if page.file.src_uri.endswith(".ipynb"):
+        repo_url = config.get("repo_url")
+        html = _HREF.sub(
+            lambda match: match.group(1)
+            + notebook_link(match.group(2), page.file.src_uri, page.url, files, repo_url)
+            + match.group(3),
+            html,
+        )
+        html = finish_notebook(html, page, config)
+    html = lazy_images(html)
+    if has_maths(html):
+        _BUILD.maths.add(page.url)
+    return html
 
 
 # Tutorials lived in notebooks/ with other numbers until the tutorials and the
@@ -188,6 +209,7 @@ _REDIRECT = """<!doctype html>
 def on_post_build(config):
     site = Path(config["site_dir"])
     base = (config.get("site_url") or "").rstrip("/") + "/"
+    write_build_files(site, base, config)
     for old, new in MOVED_PAGES.items():
         if not (site / new / "index.html").is_file():
             raise PluginError(f"Redirect target is not a built page: {new}")
@@ -197,3 +219,258 @@ def on_post_build(config):
         page.parent.mkdir(parents=True, exist_ok=True)
         relative = posixpath.relpath(new, old) + "/"
         page.write_text(_REDIRECT.format(absolute=base + new, relative=relative), encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# What the build collects page by page, written out in on_post_build.
+
+
+class _Build:
+    def __init__(self):
+        self.stylesheets = {}  # site path -> CSS text shared by notebook pages
+        self.figures = {}  # site path -> PNG bytes of a notebook plot
+        self.maths = set()  # URLs of pages whose text holds maths
+
+
+_BUILD = _Build()
+
+
+def on_pre_build(config):
+    global _BUILD
+    _BUILD = _Build()
+
+
+def package_version(root):
+    """The version in timegym/__init__.py, without importing the package."""
+    init = Path(root) / "timegym" / "__init__.py"
+    if not init.is_file():
+        return None
+    match = re.search(r'^__version__ = "([^"]+)"$', init.read_text(encoding="utf-8"), re.M)
+    return match.group(1) if match else None
+
+
+# ---------------------------------------------------------------------------
+# Notebook pages
+
+
+_STYLE = re.compile(r"<style\b[^>]*>(.*?)</style>", re.S)
+_DATA_IMAGE = re.compile(
+    r'<img\b([^>]*?)\s*\bsrc="data:image/(png|jpeg);base64,([A-Za-z0-9+/=\s]+)"([^>]*)>'
+)
+_CELL_ID = re.compile(r'\bid="cell-id=([^"]+)"')
+_SEARCH_NOISE = re.compile(
+    r'<(div|a)\b(?=[^>]*\bclass="(?:jp-InputPrompt|jp-OutputPrompt|zeroclipboard-container'
+    r'|clipboard-copy-txt|anchor-link)\b)'
+)
+_MATHJAX = re.compile(r"<script data-mkdocs-jupyter-mathjax=.*?</script>\s*", re.S)
+_MATHS = re.compile(
+    r"\$\$|\\\(|\\\[|\\begin\{|(?<![\w$\\])\$(?=[^\s$])[^$\n]*?[^\s$\\]\$(?![\w$])"
+)
+
+
+def finish_notebook(html, page, config):
+    """Make a rendered notebook light, accessible and runnable elsewhere."""
+    # The Jupyter stylesheets (about 590 KB) are the same on every notebook page:
+    # link one shared copy, which the browser caches, from the page head.
+    links = []
+
+    def share(match):
+        css = match.group(1)
+        if len(css) < 2048:
+            return match.group(0)
+        path = f"assets/notebooks/{hashlib.sha256(css.encode('utf-8')).hexdigest()[:16]}.css"
+        _BUILD.stylesheets[path] = css
+        links.append(get_relative_url(path, page.url))
+        return ""
+
+    html = _STYLE.sub(share, html)
+    page.meta["stylesheets"] = links
+
+    # Plots become PNG files next to the page, named after their cell, with alt text.
+    alts = figure_alts(page)
+    cells = [(match.start(), match.group(1)) for match in _CELL_ID.finditer(html)]
+    used, seen = set(), {}
+
+    def figure(match):
+        cell = next((name for start, name in reversed(cells) if start < match.start()), "figure")
+        stem = re.sub(r"[^A-Za-z0-9_-]+", "-", cell).strip("-") or "figure"
+        name, number = f"{stem}.{_EXTENSIONS[match.group(2)]}", 1
+        while name in used:
+            number += 1
+            name = f"{stem}-{number}.{_EXTENSIONS[match.group(2)]}"
+        used.add(name)
+        data = base64.b64decode(re.sub(r"\s+", "", match.group(3)))
+        _BUILD.figures[posixpath.join(page.url, name)] = data
+        options = alts.get(cell) or [f"Figure from {page.title}"]
+        seen[cell] = seen.get(cell, -1) + 1
+        alt = options[min(seen[cell], len(options) - 1)]
+        attributes = re.sub(r'\s*\balt="[^"]*"', "", match.group(1) + match.group(4)).strip()
+        size = png_size(data) if match.group(2) == "png" else None
+        dimensions = f' width="{size[0]}" height="{size[1]}"' if size else ""
+        return (f'<img alt="{html_text.escape(alt)}" src="{quote(name)}"{dimensions}'
+                f'{" " + attributes if attributes else ""}>')
+
+    html = _DATA_IMAGE.sub(figure, html)
+
+    # Prompts, permalink signs and the copy button's hidden copy of each cell stay
+    # out of the search index (the search plugin drops the attribute afterwards).
+    html = _SEARCH_NOISE.sub(r'<\1 data-search-exclude="true"', html)
+
+    # Code boxes scroll sideways; make them reachable from the keyboard.
+    html = html.replace('<div class="highlight-ipynb', '<div tabindex="0" class="highlight-ipynb')
+
+    # Under the title: the notebook itself, and a running copy in Colab.
+    html = re.sub(r"</h1>", lambda match: "</h1>" + notebook_links(page, config), html, count=1)
+
+    return html
+
+
+def has_maths(html):
+    """Whether a page's text, outside code, holds TeX maths for MathJax to typeset."""
+    text = re.sub(r"<(pre|code|script|style)\b.*?</\1>", "", html, flags=re.S)
+    text = re.sub(r'<div\b[^>]*\bclass="clipboard-copy-txt".*?</div>', "", text, flags=re.S)
+    return bool(_MATHS.search(re.sub(r"<[^>]+>", " ", text)))
+
+
+_EXTENSIONS = {"png": "png", "jpeg": "jpg"}
+
+
+def png_size(data):
+    """Width and height from a PNG header, or None."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or len(data) < 24:
+        return None
+    return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+
+
+def notebook_links(page, config):
+    name = posixpath.basename(page.file.src_uri)
+    links = [f'<a href="{quote(name)}" download>Download the notebook</a>']
+    repo = (config.get("repo_url") or "").rstrip("/")
+    if repo.startswith("https://github.com/"):
+        version = (config.get("extra") or {}).get("timegym_version")
+        ref = f"v{version}" if version else "main"
+        colab = repo.replace("https://github.com/", "https://colab.research.google.com/github/", 1)
+        links.append(f'<a href="{colab}/blob/{ref}/{quote(page.file.src_uri)}">Open in Colab</a>')
+    return f'<p class="notebook-links" data-search-exclude="true">{" · ".join(links)}</p>'
+
+
+_SCORECARD = re.compile(
+    r"Scorecard\('(?P<name>.*?)', score=(?P<score>\d+)/100, (?P<patterns>\d+) patterns? x "
+    r"(?P<levels>\d+) noise levels?"
+)
+
+
+def figure_alts(page):
+    """Alt text for each plot of a notebook, by cell id, in output order.
+
+    A scorecard is described by what it shows; any other plot by the sentence that
+    introduces it, the last sentence of the Markdown cell before its code.
+    """
+    try:
+        notebook = json.loads(Path(page.file.abs_src_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return {}
+    alts, introduction = {}, None
+    for cell in notebook.get("cells", []):
+        source = "".join(cell.get("source", []))
+        if cell.get("cell_type") == "markdown":
+            introduction = introducing_sentence(source) or introduction
+            continue
+        found = []
+        for output in cell.get("outputs", []):
+            data = output.get("data", {})
+            if not any(kind in data for kind in ("image/png", "image/jpeg")):
+                continue
+            plain = "".join(data.get("text/plain", ""))
+            card = _SCORECARD.search(plain)
+            if card:
+                found.append(
+                    f"Scorecard of {card['name']}: {card['score']} out of 100. "
+                    f"One row per kind of series ({card['patterns']}) and one column "
+                    f"per noise level ({card['levels']}), each with an example forecast "
+                    "and its score, then the mistakes it makes."
+                )
+            else:
+                found.append(introduction or f"Figure from {page.title}")
+        if found and cell.get("id"):
+            alts[cell["id"]] = found
+    return alts
+
+
+def introducing_sentence(source):
+    """The last sentence of the last paragraph of a Markdown cell, as plain text."""
+    source = re.sub(r"```.*?```", "", source, flags=re.S)
+    paragraphs = [
+        part.strip() for part in re.split(r"\n\s*\n", source)
+        if part.strip() and not part.lstrip().startswith(("#", "-", "*", "|", ">", "1."))
+    ]
+    if not paragraphs:
+        return None
+    text = paragraphs[-1]
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = re.sub(r"\*\*?|`", "", text)
+    text = re.sub(r"(?<!\w)_(\S(?:.*?\S)?)_(?!\w)", r"\1", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"“(])", text)
+    chosen = sentences[-1]
+    if len(chosen) < 60 and len(sentences) > 1:
+        chosen = f"{sentences[-2]} {chosen}"
+    chosen = chosen.rstrip(":").strip()
+    if len(chosen) > 300:
+        chosen = chosen[:300].rsplit(" ", 1)[0] + "…"
+    elif chosen and chosen[-1] not in ".!?":
+        chosen += "."
+    return chosen or None
+
+
+@event_priority(-100)
+def on_post_page(output, page, config):
+    """Keep the notebook plugin's MathJax loader only on pages with maths."""
+    if page.url in _BUILD.maths:
+        return output
+    return _MATHJAX.sub("", output)
+
+
+# ---------------------------------------------------------------------------
+# Every page: pictures load as they scroll into view
+
+
+_IMG = re.compile(r"<img\b[^>]*>")
+
+
+def lazy_images(html):
+    """Load the page's pictures as they scroll into view, except the first one.
+
+    The first picture is often the first thing on screen (the scorecard on the
+    home page); remote badges are left as they are.
+    """
+    first = True
+
+    def lazy(match):
+        nonlocal first
+        tag = match.group(0)
+        source = re.search(r'\bsrc="([^"]*)"', tag)
+        if not source or urlsplit(source.group(1)).scheme or "loading=" in tag:
+            return tag
+        if first:
+            first = False
+            return tag
+        return tag[:4] + ' loading="lazy"' + tag[4:]
+
+    return _IMG.sub(lazy, html)
+
+
+# ---------------------------------------------------------------------------
+# After the build: shared files
+
+
+def write_build_files(site, base, config):
+    for path, css in _BUILD.stylesheets.items():
+        target = site / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(css, encoding="utf-8")
+    for path, data in _BUILD.figures.items():
+        target = site / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
