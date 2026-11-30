@@ -32,7 +32,10 @@ sorted under the subheadings `### Added`, `### Changed`, `### Deprecated`,
 need; `tests/test_release_version.py` checks the layout. When that section has
 text it becomes the version's CHANGELOG entry; otherwise the entry lists the
 labeled pull request titles, features under Added and fixes under Fixed.
-GitHub generates the release-page notes. To check the release metadata by hand:
+The GitHub release page shows that entry, with links to the documentation and
+the changelog and a line on the attached files
+(`tools/release_version.py --notes vX.Y.Z` prints it). To check the release
+metadata by hand:
 
 ```bash
 .venv/bin/python tools/sync_citation.py --check

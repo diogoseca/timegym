@@ -7,7 +7,8 @@ import shutil
 import pytest
 
 pytest.importorskip('yaml')
-from tools.release_version import ROOT, apply, next_version, package_version, release_notes
+from tools.release_version import (ROOT, apply, changelog_entry, github_release_notes, next_version,
+                                   package_version, release_notes)
 from tools.sync_citation import read_metadata
 
 
@@ -68,6 +69,24 @@ def test_changelog_entries_use_the_standard_subheadings():
         assert names == sorted(set(names), key=order.index), f'{heading}: {names}'
 
 
+def test_github_release_notes_are_the_changelog_entry_with_working_links():
+    changelog = (ROOT / 'CHANGELOG.md').read_text()
+    current = package_version()
+    notes = github_release_notes(changelog, f'v{current}')
+    assert notes.startswith(changelog_entry(changelog, current)[:200])
+    assert f'pip install timegym=={current}' in notes and 'timegym.pdf' in notes
+    assert f'https://github.com/diogoseca/timegym/blob/v{current}/CHANGELOG.md' in notes
+    entry = ('# Changelog\n\n## 2.0.0 — 2027-01-02\n\n### Added\n\n- See [the scope](docs/concepts/scope.md), '
+             '[the site](https://diogoseca.github.io/timegym/) and [below](#added).\n\n## 1.0.0 — 2026-10-30\n\nOld.\n')
+    notes = github_release_notes(entry, 'v2.0.0')
+    assert notes.startswith('### Added\n\n- See [the scope](https://github.com/diogoseca/timegym/blob/v2.0.0/'
+                            'docs/concepts/scope.md), [the site](https://diogoseca.github.io/timegym/) and '
+                            '[below](#added).\n\n---\n')
+    assert 'Old.' not in notes
+    with pytest.raises(ValueError, match='no entry for 3.0.0'):
+        github_release_notes(entry, 'v3.0.0')
+
+
 def test_apply_updates_notebook_citation_and_changelog_consistently(tmp_path):
     for name in ('source/12_package.ipynb', 'CITATION.cff', 'CHANGELOG.md'):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
@@ -107,6 +126,7 @@ def test_apply_moves_subheaded_unreleased_notes_under_the_new_version(tmp_path):
     text = changelog.read_text()
     assert text.startswith(f'# Changelog\n\n## {version} — 2027-01-02\n\n### Added\n\n- A new call.\n\n'
                            f'### Deprecated\n\n- An old name.\n\n## {current} — ')
+    assert changelog_entry(text, version) == '### Added\n\n- A new call.\n\n### Deprecated\n\n- An old name.'
     (tmp_path / 'timegym').mkdir()
     (tmp_path / 'timegym/__init__.py').write_text(f'__version__ = "{version}"\n')
     metadata = read_metadata(tmp_path)
