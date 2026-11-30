@@ -7,6 +7,8 @@ edit_uri: ""
 site_url: https://diogoseca.github.io/timegym/
 theme:
   name: material
+  # Page head tags, the version in the header and the sitemap: see overrides/main.html.
+  custom_dir: overrides
   features:
     - navigation.path
     - navigation.top
@@ -33,12 +35,26 @@ theme:
   font:
     text: IBM Plex Sans
     code: IBM Plex Mono
+extra:
+  # The home page's title in browser tabs and search results.
+  home_title: "TimeGym: test time series forecasters against a known answer"
+  # The picture shown when a page's link is shared (Open Graph), from the site root.
+  social_image:
+    path: docs/images/scorecard.png
+    alt: "The scorecard of the last-value forecaster: a score per kind of series and noise level, with example forecasts"
+  # Search engine ownership checks for the home page: the tag name and value that
+  # Google Search Console and Bing Webmaster Tools give, for example
+  # google-site-verification: abc123 (see docs/release.md).
+  site_verification: {}
 extra_css:
   - docs/stylesheets/extra.css
 hooks:
   - tools/docs_hooks.py
 plugins:
-  - search
+  - search:
+      # Index every word: without the stop-word filter, headings such as "Your own
+      # model" or "what it does not" can be found by the words people type.
+      pipeline: []
   - mkdocs-jupyter:
       include: ["tutorials/[0-9][0-9]_*.ipynb", "examples/*.ipynb"]
       # Skip Markdown pages: with pandoc installed, reading each one as a notebook takes
@@ -75,7 +91,9 @@ markdown_extensions:
   - tables
   - toc:
       permalink: true
-  - pymdownx.highlight
+  - pymdownx.highlight:
+      # Keep each block's language (language-python, language-bash...) in the HTML.
+      pygments_lang_class: true
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid

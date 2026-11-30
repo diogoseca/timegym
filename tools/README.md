@@ -126,7 +126,11 @@ python -m twine check dist/*
 directory, so the same relative links work on GitHub and in the generated site.
 It parses Markdown links after code spans/fences are escaped, supports link
 titles and reference links, fails on missing local targets, and does not execute
-notebooks.
+notebooks. It also finishes the built pages: titles, descriptions and link
+previews, notebook stylesheets and plots as shared files, a Markdown copy of each
+page with `llms.txt` and `llms-full.txt`, and research pages kept out of search;
+its docstring lists what it does. After a build, `check_site_links.py site`
+reports links to missing files or to anchors that no page has.
 
 `sync_citation.py` renders README citations from `CITATION.cff`; `--check`
 compares the block without writing and verifies the package/changelog identity.

@@ -81,7 +81,7 @@ jobs:
             git push origin "v$VERSION"
           fi
           # A tag pushed with GITHUB_TOKEN starts no workflow, so start it here.
-          # The merge itself already started the documentation deploy.
+          # When it succeeds, pages.yml publishes the documentation of this release.
           gh workflow run release.yml --ref "v$VERSION"
       - id: previous
         run: |
