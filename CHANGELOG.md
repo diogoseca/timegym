@@ -91,6 +91,20 @@
   `scorecard` do. The `plot_tests` docstring said `run` forecasts 12 steps
   by default; it forecasts 24.
 
+### Added
+
+- `compare` and `compare_reports` now group by the labels `result.metrics`
+  shows: `by="pattern"` gives one row per row of the scorecard, `by="noise"`
+  one per noise level, and a list of keys one row per combination, so
+  `by=["pattern", "noise"]` compares two models cell by cell, with the same
+  paired test and Holm's correction. Before, `by="pattern"` raised
+  `ValueError: case 0 has no manifest key 'pattern'`, though `pattern` and
+  `noise` are columns of `result.metrics`. A run of scenarios you built takes
+  `by="scenario"`, and `cluster=` in `compare` and `calibration` takes these
+  labels too. A key that no case has now raises an error that lists the
+  labels, manifest keys and context keys the cases do have, so a run of your
+  own data, which has no pattern or noise, says what to group by instead.
+
 ## 1.16.1 — 2026-11-28
 
 - Made `Pipeline.run` the one call for testing a model. Its result now

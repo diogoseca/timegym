@@ -483,19 +483,24 @@ mae against the baseline (lower is better; alpha 0.05; cases in one store move t
 ```
 
 `diff.table` has one row per candidate and group: `candidate`, `group` (the
-`by` value, or `"all cases"`), `cases` scored in both reports and `clusters`
-among them, `baseline_mean`, `candidate_mean`, `mean_difference` (candidate
-minus baseline), `p_value`, `verdict`, and the cases that are `newly_failing`
-or `newly_passing`. `diff.better`, `diff.worse` and `diff.too_few` hold those
-rows. `assert_no_regression()` raises when a row is worse or too few to tell.
+`by` value, a tuple of values when `by` is a list, or `"all cases"`), `cases`
+scored in both reports and `clusters` among them, `baseline_mean`,
+`candidate_mean`, `mean_difference` (candidate minus baseline), `p_value`,
+`verdict`, and the cases that are `newly_failing` or `newly_passing`.
+`diff.better`, `diff.worse` and `diff.too_few` hold those rows.
+`assert_no_regression()` raises when a row is worse or too few to tell.
 
-- **Groups.** `by` names a manifest key, such as `"region"`; each value gets a
-  row, and Holm's correction runs across the groups.
-- **Cases that move together.** `cluster` names a manifest key, such as
-  `"store"`, whose cases share their ups and downs, as cases cut from one
-  series do. All cases of a cluster count as one piece of evidence. Leaving it
-  out when cases do move together makes chance differences look real far more
-  often than `alpha`.
+- **Groups.** `by` names a label of `result.metrics`, such as `"pattern"` or
+  `"noise"`, or a manifest or context key, such as `"region"`; each value gets
+  a row, and Holm's correction runs across the groups. A list of keys, such as
+  `by=["region", "store"]`, gives one row per combination of their values. A
+  key that no case has raises a `ValueError` that lists the labels and keys
+  the cases do have.
+- **Cases that move together.** `cluster` names a label, manifest key or
+  context key, such as `"store"`, whose cases share their ups and downs, as
+  cases cut from one series do. All cases of a cluster count as one piece of
+  evidence. Leaving it out when cases do move together makes chance
+  differences look real far more often than `alpha`.
 - **Too few to tell.** With `k` clusters (or cases, without `cluster`) that
   differ, the smallest possible p-value is `2 / 2**k`, so with five or fewer
   nothing can reach 0.05. Such a row says `"too few to tell"` and fails
@@ -539,6 +544,60 @@ mae against the baseline (lower is better; alpha 0.05; cases in one store move t
   mean so far             better               6.54 against 9.11 (-28%) over 64 cases in 16 clusters, p = 0.0004
   straight line           no clear difference  9.2 against 9.11 (+0.91%) over 64 cases in 16 clusters, p = 0.074
 ```
+
+### Row by row on the scorecard
+
+On a run of the scorecard's kinds of series, `by` takes the labels that
+`result.metrics` shows: `by="pattern"` gives one row per row of the
+scorecard, `by="noise"` one per noise level, and `by=["pattern", "noise"]`
+one per cell. Here two forecasters for monthly data, the same month last year
+and the average of that month over the past years, are compared on three of
+the scorecard's rows:
+
+```python
+from timegym import SeasonalMeanForecaster
+
+patterns = ["seasonal", "trend", "random_walk"]
+last_year = Pipeline(SeasonalLastValueForecaster(period=12), name="same month last year").run(patterns)
+average = Pipeline(SeasonalMeanForecaster(period=12), name="average of that month").run(patterns)
+print(last_year.compare(average, metric="avoidable_mse", cluster="seed"))
+print(last_year.compare(average, metric="avoidable_mse", by=["pattern", "noise"]))
+```
+
+```text
+avoidable_mse against the baseline (lower is better; alpha 0.05; cases in one seed move together)
+  same month last year  better               3.44 against 20.1 (-83%) over 60 cases in 10 clusters, p = 0.0023
+avoidable_mse against the baseline (lower is better; alpha 0.05)
+  pattern seasonal, noise Low noise      worse                0.28 against 0.0312 (+799%) over 10 cases, p = 0.0096
+  pattern seasonal, noise High noise     worse                4.48 against 0.499 (+799%) over 10 cases, p = 0.0096
+  pattern trend, noise Low noise         better               3.87 against 52.5 (-93%) over 10 cases, p = 0.0096
+  pattern trend, noise High noise        better               8.06 against 53.8 (-85%) over 10 cases, p = 0.0096
+  pattern random_walk, noise Low noise   no clear difference  0.565 against 7.11 (-92%) over 10 cases, p = 0.066
+  pattern random_walk, noise High noise  no clear difference  3.36 against 6.78 (-50%) over 10 cases, p = 0.19
+```
+
+Over all 60 series, the same month last year has 83% less avoidable error.
+Cell by cell, it is worse on a repeating seasonal cycle, better on a
+straight-line trend, and shows no clear difference on a random walk: there its
+mean error is 92% lower at low noise, yet 4 of the 10 series go the other way.
+A mean over every series is decided by the cells with the largest errors, here
+the trend, where the average of each month falls far behind. The scorecard
+gives every cell the same weight on a 0 to 100 scale, so a pooled mean and the
+scorecard can rank two forecasters differently. The comparison cell by cell
+shows where each one wins.
+
+The scorecard draws every row and noise level on the same seeds, so cases with
+the same seed share their random numbers and are not separate evidence. Add
+`cluster="seed"` when a row of the comparison holds several of them: with no
+`by`, as in the first comparison above, or with `by="pattern"` or
+`by="noise"`. With `by=["pattern", "noise"]` each row holds one series per
+seed. With ten series in a cell the smallest possible p-value is
+`2 / 2**10`, about 0.002, and on a full scorecard Holm's correction multiplies
+the smallest p-value by its 20 cells, to about 0.04. So at the default 10
+instances a cell is called better or worse only when nearly all of its series
+move the same way; use `run(instances=30)` to compare close forecasters cell
+by cell. A run of your own data has no `pattern` or `noise`: asking for them
+raises a `ValueError` that lists the keys its cases have.
 
 ### How the test works
 

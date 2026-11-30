@@ -139,6 +139,12 @@ errors = result.metrics["avoidable_mse"]                     # one value per cas
 result.metrics.groupby(["pattern", "noise"])["mae"].mean()   # one value per cell of the scorecard
 ```
 
+The same labels group a comparison of two runs on the same series:
+`result.compare(other, metric="avoidable_mse", by=["pattern", "noise"])` says
+for each cell of the scorecard whether `result` is better, worse or shows no
+clear difference, with a paired test
+([Row by row on the scorecard](diagnostics.md#row-by-row-on-the-scorecard)).
+
 By default the run drops the series, answer keys and forecasts once every
 case is measured, so a large run stays small in memory: `history`,
 `future_index`, `observed`, `reference`, `forecast` and `case` are then
