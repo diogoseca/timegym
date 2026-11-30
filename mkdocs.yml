@@ -38,7 +38,10 @@ extra_css:
 hooks:
   - tools/docs_hooks.py
 plugins:
-  - search
+  - search:
+      # Index every word: without the stop-word filter, headings such as "Your own
+      # model" or "what it does not" can be found by the words people type.
+      pipeline: []
   - mkdocs-jupyter:
       include: ["tutorials/[0-9][0-9]_*.ipynb", "examples/*.ipynb"]
       # Skip Markdown pages: with pandoc installed, reading each one as a notebook takes
@@ -75,7 +78,9 @@ markdown_extensions:
   - tables
   - toc:
       permalink: true
-  - pymdownx.highlight
+  - pymdownx.highlight:
+      # Keep each block's language (language-python, language-bash...) in the HTML.
+      pygments_lang_class: true
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
