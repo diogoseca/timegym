@@ -15,7 +15,7 @@ Create the environment with `python3 -m venv .venv` and `.venv/bin/pip install -
 
 ## Version policy
 
-Versions are `major.features.fixes`, as `docs/release.md` describes; a feature never resets the fix counter, and only Diogo Seca changes the major version. Do not edit `__version__` (source notebook 12), the CITATION.cff version/date or the leading CHANGELOG heading in a pull request: `tag-release.yml` writes them. Label every pull request you open `feature` or `fix` when it changes the package, or leave it unlabelled for documentation, paper and tooling work. Put user-facing notes under `## Unreleased` at the top of CHANGELOG.md. Never invent a DOI.
+Versions are `major.features.fixes`, as `docs/release.md` describes; a feature never resets the fix counter, and only Diogo Seca changes the major version. Do not edit `__version__` (source notebook 12), the CITATION.cff version/date or the leading CHANGELOG heading in a pull request: `tag-release.yml` writes them. Label every pull request you open `feature` or `fix` when it changes the package, or leave it unlabelled for documentation, paper and tooling work. Put user-facing notes under `## Unreleased` at the top of CHANGELOG.md, sorted under `### Added`, `### Changed`, `### Deprecated`, `### Removed` or `### Fixed`. Never invent a DOI.
 
 ## Compatibility policy
 
@@ -37,12 +37,12 @@ external PyPI/Zenodo settings as part of ordinary implementation work.
 
 Work on a branch and hand over a pull request; never push to `main`, never
 push tags, never force-push. Before handoff run, with the venv interpreter,
-`tools/export_notebooks.py --check`, `python -m pytest -q`,
-`python -m mkdocs build --strict` followed by `tools/check_site_links.py site`,
-`paper/build_standalone.py --check`,
-`tools/sync_citation.py --check`, and `tools/check_notebooks.py` on every
-notebook you touched, with `--write` when outputs change, because the docs
-site renders saved outputs. After executing an example, run
+the check list under "Before you open a pull request" in
+`docs/contributing.md`, which holds every command CI runs: always its source,
+test and documentation groups; `tools/check_notebooks.py` on every notebook you
+touched, with `--write` when outputs change, because the docs site renders
+saved outputs; and the other groups when the change reaches what they check.
+After executing an example, run
 `tools/example_figures.py` to refresh its picture on the examples page. When the manuscript changes, also compile
 `paper/timegym.tex` with latexmk as `paper/README.md` describes. Recount
 every stated count (source notebooks, generated modules, active notebooks,
