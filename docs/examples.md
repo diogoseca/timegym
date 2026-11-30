@@ -258,16 +258,17 @@ links to the tutorials for the tools it uses.
 
     Data: daily Bitcoin price, 2014 to 2021. Runs in about 15 seconds.
 
--   [![Share of each year's weeks that fell inside a 90% range, 1970 to 2015; the range built from all history drops to 56% in 1974 and 60% in 2008, the one built from the last 26 weeks stays near 90%](images/examples/sp500.png)](../examples/sp500.ipynb)
+-   [![Share of each year's weeks that fell inside a 90% range, 1970 to 2015; the range built from all history drops to 56% in 1974 and 60% in 2008, the one built from the last 26 weeks never falls under 77%](images/examples/sp500.png)](../examples/sp500.ipynb)
 
     **[The S&P 500 next week: the direction and the size are different questions](../examples/sp500.ipynb)**
 
     *Finance*
 
-    No forecaster here calls next week's direction better than always saying
-    "up". The size of the move can be forecast: a 90% range built from the
-    last 26 weeks held in calm years and in crashes, while one built from all
-    of history held on 60% of the weeks of 2008. The same weeks in random
+    None of the four forecasters tried calls next week's direction better than
+    always saying "up". The size of the move can be forecast: a 90% range built
+    from the last 26 weeks held on 89% of all weeks and 85% of the weeks of
+    2008, and never under 77% in a year, while one built from all of history
+    held on 60% of the weeks of 2008. The same weeks in random
     order show the gain comes from the market, not the code.
 
     Data: the S&P 500 index week by week, 1950 to 2015. Runs in about 85 seconds.
@@ -290,10 +291,11 @@ links to the tutorials for the tools it uses.
 
     *Lessons that cut across domains*
 
-    Fifty settings on one backtest, and a winner ahead by 0.2%. Each case's
-    score shows nine others cannot be told apart from it, and that a winning
-    score flatters by about 4%. The next year the winner comes tenth. The
-    scorecard gives better reasons to choose among the tied.
+    Fifty settings on one backtest, and a winner ahead by 0.2%. Comparing all
+    49 rivals with it together shows twenty that cannot be told apart from it.
+    Chosen on half of the products, a winner scores about 4% worse on the other
+    half. The next year the winner comes tenth. The scorecard gives better
+    reasons to choose among the tied.
 
     Data: monthly patient counts for 114 medical products, 2000 to 2006. Runs in about 40 seconds.
 

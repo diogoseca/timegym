@@ -168,7 +168,8 @@ a Bitcoin model whose 79% hit rate
 [came from one input reaching into the future](https://diogoseca.github.io/timegym/examples/bitcoin/),
 and the winner of
 [a 50-model backtest](https://diogoseca.github.io/timegym/examples/best-of-fifty/)
-that nine others cannot be told apart from. The
+that twenty others cannot be told apart from, once all 49 rivals are compared
+together. The
 [examples page](https://diogoseca.github.io/timegym/docs/examples/) shows all 22
 with their results and says how to run them.
 
