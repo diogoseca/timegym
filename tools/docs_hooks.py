@@ -32,6 +32,7 @@ import json
 import posixpath
 import re
 import shutil
+import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import quote, unquote, urljoin, urlsplit
 
@@ -101,11 +102,12 @@ def on_config(config):
                     continue
                 pending.append(source.parent / unquote(parts.path))
     config["docs_dir"] = str(stage)
-    # The header, the Colab links and llms.txt name the version these pages document.
+    # The header and llms.txt name the version these pages document; the Colab
+    # links open the notebooks of the commit being built.
     extra = config.get("extra")
-    version = package_version(root)
-    if extra is not None and version:
-        extra["timegym_version"] = version
+    if extra is not None:
+        extra["timegym_version"] = package_version(root)
+        extra["source_commit"] = source_commit(root)
     # `serve` otherwise watches only the temporary copies. Watch original
     # directories as well, so edits and new linked files trigger fresh staging.
     watch = list(config.get("watch", []))
@@ -255,6 +257,16 @@ def on_nav(nav, config, files):
     return nav
 
 
+def source_commit(root):
+    """The commit being built, or None outside a git checkout."""
+    try:
+        result = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                                capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return result.stdout.strip() or None
+
+
 def package_version(root):
     """The version in timegym/__init__.py, without importing the package."""
     init = Path(root) / "timegym" / "__init__.py"
@@ -386,8 +398,9 @@ def notebook_links(page, config):
     links = [f'<a href="{quote(name)}" download>Download the notebook</a>']
     repo = (config.get("repo_url") or "").rstrip("/")
     if repo.startswith("https://github.com/"):
-        version = (config.get("extra") or {}).get("timegym_version")
-        ref = f"v{version}" if version else "main"
+        extra = config.get("extra") or {}
+        version = extra.get("timegym_version")
+        ref = extra.get("source_commit") or (f"v{version}" if version else "main")
         colab = repo.replace("https://github.com/", "https://colab.research.google.com/github/", 1)
         links.append(f'<a href="{colab}/blob/{ref}/{quote(page.file.src_uri)}">Open in Colab</a>')
     return f'<p class="notebook-links" data-search-exclude="true">{" · ".join(links)}</p>'
