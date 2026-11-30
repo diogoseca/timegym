@@ -16,6 +16,11 @@ half-hourly to yearly), which TimeGym's built-in forecasters need to work out
 the dates they must forecast. ``bank-calls`` follows a call center's opening
 hours instead: it has no rows for nights, weekends and holidays.
 
+A notebook opened on its own, as in Colab, has no ``data`` folder beside it.
+Then ``datasets.json`` and the samples come from GitHub, at the tag of the
+installed TimeGym release. Each file is downloaded once and kept in the cache
+folder, and each sample is checked against its recorded checksum.
+
 From a terminal, ``python examples/example_data.py --check`` verifies the
 committed samples and ``--rebuild NAME`` writes a sample again from its source.
 """
@@ -36,12 +41,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-DATA = Path(__file__).resolve().parent / "data"
+HERE = Path(__file__).resolve().parent
+DATA = HERE / "data"
 RECORDS = DATA / "datasets.json"
+GITHUB = "https://raw.githubusercontent.com/diogoseca/timegym"
 
 
 def _records():
-    return json.loads(RECORDS.read_text(encoding="utf-8"))
+    return json.loads(example_file("data", "datasets.json").read_text(encoding="utf-8"))
 
 
 def names():
@@ -75,7 +82,8 @@ def about(name):
 def load(name, *, full=False):
     """Return the dataset as a table with a regular date index.
 
-    By default this reads the small sample committed in ``examples/data``.
+    By default this reads the small sample committed in ``examples/data``, or
+    its copy from GitHub when that folder is not there (see ``example_file``).
     ``full=True`` downloads the public source once, checks it against the
     recorded checksum and builds the whole table; later calls read a cached
     copy. Where the sample already is the whole dataset, both give the same
@@ -84,8 +92,39 @@ def load(name, *, full=False):
     entry = record(name)
     reader = _DATASETS[name]["read"]
     if not full or entry["sample"].get("complete", False):
-        return reader(DATA / entry["sample"]["file"])
+        return reader(example_file("data", entry["sample"]["file"], sha256=entry["sample"]["sha256"]))
     return reader(_full_table(name))
+
+
+def example_file(folder, name, *, sha256=None):
+    """Path to a file of the examples folder, such as ``example_file("forecasts", "ready-made-model.csv")``.
+
+    In a clone of the repository this is the file itself. Without the ``data``
+    folder beside this module, it is a copy downloaded once from GitHub, at the
+    tag of the installed TimeGym release, and kept in the cache folder. A
+    ``sha256`` given here is checked on the downloaded copy.
+    """
+    if DATA.is_dir():
+        return HERE / folder / name
+    import timegym
+
+    tag = f"v{timegym.__version__}"
+    path = cache_folder() / tag / folder / name
+    url = f"{GITHUB}/{tag}/examples/{folder}/{name}"
+    if not path.exists():
+        try:
+            _download(url, path)
+        except OSError as error:
+            raise FileNotFoundError(
+                f"There is no examples/data folder beside {Path(__file__).name}, and {url} could "
+                f"not be read ({error}). Run the notebook from a clone of the repository, or from "
+                f"the examples folder of TimeGym {timegym.__version__}."
+            ) from error
+    if sha256 is not None and _sha256(path) != sha256:
+        path.unlink()
+        raise ValueError(f"The copy of {url} does not match its recorded checksum and was deleted; "
+                         "run the cell again to download it again.")
+    return path
 
 
 # Where downloads and full tables are kept
@@ -105,6 +144,17 @@ def _sha256(path):
     return digest.hexdigest()
 
 
+def _download(url, path):
+    """Write the file at ``url`` to ``path``, whole or not at all."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".part")
+    with urllib.request.urlopen(url, timeout=120) as reply:
+        with open(partial, "wb") as handle:
+            for block in iter(lambda: reply.read(1 << 20), b""):
+                handle.write(block)
+    partial.replace(path)
+
+
 def _source_file(name, given=None):
     """Path to the dataset's source file, downloaded if needed and checked against its checksum."""
     source = record(name)["source"]
@@ -114,15 +164,9 @@ def _source_file(name, given=None):
         copies = [copy for copy in cache_folder().glob(f"*/{source['file']}") if _sha256(copy) == source["sha256"]]
         path = copies[0] if copies else path
     if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
         megabytes = source["bytes"] / 1e6
         print(f"Downloading {source['file']} ({megabytes:.1f} MB) from {source['download']}")
-        partial = path.with_name(path.name + ".part")
-        with urllib.request.urlopen(source["download"], timeout=120) as reply:
-            with open(partial, "wb") as handle:
-                for block in iter(lambda: reply.read(1 << 20), b""):
-                    handle.write(block)
-        partial.replace(path)
+        _download(source["download"], path)
     found = _sha256(path)
     if found != source["sha256"]:
         raise ValueError(
