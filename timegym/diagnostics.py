@@ -1921,8 +1921,8 @@ def calibration(
 
     The slope's interval, at ``interval_level``, comes from 2,000 bootstrap resamples
     with ``seed``. With a run each case is resampled whole, since its steps
-    move together; ``cluster`` names a manifest or context key whose cases
-    are resampled together, such as ``cluster="series"``. With arrays each value
+    move together; ``cluster`` names a label, manifest key or context key
+    whose cases are resampled together, such as ``cluster="series"``. With arrays each value
     is resampled on its own, or ``cluster`` gives one label per value.
     ``level``, the old name of ``interval_level``, still works and warns.
     """

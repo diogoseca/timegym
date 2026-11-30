@@ -311,9 +311,11 @@ class ForecastRun:
         ``result.compare(baseline, metric="mae")`` is
         ``compare_reports(result, baseline, metric="mae")``, as in
         ``TestReport.compare``: ``baseline`` is a run, or a report, made on the
-        same cases in the same order. It reads only the metrics, so it works
-        whether or not either run kept its data. To set several candidates
-        against one baseline at once, use ``compare_reports([a, b], baseline, ...)``.
+        same cases in the same order. ``by=["pattern", "noise"]`` gives one
+        row per cell of the scorecard, ``by="pattern"`` one per row. It reads
+        only the metrics, so it works whether or not either run kept its data.
+        To set several candidates against one baseline at once, use
+        ``compare_reports([a, b], baseline, ...)``.
         """
         from timegym.diagnostics import compare_reports
 
@@ -336,7 +338,7 @@ class ForecastRun:
         It reads every forecast of a 0/1 outcome, such as rain or no rain, and
         what happened, so the run must keep its data (``keep_data=True``).
         ``bins`` splits the chances into that many bins of equal width;
-        ``cluster`` names a manifest or context key whose cases are resampled together,
+        ``cluster`` names a label, manifest key or context key whose cases are resampled together,
         such as ``cluster="station"``; the slope's interval is at
         ``interval_level``, from bootstrap resamples drawn with ``seed``.
         ``calibration(observed, predicted)`` reads arrays instead.

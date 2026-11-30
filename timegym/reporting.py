@@ -788,10 +788,13 @@ class TestReport:
         ``compare_reports(report, baseline, metric="mae")``: the same paired
         test, the same table and the same arguments. ``baseline`` is a report,
         or a run, made on the same cases in the same order; ``by`` gives one
-        row per value of a manifest or context key, ``cluster`` names one whose
-        cases move together, and lower is better unless
-        ``higher_is_better=True``. To set several candidates against one
-        baseline at once, use ``compare_reports([a, b], baseline, ...)``.
+        row per value of a label of ``report.metrics``, such as ``"pattern"``
+        or ``"noise"``, or of a manifest or context key; a list of them gives
+        one row per combination, so ``by=["pattern", "noise"]`` gives one row
+        per cell of the scorecard. ``cluster`` names a key whose cases move
+        together, and lower is better unless ``higher_is_better=True``. To
+        set several candidates against one baseline at once, use
+        ``compare_reports([a, b], baseline, ...)``.
         """
         from timegym.diagnostics import compare_reports
 
