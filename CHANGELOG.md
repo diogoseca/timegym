@@ -38,6 +38,11 @@
   model that returned it failed every case with no hint why. The `Pipeline`
   docstring now states the rule: a Series is named like the history's column
   or left unnamed, and indexed by `future_index`.
+- `card.plot()` and `card.save(...)` now draw a row of your own whose series
+  have dates or periods, such as a `Pattern(build=...)` row with weekly
+  dates. They stopped with `TypeError: unsupported operand type(s) for +:
+  'Timestamp' and 'float'`. Each example is now drawn by step, so the
+  built-in rows look as before.
 
 ## 1.16.1 — 2026-11-28
 

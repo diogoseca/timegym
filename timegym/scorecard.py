@@ -1474,14 +1474,24 @@ def _whisker(ax, row, left, right, y, color, track, transform=None):
 
 
 def _example(ax, entry, row):
-    """Draw instance 1 of a cell: recent history, what happened, answer key, forecast."""
-    future, horizon = entry.future_index, len(entry.future_index)
+    """Draw instance 1 of a cell: recent history, what happened, answer key, forecast.
+
+    Steps are drawn by position, the history before 0 and the steps to forecast from 0, so a row of your
+    own draws whatever labels its series have: numbers, dates or periods.
+    """
+    horizon = len(entry.future_index)
     history = entry.history.iloc[-min(len(entry.history), 4 * horizon) :, 0]
+    future = np.arange(horizon)
     ax.plot(
-        history.index, history.to_numpy(), ".", color=_MUTED, markersize=2.2, alpha=0.75
+        np.arange(-len(history), 0),
+        history.to_numpy(),
+        ".",
+        color=_MUTED,
+        markersize=2.2,
+        alpha=0.75,
     )
     ax.plot(
-        entry.observed.index,
+        np.arange(len(entry.observed)),
         entry.observed.iloc[:, 0].to_numpy(),
         ".",
         color=_MUTED,
@@ -1492,7 +1502,7 @@ def _example(ax, entry, row):
         ax.plot(
             future, np.asarray(entry.reference.mean)[:, 0], color=_INK, linewidth=1.1
         )
-    ax.axvline(history.index[-1] + 0.5, color=_HAIRLINE, linewidth=0.8, linestyle="--")
+    ax.axvline(-0.5, color=_HAIRLINE, linewidth=0.8, linestyle="--")
     valid = entry.forecast is not None and all(_case_checks(entry._result).values())
     point = None
     if valid and entry.forecast.point is not None:

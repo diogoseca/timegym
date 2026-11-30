@@ -184,6 +184,37 @@ def test_the_picture_draws_your_row(mean_card, compact):
     plt.close(figure)
 
 
+class DatedRain(RainScenario):
+    """The rain row with calendar labels: weekly dates, or monthly periods."""
+
+    def __init__(self, labels, *args):
+        super().__init__(*args)
+        self.labels = labels
+
+    def generate(self, seed):
+        case = super().generate(seed)
+        steps = self.history_length + self.horizon
+        index = (pd.date_range("2020-01-05", periods=steps, freq="W") if self.labels == "dates"
+                 else pd.period_range("2000-01", periods=steps, freq="M"))
+        history, future = index[:self.history_length], index[self.history_length:]
+        key = case.reference
+        answer_key = Reference(mean=key.mean, variance=key.variance, covariance=key.covariance, index=future,
+                               target_names=("rain",))
+        return Case(ForecastTask(case.task.history.set_axis(history), future),
+                    case.observed.set_axis(future), answer_key, case.manifest)
+
+
+@pytest.mark.parametrize("labels", ["dates", "periods"])
+def test_the_picture_draws_your_row_when_its_series_have_dates(labels):
+    pattern = rain_pattern(build=lambda noise, n, h: DatedRain(labels, 0.45 / (1 + noise) ** 0.5, n, h))
+    card = Pipeline(MeanForecaster()).run([pattern], instances=2, keep_data=True).scorecard
+    assert isinstance(card.run.cases[0].future_index, pd.DatetimeIndex if labels == "dates" else pd.PeriodIndex)
+    figure = card.plot()  # the line where the history ends used to add 0.5 to the last label
+    divider = [line for axis in figure.axes for line in axis.lines if line.get_linestyle() == "--"]
+    assert len(divider) == 2 and all(line.get_xdata()[0] == -0.5 for line in divider)
+    plt.close(figure)
+
+
 def test_baseline_and_compare_know_your_row_by_its_key(tmp_path, mean_card):
     path = mean_card.save_baseline(tmp_path / "baseline.json")
     saved = json.loads(path.read_text())
