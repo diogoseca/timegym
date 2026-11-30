@@ -23,7 +23,7 @@ TABLE = ["pattern", "noise", "score", "score_low", "score_high", "verdict", "set
 
 def _old_scorecard(pipeline, *args, **kwargs):
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
+        warnings.simplefilter("ignore", FutureWarning)
         return pipeline.scorecard(*args, **kwargs)
 
 
@@ -195,7 +195,7 @@ def test_save_writes_the_report_and_load_reads_it_back(tmp_path):
     result = Pipeline(LastValueForecaster()).run(["trend"], instances=2)
     path = tmp_path / "report.json"
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         assert result.save(path) == path
         assert path.read_text(encoding="utf-8") == result.to_json() + "\n"
         loaded = TestReport.load(path)
@@ -346,9 +346,9 @@ def test_forecast_runs_made_elsewhere_keep_their_data_and_have_no_card():
 # --- The calls run() replaces ---------------------------------------------------------------
 
 def _one_warning(caught):
-    messages = [str(w.message) for w in caught if w.category is DeprecationWarning]
+    messages = [str(w.message) for w in caught if w.category is FutureWarning]
     assert len(messages) == 1, messages
-    assert next(w for w in caught if w.category is DeprecationWarning).filename == __file__
+    assert next(w for w in caught if w.category is FutureWarning).filename == __file__
     return messages[0]
 
 
@@ -369,7 +369,7 @@ def test_test_warns_and_keeps_its_old_series():
 
 def test_test_still_takes_ready_made_cases():
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
+        warnings.simplefilter("ignore", FutureWarning)
         report = Pipeline(LastValueForecaster()).test(cases=_own_data())
         with pytest.raises(ValueError, match="not both"):
             Pipeline(LastValueForecaster()).test(["trend"], cases=_own_data())

@@ -442,7 +442,7 @@ def test_attainable_by_takes_a_class():
 
 
 def test_fitted_still_makes_a_pattern_with_a_warning():
-    with pytest.warns(DeprecationWarning, match="attainable_by"):
+    with pytest.warns(FutureWarning, match="attainable_by"):
         old = Pattern("rain", "Rain or no rain", "", "", "", simulate=simulate_rain,
                       fitted=lambda: SeasonalMeanForecaster(period=12))
     card = Pipeline(MeanForecaster()).scorecard(patterns=[old], instances=2, simulate_attainable=True)

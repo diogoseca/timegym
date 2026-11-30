@@ -76,6 +76,11 @@
   refusal of missing values no longer suggests dropping them, which leads
   straight to that failure: it says to fill a history using only earlier
   values, and to choose origins whose steps to forecast were all measured.
+- Old names and keywords now warn with `FutureWarning` instead of
+  `DeprecationWarning`. Python hides a `DeprecationWarning` raised in a
+  module it imports, so code of your own that used an old name, such as
+  `Scenario(context_length=...)`, ran with no warning; a `FutureWarning`
+  shows by default, pointing at the line that made the call.
 
 ## 1.16.1 — 2026-11-28
 

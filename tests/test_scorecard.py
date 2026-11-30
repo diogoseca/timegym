@@ -666,7 +666,7 @@ def test_interval_level_must_be_a_number_between_0_and_1(monkeypatch, bad):
         Pipeline(LastValueForecaster()).scorecard(["trend"], instances=3, interval_level=bad)
     with pytest.raises(ValueError, match="interval_level must be a number between 0 and 1"):
         _scorecard(Pipeline(LastValueForecaster()), ["trend"], instances=3, interval_level=bad)
-    with pytest.warns(DeprecationWarning), pytest.raises(ValueError, match="interval_level must be"):
+    with pytest.warns(FutureWarning), pytest.raises(ValueError, match="interval_level must be"):
         deprecated_scorecard(Pipeline(LastValueForecaster()), ["trend"], instances=3, interval_level=bad)
 
 
@@ -677,7 +677,7 @@ def test_the_card_keeps_its_interval_level_and_older_constructions_still_work(la
     assert last_value_card.interval_level == 0.95
     card = Pipeline(LastValueForecaster()).scorecard(["trend"], instances=3, interval_level=np.float32(0.9))
     assert type(card.interval_level) is float and card.interval_level == pytest.approx(0.9)
-    with pytest.warns(DeprecationWarning):
+    with pytest.warns(FutureWarning):
         old = deprecated_scorecard(Pipeline(LastValueForecaster()), ["trend"], instances=3, interval_level=0.99)
     assert old.interval_level == 0.99
     fields = last_value_card
@@ -746,17 +746,17 @@ def test_fitted_is_the_old_name_of_attainable_by_and_still_works_with_a_warning(
     from timegym.grid import Pattern
 
     build = PATTERNS["trend"].build
-    with pytest.warns(DeprecationWarning, match=r"Pattern\(fitted=...\) is now Pattern\(attainable_by=...\)"):
+    with pytest.warns(FutureWarning, match=r"Pattern\(fitted=...\) is now Pattern\(attainable_by=...\)"):
         old = Pattern("x", "X", "x", "y", "z", build, fitted=lambda: MeanForecaster())
     assert isinstance(old.attainable_by(), MeanForecaster)
-    with pytest.warns(DeprecationWarning, match=r"Pattern.fitted is now Pattern.attainable_by"):
+    with pytest.warns(FutureWarning, match=r"Pattern.fitted is now Pattern.attainable_by"):
         fresh = PATTERNS["trend"].fitted
     first, second = fresh(), fresh()
     assert type(first) is type(PATTERNS["trend"].attainable_by) and first is not second
     assert first is not PATTERNS["trend"].attainable_by
-    with pytest.warns(DeprecationWarning):
+    with pytest.warns(FutureWarning):
         assert Pattern("x", "X", "x", "y", "z", build).fitted is None
-    with pytest.warns(DeprecationWarning), pytest.raises(TypeError, match="not both"):
+    with pytest.warns(FutureWarning), pytest.raises(TypeError, match="not both"):
         Pattern("x", "X", "x", "y", "z", build, MeanForecaster(), fitted=LastValueForecaster)
 
 

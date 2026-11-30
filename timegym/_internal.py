@@ -117,7 +117,12 @@ def _json_safe(value):
 
 # %% ../source/12_package.ipynb #shared-deprecation
 def _warn_deprecated(message: str) -> None:
-    """Warn with ``message`` at the first line outside TimeGym: the user's own call, however deep the warning starts."""
+    """Warn with ``message`` at the first line outside TimeGym: the user's own call, however deep the warning starts.
+
+    The warning is a FutureWarning, as pandas uses for names it will remove: Python shows it wherever the
+    call is, while a DeprecationWarning is hidden unless the call is in ``__main__``, so a project that
+    calls TimeGym from its own modules would never see it.
+    """
     import timegym
 
     package = os.path.dirname(os.path.abspath(timegym.__file__)) + os.sep
@@ -127,7 +132,7 @@ def _warn_deprecated(message: str) -> None:
         if name.startswith("<") or not os.path.abspath(name).startswith(package):
             break
         frame, level = frame.f_back, level + 1
-    warnings.warn(message, DeprecationWarning, stacklevel=level)
+    warnings.warn(message, FutureWarning, stacklevel=level)
 
 
 def _deprecated(name: str, instead: str) -> None:
