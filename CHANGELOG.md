@@ -43,6 +43,17 @@
   dates. They stopped with `TypeError: unsupported operand type(s) for +:
   'Timestamp' and 'float'`. Each example is now drawn by step, so the
   built-in rows look as before.
+- When the model crashes, the scorecard's output checks line now says why,
+  with the first error and how many other errors there were, such as
+  `✗ Runs without errors (0/8): RuntimeError: the solver did not converge`;
+  before, it gave only the count. `result.assert_passed()` lists every case
+  with its error.
+- `assert_passed()` now names each failing case by its row and noise level
+  on the scorecard, such as `trend[Low noise, seed=0]`, so the low- and
+  high-noise lines no longer look the same; a run of scenarios you built
+  names its rows as `result.metrics` does, such as `ar1 (2)`, and a case cut
+  from your own series is named by where its history ends, such as
+  `sales[origin=2024-06-30]`.
 
 ## 1.16.1 — 2026-11-28
 

@@ -443,6 +443,29 @@ def _metrics_table(cases, metadata=None):
 
 
 # %% ../source/10_reports_and_replay.ipynb #10_reports_and_repla-15
+def _case_names(cases, metadata):
+    """How a failure line names each case: its row and noise level on the scorecard, or its scenario, then its
+    seed; a case cut from your own series is named by the series and where its history ends.
+
+    For example ``trend[Low noise, seed=0]``, ``ar1 (2)[seed=3]`` or ``sales[origin=2024-06-30]``.
+    """
+    labels = _scenario_labels(cases, metadata) or [{}] * len(cases)
+    names = []
+    for case, label in zip(cases, labels):
+        origin = (
+            case.manifest.get("origin") if isinstance(case.manifest, dict) else None
+        )
+        if "pattern" in label and "noise" in label:
+            names.append(f"{label['pattern']}[{label['noise']}, seed={case.seed}]")
+        elif "scenario" in label:
+            names.append(f"{label['scenario']}[seed={case.seed}]")
+        elif case.seed is None and origin is not None:
+            names.append(f"{case.scenario}[origin={origin}]")
+        else:
+            names.append(f"{case.scenario}[seed={case.seed}]")
+    return names
+
+
 @dataclass
 class TestReport:
     """Diagnostics and metrics for every case of one run, with run metadata.
@@ -684,12 +707,16 @@ class TestReport:
         """Raise when an output check failed or the model raised; otherwise return self.
 
         The error names each failed check in plain words, then lists every
-        failing case. Metrics never fail this gate: TimeGym sets no accuracy
-        pass mark, so INCONCLUSIVE and UNSUPPORTED results do not raise.
+        failing case with what went wrong, such as the model's own error.
+        A case is named by its row and noise level on the scorecard, as in
+        ``trend[Low noise, seed=0]``, by its scenario, or, cut from your own
+        series, by where its history ends. Metrics never fail this gate:
+        TimeGym sets no accuracy pass mark, so INCONCLUSIVE and UNSUPPORTED
+        results do not raise.
         """
         failures = [
-            f"  {case.scenario}[seed={case.seed}] {diagnostic.name}: {diagnostic.message}"
-            for case in self.cases
+            f"  {name} {diagnostic.name}: {diagnostic.message}"
+            for case, name in zip(self.cases, _case_names(self.cases, self.metadata))
             for diagnostic in case.diagnostics
             if diagnostic.failed
         ]

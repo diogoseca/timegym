@@ -397,6 +397,38 @@ def _check_problems(entries):
     return [f"{text} ({count} of {len(entries)})" for text, count in problems.items()]
 
 
+def _crash_reason(report, width=100, *, hint=True):
+    """Why the model crashed, for the "Runs without errors" line: the first error, and how many others differ.
+
+    Each error is its first line, such as ``TypeError: fit() missing 1 required positional argument``,
+    cut to ``width`` characters. ``hint`` adds that ``result.assert_passed()`` lists every case with its
+    error. Empty when no case crashed.
+    """
+    reasons = []
+    for case in report.cases:
+        for diagnostic in case.diagnostics:
+            if (
+                diagnostic.name in ("model_execution", "forecast_contract")
+                and diagnostic.failed
+            ):
+                lines = diagnostic.message.strip().splitlines()
+                if lines and lines[0] not in reasons:
+                    reasons.append(lines[0])
+    if not reasons:
+        return ""
+    first = (
+        reasons[0]
+        if len(reasons[0]) <= width
+        else reasons[0][: width - 1].rstrip() + "…"
+    )
+    others = len(reasons) - 1
+    if not others:
+        return first
+    return f"{first}, and {others} other error{'s' if others > 1 else ''}" + (
+        " (result.assert_passed() lists them)" if hint else ""
+    )
+
+
 # %% ../source/13_scorecard.ipynb #scorecard-build
 def _mistake_notes(rows):
     """One line per noise level that has mistakes, or one line when every level has the same."""
@@ -831,6 +863,11 @@ class Scorecard:
             "**Output checks:** "
             + " · ".join(
                 f"{'✓' if not row['failed'] else '✗'} {row['title']} ({row['passed']}/{row['passed'] + row['failed']})"
+                + (
+                    f": {_crash_reason(self.report)}"
+                    if row["check"] == "runs" and row["failed"]
+                    else ""
+                )
                 for row in self.checks
             ),
             "",
@@ -1568,6 +1605,11 @@ def _plot_scorecard(card, *, compact=False):
     checks = "Output checks:  " + "    ".join(
         f"{'✓' if not row['failed'] else '✗'} {row['title']}"
         + (f" ({row['failed']} failed)" if row["failed"] else "")
+        + (
+            f": {_crash_reason(card.report, 60, hint=False)}"
+            if row["check"] == "runs" and row["failed"]
+            else ""
+        )
         for row in card.checks
     )
     style = {
