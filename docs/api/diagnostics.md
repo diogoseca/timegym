@@ -59,6 +59,14 @@ compare with new ones.
 
 ### Uncertainty metrics
 
+These metrics score a forecast's prediction intervals, quantiles and sample
+paths. The scorecard's score does not use them: it reads only the point
+forecast, so a forecast with a range far too narrow or far too wide can score
+the same. Ask for these metrics, and read them beside the scorecard, when a
+model's range matters
+([tutorial 08](../../tutorials/08_univariate_uncertainty.ipynb) shows which of
+them notice a range that is too narrow).
+
 Calibration and sharpness are the two properties these metrics reward.
 Calibration is the statistical consistency between the predictive distribution
 and the observations; sharpness is the concentration of the predictive
@@ -85,10 +93,13 @@ memory of the pairwise distances.
 With at least two quantile levels the evaluator also records
 `interval_coverage`, the share of coordinates between the lowest and the highest
 quantile; `interval_nominal_coverage`, the highest level minus the lowest; and
-`interval_width`, the mean distance between those two quantiles. Coverage bears
-on calibration and width on sharpness. One path's coverage across possibly
+`interval_width`, the mean distance between those two quantiles: the
+prediction interval from the lowest to the highest quantile. Coverage bears
+on calibration and width on sharpness. Only that outer interval is checked,
+not the ones between. One path's coverage across possibly
 dependent coordinates does not establish calibration, so the `interval_coverage`
-diagnostic stays `INCONCLUSIVE`.
+diagnostic stays `INCONCLUSIVE` on every case, whatever the coverage; read the
+share inside over many cases from `result.metrics`.
 
 ### Yes/no outcomes
 
@@ -115,8 +126,8 @@ true about 70% of the time, is a question for many forecasts at once:
 
 ### Your own metrics
 
-`evaluate_forecast`, `Pipeline.run`, `ForecastRun.from_forecasts` and
-`Pipeline.test` take `metrics=`: a list of names of functions in
+`evaluate_forecast`, `Pipeline.run` and `ForecastRun.from_forecasts` take
+`metrics=`: a list of names of functions in
 `timegym.metrics` and functions of your own, or a dictionary from the name to
 record to a function. Each value is stored in `case.metrics` under its name,
 beside the metrics every report records, so `plot_errors(name)`, the saved JSON
@@ -310,7 +321,7 @@ result.p_value, result.status, result.threshold
 ```
 
 `timegym.checks.check_shift_equivariance(pipeline, history, future_index, *,
-shift=10.0, atol=1e-8, rtol=1e-7)` tests
+context=None, shift=10.0, atol=1e-8, rtol=1e-7)` tests
 f(y+c)=f(y)+c. Use it only when this property is part of the model's intended
 contract; many legitimate models are not location equivariant.
 
@@ -423,21 +434,21 @@ diagnostic, so it has no row.
 
 ### `reference_covariance`
 
-- **Emitted by:** `covariance_dependence_check`; `evaluate_forecast`, `Pipeline.test` and `Pipeline.run` with `dependence()` (`timegym.checks.dependence`) in `checks=`, where an exception becomes the `ERROR`
+- **Emitted by:** `covariance_dependence_check`; `evaluate_forecast` and `Pipeline.run` with `dependence()` (`timegym.checks.dependence`) in `checks=`, where an exception becomes the `ERROR`
 - **Evidence keys:** `statistic`, `statistic_name`, `p_value`, `alpha`, `n_calibration`, `critical_value`, `minimum_p_value`, `n_samples`, `n_coordinates`, `seed`, `null`, `multiplicity`; `reference`, and `covariance_target` for a Monte Carlo covariance target. Early `UNSUPPORTED` and `INCONCLUSIVE` results record fewer keys; `ERROR` records exception evidence
 - **Threshold or tolerance:** `FAIL` when the Monte Carlo rank p-value is at most `alpha` (defaults `alpha=0.05`, `n_calibration=99`). `INCONCLUSIVE` below 20 samples or when `1 / (n_calibration + 1)` exceeds `alpha`
 - **What a FAIL or ERROR usually means:** `FAIL`: the ensemble covariance differs from the reference law, through a variance or dependence error or samples that are not independent draws. `ERROR`: the comparison raised, for example on invalid reference calibration draws.
 
 ### `shift_equivariance`
 
-- **Emitted by:** `check_shift_equivariance`, called directly; `Pipeline.test` does not run it
+- **Emitted by:** `check_shift_equivariance`, called directly; `Pipeline.run` does not run it
 - **Evidence keys:** `PASS` and `FAIL`: `shift`, `max_absolute_error`, `atol`, `rtol`. `ERROR`: `violations` or exception evidence. `UNSUPPORTED`: none
 - **Threshold or tolerance:** `FAIL` unless `np.allclose(shifted, original + shift, atol=atol, rtol=rtol)`; defaults `shift=10.0`, `atol=1e-8`, `rtol=1e-7`
 - **What a FAIL or ERROR usually means:** `FAIL`: the shifted point forecast is not the original plus the shift, which is a fault only if the model declares location equivariance. `ERROR`: either forecast broke its contract, or prediction raised.
 
 ### `model_execution`
 
-- **Emitted by:** `Pipeline.run` and `Pipeline.test`
+- **Emitted by:** `Pipeline.run`
 - **Evidence keys:** Exception evidence
 - **Threshold or tolerance:** None: any exception
 - **What a FAIL or ERROR usually means:** The model or its target transform raised while fitting or predicting, or `predict` returned something other than a `Forecast`; no metric was recorded for that case.
@@ -514,10 +525,10 @@ rows. `assert_no_regression()` raises when a row is worse or too few to tell.
 
 ### Many candidates against one baseline
 
-`timegym.compare_reports(candidates, baseline, *, metric, ...)` takes the
+`timegym.compare_reports(candidate, baseline, *, metric, ...)` takes the
 same settings and compares several candidates with one baseline at once; with
-one candidate it is `candidate.compare(baseline, ...)`. Pass it a list of
-reports, each labelled by the name its pipeline was given or, without one, by
+one candidate it is `candidate.compare(baseline, ...)`. Pass it, as
+`candidate`, a list of reports, each labelled by the name its pipeline was given or, without one, by
 its model; a dictionary of reports keyed by name works too. Each candidate's
 p-value is adjusted for how many were tried, so the best of many does not
 beat the baseline by luck.
@@ -574,9 +585,9 @@ When a forecast of a yes/no outcome says 70%, it should happen about 70% of
 the time. `result.calibration(*, bins=10, cluster=None, interval_level=0.95,
 seed=0)` checks that on a run of such forecasts (made with `keep_data=True`,
 since it reads every forecast and what happened). The function
-`timegym.diagnostics.calibration` does the same on a run,
-`calibration(result, ...)`, and on arrays of outcomes (0 or 1) and chances,
-`calibration(observed, predicted, ...)`. `level=`, the old name of
+`timegym.diagnostics.calibration(run, predicted=None, *, bins=10, ...)` does
+the same on a run, `calibration(result)`, and on arrays: the outcomes (0 or 1)
+as `run` and the chances as `predicted`. `level=`, the old name of
 `interval_level=`, still works and warns, and so does `Calibration.level`.
 It returns a `Calibration`:
 
@@ -688,6 +699,10 @@ Cases must be independent; horizons and targets within a case are not replicatio
 The t interval is for continuous differences in a metric, not differences in alarm rates.
 
 ## Signatures
+
+**Deprecated members below.** `calibration(..., level=...)` and
+`Calibration.level` still work, warn and will be removed in a later release:
+use `interval_level` ([Upgrading](../guides/upgrading.md)).
 
 ::: timegym.metrics.mse
 

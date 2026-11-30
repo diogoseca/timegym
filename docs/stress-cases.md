@@ -69,7 +69,7 @@ the generating equations and the answer key of each.
 
 ## Available mechanisms
 
-Use these `Scenario` kinds through the `Pipeline.run` and `Pipeline.test` entry points. All four kinds, like the core families, support `n_targets > 1`; [Composed and joint processes](api/processes.md) gives their parameters, outputs and units.
+Use these `Scenario` kinds through `pipeline.run`. All four kinds, like the core families, support `n_targets > 1`; [Composed and joint processes](api/processes.md) gives their parameters, outputs and units.
 
 [Merton (1976)](https://doi.org/10.1016/0304-405X(76)90022-2) motivates
 discontinuous price dynamics; [Bollerslev (1986)](https://doi.org/10.1016/0304-4076(86)90063-1)
