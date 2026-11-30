@@ -211,8 +211,9 @@ values and the most extreme one, such as `quantiles: 7 values below 0 (lowest
 `within`; to use two, name them with a dictionary.
 
 `timegym.checks.dependence(n_calibration=99, alpha=0.05)` asks for the
-covariance check below on every case: whether the sample paths of several
-series, or of many steps, move together as the answer key says.
+covariance check below on every case: whether the sample paths have the
+spread the answer key gives each step and series, and move together as it
+says. A wrong spread fails it as well as wrong links.
 
 ```python
 from timegym.checks import dependence

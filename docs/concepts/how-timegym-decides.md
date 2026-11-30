@@ -15,7 +15,8 @@ for each with the numbers behind it.
    with their own metrics.
 3. **Does it do what you declared?** Optional checks of properties a model
    claims, such as moving its forecast up when the data move up, or giving
-   several series the right correlation.
+   its sample paths the spread and the links between series that the answer
+   key has.
 
 TimeGym never turns a score into a pass mark. It reports how far off a forecast
 is; you decide what is good enough. The scorecard's bands ("Nails it", "Good",
@@ -173,7 +174,8 @@ the next.
 
 A report with no `FAIL` and no `ERROR` means every forecast was well-formed and
 every fit and prediction ran; with `checks=[dependence()]`, it also means no
-set of sample paths had the wrong correlation. It does not mean the forecasts
+set of sample paths had the wrong covariance: the wrong spread, or the wrong
+links between steps or series. It does not mean the forecasts
 are accurate. A large error can come from noise in a small test, from a model
 too simple for the series, or from a bug, and a fixed pass mark cannot tell
 which.
@@ -244,7 +246,7 @@ only on average, over many outputs, with a known chance of a false alarm:
 | Simplified data with known results | Synthetic scenarios with an answer key | [Scenarios and references](../api/scenarios.md); [Synthetic scenarios](../stress-cases.md) |
 | Known properties | Declared properties such as shift equivariance | `check_shift_equivariance`; [Metrics and diagnostics](../api/diagnostics.md) |
 | Pseudo-oracle | Independent NumPy lag-Ridge comparator | Study only, in `experiments/model_faults.py`; not part of the package |
-| Statistical metamorphic test | Correlation check of sample paths against the answer key; calibrated loss alarm | `reference_covariance` diagnostic; the loss alarm is study only |
+| Statistical metamorphic test | Covariance check of sample paths against the answer key (their spread and their links); calibrated loss alarm | `reference_covariance` diagnostic; the loss alarm is study only |
 
 The [diagnostics catalogue](../api/diagnostics.md#diagnostics-catalogue) gives
 the oracle type of every diagnostic the package emits, and the
