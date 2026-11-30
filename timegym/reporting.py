@@ -335,6 +335,19 @@ def _case_checks(case):
     return outcome
 
 
+def _is_scored(case):
+    """Whether a case's metrics count: it ran and passed every output check, the ones you asked for included.
+
+    The dependence check is the one exception. It asks whether the sample paths spread and move together as
+    the answer key says, and a case that fails it still has a forecast whose errors mean what they say, so
+    the case keeps its metrics and its score; the failure shows in ``checks``, ``assert_passed`` and the
+    scorecard's mistakes.
+    """
+    return all(
+        passed for key, passed in _case_checks(case).items() if key != "dependence"
+    )
+
+
 def _own_checks(case):
     """Return ``{name: (passed, title)}`` for the checks asked for with ``checks=`` that ran on one case.
 
@@ -433,7 +446,7 @@ def _metrics_table(cases, metadata=None):
     for key in dict.fromkeys(key for context in contexts for key in context):
         column = f"context.{key}" if key in columns or key in names else key
         columns[column] = [context.get(key) for context in contexts]
-    scored = [all(_case_checks(case).values()) for case in cases]
+    scored = [_is_scored(case) for case in cases]
     for name in names:
         columns[name] = [
             case.metrics[name] if ok and name in case.metrics else np.nan
@@ -556,11 +569,13 @@ class TestReport:
         splits the errors by it; a key named like a label or a metric is
         shown as ``context.<key>``. One column per metric follows, in
         alphabetical order.
-        A case that crashed or failed an output check is not scored, so its
-        metrics are NaN, as in ``compare`` and the scorecard;
-        ``case.metrics`` still holds any it recorded. The row label is the
-        case's position in ``report.cases``. The table is made from the cases
-        each time it is read, so it follows any change to them.
+        A case that crashed or failed an output check, one of yours
+        included, is not scored, so its metrics are NaN, as in ``compare``
+        and the scorecard; ``case.metrics`` still holds any it recorded. A
+        case that fails only the dependence check keeps its metrics. The row
+        label is the case's position in ``report.cases``. The table is made
+        from the cases each time it is read, so it follows any change to
+        them.
         """
         return _metrics_table(self.cases, self.metadata)
 

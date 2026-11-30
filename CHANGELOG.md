@@ -58,6 +58,14 @@
   `TestReport('LastValueForecaster', 200 cases, 0 failed)`, with any failed
   checks named. `result.assert_passed()` returns the report, so on its own
   line in a notebook it printed about 316,000 characters.
+- With `checks=[dependence()]`, a case that fails only the dependence check
+  now keeps its metrics in `result.metrics` and its score on the scorecard,
+  as it does in `compare`; before, every metric of such a case was NaN, so
+  averages per model quietly left those cases out. The failure still shows
+  in `result.checks`, `assert_passed()` and the scorecard's mistakes. A
+  failed check of your own, such as `within(0, None)`, still makes a case
+  count as zero, and the docstrings of `Pipeline.run` and `dependence` now
+  say so.
 
 ## 1.16.1 — 2026-11-28
 

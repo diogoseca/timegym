@@ -21,7 +21,7 @@ from .evaluation import ForecastRun
 from .grid import PATTERNS, GridCell, Pattern, _history_length_of, scenario_grid
 from .models import _fresh_from, _is_maker, _steps_name
 from .plotting import _BAND_COLORS, _FORECAST, _HAIRLINE, _INK, _MUTED, _SURFACE
-from .reporting import CHECKS, TestReport, _case_checks, _own_checks
+from .reporting import CHECKS, TestReport, _case_checks, _own_checks, _is_scored
 
 __all__ = ["VERDICTS", "verdict", "Scorecard", "ScorecardComparison", "scorecard"]
 
@@ -51,11 +51,7 @@ def _case_numbers(entry):
     forecast through their mean.
     """
     forecast, reference = entry.forecast, entry.reference
-    if (
-        forecast is None
-        or reference is None
-        or not all(_case_checks(entry._result).values())
-    ):
+    if forecast is None or reference is None or not _is_scored(entry._result):
         return None
     if forecast.point is not None:
         point = np.asarray(forecast.point, dtype=float)
@@ -487,7 +483,7 @@ def _instance_pairs(entries):
         if numbers is not None:
             pairs.append(numbers[:2])
             valid.append(True)
-        elif not all(_case_checks(entry._result).values()):
+        elif not _is_scored(entry._result):
             pairs.append((0.0, 0.0))
             valid.append(False)
     return pairs, valid
@@ -589,7 +585,7 @@ def _card_from_run(
     for index, cell in enumerate(cells):
         entries = by_cell[index]
         numbers = [found for found in map(_case_numbers, entries) if found]
-        broken = sum(not all(_case_checks(entry._result).values()) for entry in entries)
+        broken = sum(not _is_scored(entry._result) for entry in entries)
         scorable = len(numbers) + broken
         best = float(np.mean([n[0] for n in numbers])) if numbers else np.nan
         avoidable = float(np.mean([n[1] for n in numbers])) if numbers else np.nan
@@ -1540,7 +1536,7 @@ def _example(ax, entry, row):
             future, np.asarray(entry.reference.mean)[:, 0], color=_INK, linewidth=1.1
         )
     ax.axvline(-0.5, color=_HAIRLINE, linewidth=0.8, linestyle="--")
-    valid = entry.forecast is not None and all(_case_checks(entry._result).values())
+    valid = entry.forecast is not None and _is_scored(entry._result)
     point = None
     if valid and entry.forecast.point is not None:
         point = np.asarray(entry.forecast.point, dtype=float)[:, 0]

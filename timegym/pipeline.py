@@ -680,14 +680,19 @@ class Pipeline:
         ``checks`` adds output checks of your own to every case, as in
         ``evaluate_forecast``: functions such as ``timegym.checks.within(0,
         None)``, or a dictionary from name to function. They appear in
-        ``result.checks`` and ``assert_passed`` like the built-in checks.
-        ``result.metadata["checks"]`` lists them with their titles, and says
-        which replay can run again. ``timegym.checks.dependence()`` among them
-        checks that the sample paths of every case move together as its answer
-        key says; its row in ``result.checks`` is "dependence", and
-        ``result.metadata["diagnostic_settings"]`` records its settings for
-        replay. ``check_dependence``, ``n_calibration``, ``alpha`` and
-        ``dependence_seed_offset``, its old form, still work and warn.
+        ``result.checks`` and ``assert_passed`` like the built-in checks, and
+        count like them: a case that fails a check of yours is not scored, so
+        its metrics are NaN in ``result.metrics`` and it counts as zero on the
+        scorecard. To record something without changing any score, write it
+        as a metric instead. ``result.metadata["checks"]`` lists them with
+        their titles, and says which replay can run again.
+        ``timegym.checks.dependence()`` among them checks that the sample
+        paths of every case move together as its answer key says; its row in
+        ``result.checks`` is "dependence", a case that fails only it keeps its
+        metrics and its score, and ``result.metadata["diagnostic_settings"]``
+        records its settings for replay. ``check_dependence``,
+        ``n_calibration``, ``alpha`` and ``dependence_seed_offset``, its old
+        form, still work and warn.
         """
         if not isinstance(keep_data, bool):
             raise TypeError("keep_data must be True or False")
