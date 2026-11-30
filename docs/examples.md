@@ -256,7 +256,7 @@ links to the tutorials for the tools it uses.
     days. Run through TimeGym, where a model only ever gets the past, it does
     no better than always saying "up".
 
-    Data: daily Bitcoin price, 2014 to 2021. Runs in about 15 seconds.
+    Data: daily Bitcoin price, 2010 to 2021, used from 2014 on. Runs in about 15 seconds.
 
 -   [![Share of each year's weeks that fell inside a 90% range, 1970 to 2015; the range built from all history drops to 56% in 1974 and 60% in 2008, the one built from the last 26 weeks never falls under 77%](images/examples/sp500.png)](../examples/sp500.ipynb)
 
