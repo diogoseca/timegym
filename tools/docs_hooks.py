@@ -402,7 +402,9 @@ def notebook_links(page, config):
         version = extra.get("timegym_version")
         ref = extra.get("source_commit") or (f"v{version}" if version else "main")
         colab = repo.replace("https://github.com/", "https://colab.research.google.com/github/", 1)
-        links.append(f'<a href="{colab}/blob/{ref}/{quote(page.file.src_uri)}">Open in Colab</a>')
+        # Colab does not have TimeGym installed.
+        links.append(f'<a href="{colab}/blob/{ref}/{quote(page.file.src_uri)}">Open in Colab</a>'
+                     ' (run <code>%pip install timegym</code> first)')
     return f'<p class="notebook-links" data-search-exclude="true">{" · ".join(links)}</p>'
 
 
