@@ -42,8 +42,15 @@ python -m jupyterlab examples
 Every notebook reads a small sample committed in [`data/`](data/README.md), so
 it runs offline, and is saved with its outputs. One example also reads
 forecasts that a large pretrained model made in advance, kept in
-[`forecasts/`](forecasts/README.md). Installing the wheel alone does not
-install these notebooks.
+[`forecasts/`](forecasts/README.md).
+
+A notebook also runs on its own, for example in Colab, after
+`pip install timegym`. With no `example_data.py` beside it, its first code cell
+downloads that file from GitHub, and the loader then downloads the samples and
+saved forecasts it needs, all at the tag of the installed TimeGym release. Each
+file is downloaded once into `~/.cache/timegym-examples` (or the folder named
+by `TIMEGYM_EXAMPLES_CACHE`), and each sample is checked against its recorded
+checksum. Installing the package does not install the notebooks themselves.
 
 ## The data
 
