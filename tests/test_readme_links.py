@@ -8,9 +8,13 @@ from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
 
-from markdown import markdown
+import pytest
 
-from tools.docs_hooks import local_link_targets
+pytest.importorskip("markdown")
+
+from markdown import markdown  # noqa: E402
+
+from tools.docs_hooks import local_link_targets  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = "https://diogoseca.github.io/timegym/"
