@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.17.1 — 2026-11-29
 
 - A model can now be told what you know besides the history: a dictionary
   of values that are one value for a forecast rather than one per step, such
