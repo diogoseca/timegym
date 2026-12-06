@@ -1,5 +1,5 @@
 site_name: TimeGym
-site_description: A gym for time series forecasting algorithms
+site_description: "TimeGym is a Python package that tests time series forecasters on synthetic series with a known answer: a 0 to 100 scorecard of what each one learns, and checks that catch broken forecasts."
 site_author: Diogo Seca
 repo_url: https://github.com/diogoseca/timegym
 repo_name: diogoseca/timegym

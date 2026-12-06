@@ -25,6 +25,9 @@ anything; invalid source or ownership exits with status 2. Commands work from
 any directory when the script is addressed by its full path; `--root PATH`
 selects another checkout explicitly.
 
+Before a pull request, run the checks CI runs. They are listed once, in
+[Contributing](../docs/contributing.md#before-you-open-a-pull-request).
+
 ## Source ownership
 
 The manifest uses project-relative paths and lists every Python module under

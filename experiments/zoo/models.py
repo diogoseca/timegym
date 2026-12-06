@@ -181,7 +181,7 @@ def training_stream(protocol, model_id):
 def registered_naive(*arguments):
     """NaiveForecaster as protocol 3.0 registered it."""
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)  # kept: the saved zoo scorecards are titled by its name
+        warnings.simplefilter("ignore", FutureWarning)  # kept: the saved zoo scorecards are titled by its name
         return NaiveForecaster(*arguments)
 
 

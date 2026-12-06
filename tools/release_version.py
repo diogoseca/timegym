@@ -4,6 +4,9 @@ The version is ``major.features.fixes``: each merged pull request labelled
 ``feature`` adds one to the feature counter and each labelled ``fix`` adds one
 to the fix counter. Neither counter resets the other. Only an explicit major
 release starts the counters again at ``major+1.0.0``.
+
+With ``--notes vX.Y.Z`` it prints the GitHub release notes for that version
+instead: its CHANGELOG entry, with links that work on the release page.
 """
 from __future__ import annotations
 
@@ -16,9 +19,15 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY = 'diogoseca/timegym'
+DOCS = 'https://diogoseca.github.io/timegym/'
 FEATURE, FIX = 'feature', 'fix'
 VERSION = re.compile(r'__version__ = "(\d+)\.(\d+)\.(\d+)"')
+# A version's entry runs to the next "## " heading; its "### Added", "### Changed",
+# "### Deprecated", "### Removed" and "### Fixed" subheadings stay inside it.
 UNRELEASED = re.compile(r'^## Unreleased[^\n]*\n(.*?)(?=^## |\Z)', re.M | re.S)
+EMPTY_SUBHEADING = re.compile(r'^### [^\n]*\n\s*(?=^### |\Z)', re.M)
+RELATIVE_LINK = re.compile(r'(\]\()(?![a-z][a-z0-9+.-]*:|#)([^)\s]+)(\))', re.I)
 
 
 def labels(pr: dict) -> set[str]:
@@ -53,18 +62,50 @@ def package_version(root: Path = ROOT) -> str:
 def release_notes(changelog: str, prs: list[dict]) -> tuple[str, str]:
     """Return the changelog without its Unreleased section, and the release notes.
 
-    Hand-written notes under ``## Unreleased`` win; otherwise each labelled pull
-    request contributes its title.
+    Hand-written notes under ``## Unreleased`` win, with their ``### Added``,
+    ``### Changed``, ``### Deprecated`` or ``### Fixed`` subheadings; a
+    subheading with nothing under it is dropped. Otherwise each labelled pull
+    request contributes its title, under ``### Added`` for a feature and
+    ``### Fixed`` for a fix.
     """
     match = UNRELEASED.search(changelog)
-    written = match[1].strip() if match else ''
+    written = EMPTY_SUBHEADING.sub('', match[1]).strip() if match else ''
     if match:
         changelog = changelog[:match.start()] + changelog[match.end():]
     if written:
         return changelog, written
-    lines = [f"- {pr['title'].strip()} (#{pr['number']})" for pr in prs
-             if labels(pr) & {FEATURE, FIX}]
-    return changelog, '\n'.join(lines) or '- Start a new major version.'
+    sections = {'Added': [pr for pr in prs if FEATURE in labels(pr)],
+                'Fixed': [pr for pr in prs if FIX in labels(pr) and FEATURE not in labels(pr)]}
+    notes = ['### ' + name + '\n\n' + '\n'.join(f"- {pr['title'].strip()} (#{pr['number']})" for pr in found)
+             for name, found in sections.items() if found]
+    return changelog, '\n\n'.join(notes) or '### Changed\n\n- Start a new major version.'
+
+
+def changelog_entry(changelog: str, version: str) -> str:
+    """Return the text of ``version``'s CHANGELOG entry, without its heading."""
+    match = re.search(rf'^## {re.escape(version)} — [^\n]*\n(.*?)(?=^## |\Z)', changelog, re.M | re.S)
+    if not match or not match[1].strip():
+        raise ValueError(f'CHANGELOG.md has no entry for {version}')
+    return match[1].strip()
+
+
+def github_release_notes(changelog: str, tag: str, repository: str = REPOSITORY) -> str:
+    """Return the GitHub release notes for ``tag``: its CHANGELOG entry and what the release holds.
+
+    Relative links in the entry point to the files at the tag, since the release
+    page cannot resolve them.
+    """
+    version = tag.removeprefix('v')
+    files = f'https://github.com/{repository}/blob/{tag}/'
+    entry = RELATIVE_LINK.sub(lambda link: f'{link[1]}{files}{link[2]}{link[3]}',
+                              changelog_entry(changelog, version))
+    return (f'{entry}\n\n---\n\n'
+            f'Install this version with `pip install timegym=={version}`. The '
+            f'[documentation]({DOCS}) shows how to use it, and the [changelog]({files}CHANGELOG.md) '
+            'lists every version.\n\n'
+            'Attached below: the package as published on PyPI (`.whl` and `.tar.gz`), and the paper '
+            'about TimeGym as it stands at this version (`timegym.pdf`, with its LaTeX source '
+            '`timegym.tex`).\n')
 
 
 def apply(root: Path, version: str, released: date, prs: list[dict]) -> None:
@@ -109,13 +150,20 @@ def merged_prs(since: str, repository: str) -> list[dict]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--since', required=True, help='Tag of the previous release')
+    parser.add_argument('--since', help='Tag of the previous release')
+    parser.add_argument('--notes', metavar='TAG',
+                        help='Print the GitHub release notes for TAG from CHANGELOG.md, and nothing else')
     parser.add_argument('--prs', type=Path, help='JSON list of pull requests instead of asking GitHub')
     parser.add_argument('--major', action='store_true', help='Start the next major version')
     parser.add_argument('--date', type=date.fromisoformat, default=date.today())
     parser.add_argument('--apply', action='store_true', help='Write the new version into the tree')
     parser.add_argument('--github-output', type=Path)
     args = parser.parse_args()
+    if args.notes:
+        print(github_release_notes((ROOT / 'CHANGELOG.md').read_text(), args.notes), end='')
+        return 0
+    if not args.since:
+        parser.error('--since is required unless --notes is given')
     current = package_version()
     if 'v' + current != args.since:
         parser.exit(2, f'Package version {current} is not the released {args.since}\n')

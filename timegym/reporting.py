@@ -335,6 +335,19 @@ def _case_checks(case):
     return outcome
 
 
+def _is_scored(case):
+    """Whether a case's metrics count: it ran and passed every output check, the ones you asked for included.
+
+    The dependence check is the one exception. It asks whether the sample paths spread and move together as
+    the answer key says, and a case that fails it still has a forecast whose errors mean what they say, so
+    the case keeps its metrics and its score; the failure shows in ``checks``, ``assert_passed`` and the
+    scorecard's mistakes.
+    """
+    return all(
+        passed for key, passed in _case_checks(case).items() if key != "dependence"
+    )
+
+
 def _own_checks(case):
     """Return ``{name: (passed, title)}`` for the checks asked for with ``checks=`` that ran on one case.
 
@@ -433,7 +446,7 @@ def _metrics_table(cases, metadata=None):
     for key in dict.fromkeys(key for context in contexts for key in context):
         column = f"context.{key}" if key in columns or key in names else key
         columns[column] = [context.get(key) for context in contexts]
-    scored = [all(_case_checks(case).values()) for case in cases]
+    scored = [_is_scored(case) for case in cases]
     for name in names:
         columns[name] = [
             case.metrics[name] if ok and name in case.metrics else np.nan
@@ -443,6 +456,45 @@ def _metrics_table(cases, metadata=None):
 
 
 # %% ../source/10_reports_and_replay.ipynb #10_reports_and_repla-15
+def _run_words(metadata, cases, checks):
+    """What a run or a report is in a few words: its model, its cases, how many failed and which checks."""
+    name = metadata.get("name") or metadata.get("model")
+    failed = sum(
+        any(diagnostic.failed for diagnostic in case.diagnostics) for case in cases
+    )
+    checks = ", ".join(
+        f"{row['title']} ({row['failed']})" for row in checks if row["failed"]
+    )
+    return (
+        (f"{name!r}, " if isinstance(name, str) else "")
+        + f"{len(cases)} case{'' if len(cases) == 1 else 's'}, {failed} failed"
+        + (f": {checks}" if checks else "")
+    )
+
+
+def _case_names(cases, metadata):
+    """How a failure line names each case: its row and noise level on the scorecard, or its scenario, then its
+    seed; a case cut from your own series is named by the series and where its history ends.
+
+    For example ``trend[Low noise, seed=0]``, ``ar1 (2)[seed=3]`` or ``sales[origin=2024-06-30]``.
+    """
+    labels = _scenario_labels(cases, metadata) or [{}] * len(cases)
+    names = []
+    for case, label in zip(cases, labels):
+        origin = (
+            case.manifest.get("origin") if isinstance(case.manifest, dict) else None
+        )
+        if "pattern" in label and "noise" in label:
+            names.append(f"{label['pattern']}[{label['noise']}, seed={case.seed}]")
+        elif "scenario" in label:
+            names.append(f"{label['scenario']}[seed={case.seed}]")
+        elif case.seed is None and origin is not None:
+            names.append(f"{case.scenario}[origin={origin}]")
+        else:
+            names.append(f"{case.scenario}[seed={case.seed}]")
+    return names
+
+
 @dataclass
 class TestReport:
     """Diagnostics and metrics for every case of one run, with run metadata.
@@ -465,6 +517,15 @@ class TestReport:
                 raise ValueError("report.cases must contain CaseResult objects")
             case.__post_init__()
         self.metadata = _json_safe(self.metadata)
+
+    def __repr__(self):
+        """A short line, such as ``TestReport('LastValueForecaster', 200 cases, 0 failed)``.
+
+        A report holds every case's findings, hundreds of thousands of characters for a scorecard run, so a
+        notebook that shows a report, as it shows the value of ``result.assert_passed()`` on its own line,
+        prints this line instead; ``report.cases`` holds the rest.
+        """
+        return f"TestReport({_run_words(self.metadata, self.cases, self.checks)})"
 
     @property
     def summary(self):
@@ -508,11 +569,13 @@ class TestReport:
         splits the errors by it; a key named like a label or a metric is
         shown as ``context.<key>``. One column per metric follows, in
         alphabetical order.
-        A case that crashed or failed an output check is not scored, so its
-        metrics are NaN, as in ``compare`` and the scorecard;
-        ``case.metrics`` still holds any it recorded. The row label is the
-        case's position in ``report.cases``. The table is made from the cases
-        each time it is read, so it follows any change to them.
+        A case that crashed or failed an output check, one of yours
+        included, is not scored, so its metrics are NaN, as in ``compare``
+        and the scorecard; ``case.metrics`` still holds any it recorded. A
+        case that fails only the dependence check keeps its metrics. The row
+        label is the case's position in ``report.cases``. The table is made
+        from the cases each time it is read, so it follows any change to
+        them.
         """
         return _metrics_table(self.cases, self.metadata)
 
@@ -684,12 +747,16 @@ class TestReport:
         """Raise when an output check failed or the model raised; otherwise return self.
 
         The error names each failed check in plain words, then lists every
-        failing case. Metrics never fail this gate: TimeGym sets no accuracy
-        pass mark, so INCONCLUSIVE and UNSUPPORTED results do not raise.
+        failing case with what went wrong, such as the model's own error.
+        A case is named by its row and noise level on the scorecard, as in
+        ``trend[Low noise, seed=0]``, by its scenario, or, cut from your own
+        series, by where its history ends. Metrics never fail this gate:
+        TimeGym sets no accuracy pass mark, so INCONCLUSIVE and UNSUPPORTED
+        results do not raise.
         """
         failures = [
-            f"  {case.scenario}[seed={case.seed}] {diagnostic.name}: {diagnostic.message}"
-            for case in self.cases
+            f"  {name} {diagnostic.name}: {diagnostic.message}"
+            for case, name in zip(self.cases, _case_names(self.cases, self.metadata))
             for diagnostic in case.diagnostics
             if diagnostic.failed
         ]
