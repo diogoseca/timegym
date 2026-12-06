@@ -301,6 +301,8 @@ LLMS_OPTIONAL = ("Develop",)
 # characters a token: 400,000 characters is about 100,000 tokens). The custom
 # model tutorial is left out: the "Your own model" guide holds its steps in Markdown.
 LLMS_FULL_NOTEBOOKS = ("tutorials/01_quick_start.ipynb",)
+# Pages to look things up in rather than read through; llms.txt still lists them.
+LLMS_FULL_LEAVE_OUT = ("docs/scenario-equations.md", "docs/guides/upgrading.md")
 LLMS_FULL_LIMIT = 400_000
 
 
@@ -851,7 +853,7 @@ def write_build_files(site, base, config):
         if len(full) > LLMS_FULL_LIMIT:
             raise PluginError(
                 f"llms-full.txt has {len(full):,} characters, more than {LLMS_FULL_LIMIT:,}: "
-                "take a page out of it (LLMS_FULL_NOTEBOOKS, LLMS_OPTIONAL) or shorten one."
+                "take a page out of it (LLMS_FULL_NOTEBOOKS, LLMS_FULL_LEAVE_OUT, LLMS_OPTIONAL) or shorten one."
             )
 
 
@@ -906,4 +908,4 @@ def llms_files(base, config):
 def core_page(section, page):
     if page.file.src_uri.endswith(".ipynb"):
         return page.file.src_uri in LLMS_FULL_NOTEBOOKS
-    return section != "Examples"
+    return section != "Examples" and page.file.src_uri not in LLMS_FULL_LEAVE_OUT
