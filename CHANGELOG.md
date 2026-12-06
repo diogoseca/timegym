@@ -30,6 +30,28 @@
   now the dictionary. `context=` given a DataFrame and
   no history, in `ForecastTask`, `Pipeline.predict` and
   `check_shift_equivariance`, still means the history and warns.
+- When the model crashes, the scorecard's output checks line now says why,
+  with the first error and how many other errors there were, such as
+  `✗ Runs without errors (0/8): RuntimeError: the solver did not converge`;
+  before, it gave only the count. `result.assert_passed()` lists every case
+  with its error.
+- `cases_from_series` now warns when the series' dates have no regular
+  frequency, as when a day is missing: the built-in models need one row for
+  every step and fail on such cases with a message about frequency. Its
+  refusal of missing values no longer suggests dropping them, which leads
+  straight to that failure: it says to fill a history using only earlier
+  values, and to choose origins whose steps to forecast were all measured.
+
+### Deprecated
+
+- Old names and keywords now warn with `FutureWarning` instead of
+  `DeprecationWarning`. Python hides a `DeprecationWarning` raised in a
+  module it imports, so code of your own that used an old name, such as
+  `Scenario(context_length=...)`, ran with no warning; a `FutureWarning`
+  shows by default, pointing at the line that made the call.
+
+### Fixed
+
 - `Pipeline(my_forecast)` with a function that makes forecasts itself, such
   as `my_forecast(history, horizon)`, now raises a TypeError at once that
   shows how to wrap it in a class with `fit` and `predict`. Before, the
@@ -48,11 +70,6 @@
   dates. They stopped with `TypeError: unsupported operand type(s) for +:
   'Timestamp' and 'float'`. Each example is now drawn by step, so the
   built-in rows look as before.
-- When the model crashes, the scorecard's output checks line now says why,
-  with the first error and how many other errors there were, such as
-  `✗ Runs without errors (0/8): RuntimeError: the solver did not converge`;
-  before, it gave only the count. `result.assert_passed()` lists every case
-  with its error.
 - `assert_passed()` now names each failing case by its row and noise level
   on the scorecard, such as `trend[Low noise, seed=0]`, so the low- and
   high-noise lines no longer look the same; a run of scenarios you built
@@ -75,17 +92,6 @@
   lines now read the score rounded as its badges show it. A row shown as
   "70 Good" at every noise level is now listed under Good at; before, the
   last value's "Sudden level shift" (69.5) was left out.
-- `cases_from_series` now warns when the series' dates have no regular
-  frequency, as when a day is missing: the built-in models need one row for
-  every step and fail on such cases with a message about frequency. Its
-  refusal of missing values no longer suggests dropping them, which leads
-  straight to that failure: it says to fill a history using only earlier
-  values, and to choose origins whose steps to forecast were all measured.
-- Old names and keywords now warn with `FutureWarning` instead of
-  `DeprecationWarning`. Python hides a `DeprecationWarning` raised in a
-  module it imports, so code of your own that used an old name, such as
-  `Scenario(context_length=...)`, ran with no warning; a `FutureWarning`
-  shows by default, pointing at the line that made the call.
 - `help(timegym)` and `timegym.__doc__` now describe the package, the two
   methods a forecaster needs and a first run, with a link to the
   documentation; before, help showed the generated-file banner. The notebook
