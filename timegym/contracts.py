@@ -11,6 +11,7 @@ from ._internal import (
 from ._internal import _checked_context, _context_was_history
 import hashlib
 import json
+import warnings
 from dataclasses import dataclass, field
 from typing import Any, Callable
 import numpy as np
@@ -208,6 +209,37 @@ class ForecastTask:
 
 
 # %% ../source/08_forecast_contracts.ipynb #08_forecast_contract-13
+def _labels_text(index: pd.Index) -> str:
+    """How many labels an index holds, with its first and last, for a message."""
+    if len(index) == 0:
+        return "no labels"
+    if len(index) == 1:
+        return f"1 label, {index[0]}"
+    return f"{len(index)} labels from {index[0]} to {index[-1]}"
+
+
+def _index_difference(expected: pd.Index, got: pd.Index) -> str:
+    """Say how a forecast's index differs from the one asked for: its size and ends, or its first wrong label."""
+    wanted, given = _labels_text(expected), _labels_text(got)
+    if wanted != given:
+        return f"expected {wanted}, got {given}"
+    step = next(
+        (
+            step
+            for step, (want, have) in enumerate(zip(expected, got))
+            if repr(want) != repr(have)
+        ),
+        0,
+    )
+    return f"expected {wanted}, got {given}, but step {step + 1} is {got[step]!r}, not {expected[step]!r}"
+
+
+def _names_text(names: tuple) -> str:
+    """Series names for a message: all of them, or the first five of many."""
+    shown = ", ".join(repr(name) for name in names[:5])
+    return f"({shown}{', ...' if len(names) > 5 else ''})"
+
+
 @dataclass
 class Forecast:
     """A model output, including malformed outputs that need diagnosis.
@@ -255,7 +287,9 @@ class Forecast:
             if task is not None and not self.index.equals(task.future_index):
                 add(
                     "index_mismatch",
-                    "Forecast index does not match the requested future index.",
+                    "Forecast index does not match the requested future index: "
+                    f"{_index_difference(task.future_index, self.index)}. A returned Series or DataFrame "
+                    "keeps its own index: index it by future_index.",
                 )
         declared = self.target_names
         if declared is None:
@@ -271,7 +305,10 @@ class Forecast:
         if task is not None and names != task.target_names:
             add(
                 "target_mismatch",
-                "Forecast targets or their order do not match the task.",
+                f"Forecast series names {_names_text(names)} do not match the task's "
+                f"{_names_text(task.target_names)}, in that order. A returned Series or DataFrame keeps its own "
+                "names: name a Series like the history's column or leave it unnamed, and give a DataFrame the "
+                "history's columns.",
             )
         dimensions = len(names)
 
@@ -650,6 +687,24 @@ class Case:
 
 
 # %% ../source/08_forecast_contracts.ipynb #cases-from-series
+def _irregular_dates(index: pd.Index) -> bool:
+    """Whether dates skip a step or are spaced unevenly, so that no frequency fits them.
+
+    The built-in models forecast step by step and refuse such a history. Numbers, text and fewer than three
+    dates are not judged here.
+    """
+    if (
+        not isinstance(index, (pd.DatetimeIndex, pd.TimedeltaIndex, pd.PeriodIndex))
+        or len(index) < 3
+    ):
+        return False
+    if isinstance(index, pd.PeriodIndex):
+        return not index.equals(
+            pd.period_range(index[0], periods=len(index), freq=index.freq)
+        )
+    return index.freq is None and pd.infer_freq(index) is None
+
+
 def _series_fingerprint(history: pd.DataFrame) -> str:
     """SHA-256 of the column names, the index labels as text and the values as 64-bit floats."""
     digest = hashlib.sha256()
@@ -707,7 +762,11 @@ def cases_from_series(
     ``manifest``, which must not repeat those names. The manifest is for you:
     the model never sees it. Missing values in a case's history or future are
     refused, with the origin named, because TimeGym does not fill them in for
-    you.
+    you: fill a history using only earlier values, and choose origins whose
+    steps to forecast were all measured. Dropping the rows instead leaves
+    gaps in the dates, and dates with no regular frequency, such as a
+    missing day, give a warning, because the built-in models need one row
+    for every step and fail on such cases.
 
     ``context`` is what each case's model is told besides its history, as in
     ``ForecastTask``: one dictionary for every case, such as
@@ -794,9 +853,17 @@ def cases_from_series(
             ("future", values[rows : rows + n_future]),
         ):
             if not np.isfinite(rows_of_part).all():
+                if part == "history":
+                    raise ValueError(
+                        f"origin {origin!r}: the history has missing or infinite values; fill them before "
+                        "cutting cases, using only earlier values, such as the last one measured. Dropping "
+                        "those rows instead leaves the dates without a regular frequency, which the built-in "
+                        "models refuse."
+                    )
                 raise ValueError(
-                    f"origin {origin!r}: the {part} has missing or infinite values; "
-                    "fill or drop them before cutting cases"
+                    f"origin {origin!r}: the steps to forecast have missing or infinite values; choose an "
+                    "origin whose next steps were all measured, since each forecast is scored against what "
+                    "happened."
                 )
         case_manifest = {
             "kind": name,
@@ -813,4 +880,14 @@ def cases_from_series(
             history.iloc[:rows].copy(), observed.index.copy(), case_context
         )
         cases.append(Case(task, observed, None, case_manifest))
+    if _irregular_dates(index):
+        warnings.warn(
+            "cases_from_series: the series' dates have no regular frequency, as when a day is missing, so "
+            "the built-in models will fail on these cases: they need one row for every step. Give the series "
+            "a regular frequency, such as series.asfreq('D') for daily data, and fill the gaps that leaves in "
+            "each history using only earlier values. A model of your own that reads the dates may not need "
+            "this.",
+            UserWarning,
+            stacklevel=2,
+        )
     return cases

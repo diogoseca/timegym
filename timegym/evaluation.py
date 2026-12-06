@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from ._internal import _renamed_keywords, _warn_deprecated
 from .contracts import Forecast
-from .reporting import CaseResult, TestReport
+from .reporting import CaseResult, TestReport, _run_words
 from .scenarios import Case
 
 __all__ = ["EvaluatedCase", "ForecastRun"]
@@ -145,6 +145,13 @@ class ForecastRun:
     titles: list[str] = field(default_factory=list)
     kept_data: bool = True
     _card: Any = field(default=None, init=False, repr=False, compare=False)
+
+    def __repr__(self):
+        """A short line, such as ``ForecastRun('LastValueForecaster', 200 cases, 0 failed)``, not every case."""
+        report = self.report
+        return (
+            f"ForecastRun({_run_words(report.metadata, report.cases, report.checks)})"
+        )
 
     @classmethod
     @_renamed_keywords(scores="metrics")

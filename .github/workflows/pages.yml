@@ -1,7 +1,18 @@
 name: docs site
+# The public site documents the latest release, the version `pip install timegym`
+# installs. Each run picks the pages to publish:
+# - main's, when main's package code (timegym/) is the code of the latest release,
+#   so corrections to the pages go live as soon as they are merged;
+# - otherwise the release's own, from its tag, because main's pages may describe
+#   changes that are not on PyPI yet. They go live when that release is published.
+# The latest release is the newest published GitHub release; release.yml publishes
+# it after PyPI, and its successful runs start this workflow.
 on:
   push:
     branches: [main]
+  workflow_run:
+    workflows: [release]
+    types: [completed]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,10 +22,42 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
+  choose:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.pick.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+          if [ -z "$TAG" ]; then
+            TAG=$(git tag --list 'v*' --sort=-v:refname | sed -n 1p)
+            echo "::warning::No published GitHub release found; using the newest tag, ${TAG:-none}."
+          fi
+          if [ -z "$TAG" ]; then
+            echo "::notice::No release yet: publishing the pages of $GITHUB_SHA."
+            REF=$GITHUB_SHA
+          elif git diff --quiet "$TAG" "$GITHUB_SHA" -- timegym/; then
+            echo "::notice::$GITHUB_SHA has the package code of $TAG: publishing its pages."
+            REF=$GITHUB_SHA
+          else
+            echo "::notice::$GITHUB_SHA has package changes that are not released yet: publishing the pages of $TAG."
+            REF=$TAG
+          fi
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
   build:
+    needs: choose
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.choose.outputs.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
