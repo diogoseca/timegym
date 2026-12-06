@@ -4,9 +4,11 @@ The top-level package keeps the main workflow small. Metrics, checks, preprocess
 and other helpers are public through their modules; for example,
 `from timegym.metrics import mase` and
 `from timegym.checks import within`.
-“Public” means supported in this release; consult the changelog when upgrading.
+“Public” means supported in this release; [Upgrading](guides/upgrading.md)
+lists every renamed call and the changes that do not warn.
 Deprecated names still work, warn with what to use instead and will be removed
-in a later release; the changelog lists them and they are not listed here.
+in a later release. They are left out of the table below; the Signatures
+sections still show the deprecated members of a class, and say so above them.
 Schema constants describe stored formats independently of the package version.
 Underscore-prefixed names and modules, including `_internal` and
 `_process_common`, are private and have no compatibility guarantee.
@@ -25,7 +27,7 @@ Underscore-prefixed names and modules, including `_internal` and
 | `DiagnosticStatus`, `DiagnosticCategory`, `__version__` | `timegym` | Public | [Pipeline and reports](api/pipeline.md); [Diagnostics catalogue](api/diagnostics.md#diagnostics-catalogue) |
 | `DEFAULT_LEVELS` | `timegym.contracts` | Public | [Scenarios and references](api/scenarios.md) |
 | `mse`, `mae`, `rmse`, `mase`, `rmsse`, `mean_reference_mse`, `pinball`, `interval_score`, `weighted_interval_score`, `crps`, `energy_score`, `variogram_score`, `brier`, `log_loss`, `UndefinedMetricError` | `timegym.metrics` | Public | [Metrics and diagnostics](api/diagnostics.md) |
-| `evaluate_forecast`, `ReportComparison`, `calibration`, `Calibration`, `covariance_dependence_check`, `rank_alarm`, `RankAlarm` | `timegym.diagnostics` | Public | [Metrics and diagnostics](api/diagnostics.md) |
+| `evaluate_forecast`, `ReportComparison`, `calibration`, `Calibration`, `coverage`, `Coverage`, `covariance_dependence_check`, `rank_alarm`, `RankAlarm` | `timegym.diagnostics` | Public | [Metrics and diagnostics](api/diagnostics.md) |
 | `within`, `dependence` | `timegym.checks` | Public | [Metrics and diagnostics](api/diagnostics.md#your-own-output-checks) |
 | `check_shift_equivariance` | `timegym.checks` | Public; opt-in model property | [Metrics and diagnostics](api/diagnostics.md) |
 | `SklearnForecaster` | `timegym.models` | Public; sklearn loaded when needed | [Models and reductions](api/models.md) |

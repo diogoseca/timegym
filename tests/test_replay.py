@@ -21,7 +21,7 @@ def test_builtin_configuration_roundtrip_reproduces_exact_outputs(model):
     restored = Pipeline.from_config(config)
     assert restored.to_config() == config
     # A report saved with another seed offset, which only the old arguments can set, still replays.
-    with pytest.warns(DeprecationWarning, match="dependence_seed_offset has no new form"):
+    with pytest.warns(FutureWarning, match="dependence_seed_offset has no new form"):
         report = pipeline.test([Scenario("ar1", history_length=24, horizon=3, n_targets=2)],
                                seeds=[4, 8], check_dependence=True, n_calibration=19,
                                alpha=0.1, dependence_seed_offset=51)
@@ -226,7 +226,7 @@ def test_sklearn_clone_uses_constructor_parameters_without_fitted_state():
 def test_replay_rejects_raw_dicts_instead_of_bypassing_report_validation():
     payload = Pipeline(LastValueForecaster()).test([Scenario("trend", history_length=12, horizon=2)], seeds=[0]).to_dict()
     payload["cases"][0]["diagnostics"][0]["status"] = "PASSED"
-    with pytest.warns(DeprecationWarning, match="report.replay_case"), pytest.raises(TypeError, match="requires a TestReport"):
+    with pytest.warns(FutureWarning, match="report.replay_case"), pytest.raises(TypeError, match="requires a TestReport"):
         replay_case(payload)
     with pytest.raises(ValueError, match="diagnostic status"):
         TestReport.from_dict(payload)

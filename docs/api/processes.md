@@ -66,7 +66,9 @@ The `capabilities` dictionary and recorded `conditioning` metadata identify
 analytic or explicitly estimated covariance, Monte Carlo quantiles, and exact versus approximate
 conditional sampling. Regimes with jumps use a truncated Poisson-mixture
 observation likelihood. Its omitted probability mass is recorded; it is not a
-posterior-error bound. The covariance rank diagnostic is `UNSUPPORTED` for
+posterior-error bound. The covariance rank diagnostic compares the whole
+covariance of the sample paths with the reference's, so a wrong spread fails it
+as well as wrong links between steps or targets. It is `UNSUPPORTED` for
 approximate conditional samplers. Ordinary forecast contracts and descriptive
 scores remain available. Parameter validation rejects unsupported cases rather
 than silently substituting a different law. Mixed atomic/continuous Markov

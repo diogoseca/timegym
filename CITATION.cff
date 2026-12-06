@@ -1,8 +1,9 @@
 cff-version: 1.2.0
 message: >-
   If you use TimeGym, cite the software and record the version and source commit
-  or the source fingerprint in your report. The manuscript in paper/ is a working
-  paper; this metadata does not assert that it has been published or has a DOI.
+  or the source fingerprint in your report. The DOI is the Zenodo concept DOI,
+  which resolves to the latest release; Zenodo lists each version's own DOI. The
+  manuscript in paper/ is a working paper and has not been published in a journal.
 version: 1.16.1
 date-released: 2026-11-28
 type: software
@@ -10,19 +11,27 @@ title: "TimeGym: verification and diagnosis for forecasting pipelines"
 authors:
   - family-names: Seca
     given-names: Diogo
+doi: 10.5281/zenodo.24139652
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24139652
+    description: Concept DOI for every version; it resolves to the latest release.
 repository-code: "https://github.com/diogoseca/timegym"
 license: MIT
 keywords:
   - time series
   - forecasting
   - verification
+  - software testing
+  - synthetic data
   - probabilistic forecasting
   - scientific software
 abstract: >-
-  TimeGym checks forecasting output contracts, conditional references, and
-  declared metamorphic properties. It supports point forecasts, marginal
-  quantiles, coherent joint samples, retained visual experiments, and JSON
-  diagnostic reports with replay information.
+  TimeGym is a Python package that tests time series forecasters on synthetic
+  series with a known answer: a 0 to 100 scorecard of what each one learns, and
+  checks that catch broken forecasts. It also checks forecasts on your own data
+  against what happened, scores prediction intervals, quantiles and sample paths
+  separately, and saves reports that can be replayed.
 references:
   - type: article
     title: "TimeGym: Debugging for Time Series Modeling in Python"

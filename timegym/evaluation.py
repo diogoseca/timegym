@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from ._internal import _renamed_keywords, _warn_deprecated
 from .contracts import Forecast
-from .reporting import CaseResult, TestReport
+from .reporting import CaseResult, TestReport, _run_words
 from .scenarios import Case
 
 __all__ = ["EvaluatedCase", "ForecastRun"]
@@ -131,7 +131,7 @@ class ForecastRun:
     ``kept_data`` says whether each case still holds its series, answer key
     and forecast. ``Pipeline.run`` drops them once every case is scored
     unless it was called with ``keep_data=True``; the scorecard keeps what it
-    draws. ``plot_forecasts()`` and ``calibration()`` read
+    draws. ``plot_forecasts()``, ``calibration()`` and ``coverage()`` read
     the forecasts, so they need a run that kept them; ``plot_errors()`` reads
     only the metrics. ``titles`` optionally names each scenario position in
     plain words for the plots (a run on the scorecard's kinds of series sets
@@ -145,6 +145,13 @@ class ForecastRun:
     titles: list[str] = field(default_factory=list)
     kept_data: bool = True
     _card: Any = field(default=None, init=False, repr=False, compare=False)
+
+    def __repr__(self):
+        """A short line, such as ``ForecastRun('LastValueForecaster', 200 cases, 0 failed)``, not every case."""
+        report = self.report
+        return (
+            f"ForecastRun({_run_words(report.metadata, report.cases, report.checks)})"
+        )
 
     @classmethod
     @_renamed_keywords(scores="metrics")
@@ -304,9 +311,11 @@ class ForecastRun:
         ``result.compare(baseline, metric="mae")`` is
         ``compare_reports(result, baseline, metric="mae")``, as in
         ``TestReport.compare``: ``baseline`` is a run, or a report, made on the
-        same cases in the same order. It reads only the metrics, so it works
-        whether or not either run kept its data. To set several candidates
-        against one baseline at once, use ``compare_reports([a, b], baseline, ...)``.
+        same cases in the same order. ``by=["pattern", "noise"]`` gives one
+        row per cell of the scorecard, ``by="pattern"`` one per row. It reads
+        only the metrics, so it works whether or not either run kept its data.
+        To set several candidates against one baseline at once, use
+        ``compare_reports([a, b], baseline, ...)``.
         """
         from timegym.diagnostics import compare_reports
 
@@ -329,7 +338,7 @@ class ForecastRun:
         It reads every forecast of a 0/1 outcome, such as rain or no rain, and
         what happened, so the run must keep its data (``keep_data=True``).
         ``bins`` splits the chances into that many bins of equal width;
-        ``cluster`` names a manifest or context key whose cases are resampled together,
+        ``cluster`` names a label, manifest key or context key whose cases are resampled together,
         such as ``cluster="station"``; the slope's interval is at
         ``interval_level``, from bootstrap resamples drawn with ``seed``.
         ``calibration(observed, predicted)`` reads arrays instead.
@@ -338,6 +347,27 @@ class ForecastRun:
 
         return calibration(
             self, bins=bins, cluster=cluster, interval_level=interval_level, seed=seed
+        )
+
+    def coverage(self, *, by=None, cluster=None, interval_level=0.95, seed=0):
+        """How often what happened fell inside, below and above each band of this run's quantiles; returns a Coverage.
+
+        ``result.coverage()`` is ``timegym.diagnostics.coverage(result)``. It
+        reads every forecast's quantiles and what happened, so the run must
+        keep its data (``keep_data=True``). The 0.1 and 0.9 quantiles make an
+        80% band, which should hold 80% of what happened, with 10% below and
+        10% above; too few inside means too narrow, and misses that lean to one
+        side mean it is off-centre. ``by`` gives one row per value of a label,
+        manifest key or context key, as in ``compare``: ``by="pattern"`` gives
+        one row per row of the scorecard. ``cluster`` names one whose cases are
+        resampled together, such as ``cluster="seed"`` on the scorecard's
+        series; each share's interval is at ``interval_level``, from bootstrap
+        resamples drawn with ``seed``.
+        """
+        from timegym.diagnostics import coverage
+
+        return coverage(
+            self, by=by, cluster=cluster, interval_level=interval_level, seed=seed
         )
 
     def save(self, path):

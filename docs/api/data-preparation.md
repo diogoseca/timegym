@@ -11,7 +11,8 @@ means the previous row even when timestamps are irregular. The reversible target
 transforms below are the exception: a `Pipeline` fits and inverts them on each
 case. The smoothing, feature, label and fractional-difference helpers of TimeGym
 1.4.0 are deprecated, will leave the package in a later release and are no
-longer documented here; the changelog names what to use instead.
+longer documented here; [Upgrading](../guides/upgrading.md#since-141) says
+where their recipes went.
 
 ## Differences
 
@@ -76,9 +77,13 @@ the last reading, at 12:05, is more than six hours old. Choose the tolerance
 on purpose: it says how old a reading may be and still count as current.
 
 TimeGym does not fill gaps for you: `ForecastTask` and `cases_from_series`
-refuse a history with missing values. Cut the series at a gap, or fill it in
-a way you can defend, before you
-[cut it into cases](tasks-and-forecasts.md#your-own-data).
+refuse a history with missing values. Every case's history is checked from
+its first row, so cutting the series at a gap throws away everything before
+it. Fill the gap using only earlier values, and forecast only steps that were
+measured, before you [cut it into cases](tasks-and-forecasts.md#your-own-data):
+[Missing values and gaps](tasks-and-forecasts.md#missing-values-and-gaps)
+shows how, for days that are missing rather than readings taken at irregular
+times.
 
 ## Signatures
 

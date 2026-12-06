@@ -25,8 +25,10 @@ from .reporting import (
     CaseResult,
     DiagnosticResult,
     TestReport,
-    _case_checks,
     _metric_name,
+    _is_scored,
+    _metrics_table,
+    _scenario_labels,
 )
 from .provenance import diagnostic_settings
 
@@ -40,6 +42,8 @@ __all__ = [
     "ReportComparison",
     "calibration",
     "Calibration",
+    "coverage",
+    "Coverage",
 ]
 
 # %% ../source/09_scores_and_diagnostics.ipynb #09_scores_and_diagno-32
@@ -1013,11 +1017,10 @@ def _evaluate_forecast(
         )
         if len(forecast.levels) >= 2:
             quantiles = metrics._array(forecast.quantiles, "quantiles")
-            coverage = float(
-                np.mean(
-                    (observed >= quantiles[..., 0]) & (observed <= quantiles[..., -1])
-                )
+            below, above = metrics._outside(
+                observed, quantiles[..., 0], quantiles[..., -1]
             )
+            coverage = float(np.mean(~(below | above)))
             nominal = float(forecast.levels[-1] - forecast.levels[0])
             result.metrics.update(
                 interval_coverage=coverage, interval_nominal_coverage=nominal
@@ -1336,13 +1339,18 @@ def _same_cases(label, report, baseline):
 
 
 def _manifest_values(report, key, argument):
-    """Each case's value of ``key``, from its manifest or else its context, which must be one plain value in every case."""
+    """Each case's value of ``key``: its label in ``report.metrics``, such as ``pattern`` or ``noise``, or else
+    its manifest or context value, which must be one plain value in every case."""
     if key is None:
         return None
     if not isinstance(key, str) or not key:
         raise TypeError(
-            f"{argument} must be the name of a manifest or context key, such as {argument}='store'"
+            f"{argument} must name a label, manifest key or context key, such as {argument}='store'"
         )
+    # The labels report.metrics shows first: the scorecard's pattern and noise, or the scenario of one you built.
+    labels = _scenario_labels(report.cases, report.metadata)
+    if labels is not None and key in labels[0]:
+        return [entry[key] for entry in labels]
     values = []
     for index, case in enumerate(report.cases):
         manifest = (
@@ -1353,14 +1361,7 @@ def _manifest_values(report, key, argument):
         if key not in manifest and key in context:
             manifest = context
         if key not in manifest:
-            keys = (
-                ", ".join(map(repr, (k for k in case.manifest if k != "context")))
-                or "none"
-            )
-            raise ValueError(
-                f"case {index} has no manifest key {key!r}, nor a context key of that name, which {argument}={key!r} needs; "
-                f"its manifest keys are {keys} and its context keys {', '.join(map(repr, context)) or 'none'}"
-            )
+            raise ValueError(_missing_key(index, case, labels, context, key, argument))
         value = manifest[key]
         if not (value is None or isinstance(value, (str, bool, int, float))):
             raise ValueError(
@@ -1371,9 +1372,46 @@ def _manifest_values(report, key, argument):
     return values
 
 
+def _missing_key(index, case, labels, context, key, argument):
+    """Why ``argument=key`` names nothing in case ``index``, with the labels and keys the case does have."""
+
+    def names(keys):
+        return ", ".join(map(repr, keys)) or "none"
+
+    message = f"case {index} has no label, manifest key or context key {key!r}, which {argument}={key!r} needs; its "
+    if labels:
+        message += f"labels are {names(labels[index])}, its "
+    message += (
+        f"manifest keys are {names(k for k in case.manifest if k != 'context')} "
+        f"and its context keys {names(context)}"
+    )
+    runs = {
+        "pattern": "the scorecard's kinds of series",
+        "noise": "the scorecard's kinds of series",
+        "scenario": "scenarios you built",
+    }
+    if key in runs:
+        message += f". Only a run of {runs[key]} labels its cases by {key!r}"
+    return message
+
+
+def _group_values(report, by):
+    """``(by, groups)``: ``by``, a list of keys made a tuple, and each case's value of it (a tuple of values
+    for a list of keys), or None without ``by``."""
+    if isinstance(by, (list, tuple)):
+        if not by or not all(isinstance(key, str) and key for key in by):
+            raise TypeError(
+                "by must name a label, manifest key or context key, or be a list of them, "
+                "such as by=['pattern', 'noise']"
+            )
+        by = tuple(by)
+        return by, list(zip(*(_manifest_values(report, key, "by") for key in by)))
+    return by, _manifest_values(report, by, "by")
+
+
 def _case_state(case, metric):
     """``"scored"``, ``"failed"`` (it crashed or failed an output check) or ``"unscored"`` (no such metric)."""
-    if not all(_case_checks(case).values()):
+    if not _is_scored(case):
         return "failed"
     return "scored" if metric in case.metrics else "unscored"
 
@@ -1402,14 +1440,23 @@ def compare_reports(
 
     Each row says whether the candidate is ``"better"``, ``"worse"`` or shows
     ``"no clear difference"``, from a two-sided paired sign-flip test on the
-    mean difference over the cases both reports scored. ``by`` names a
-    manifest key, or a key of the cases' context, and gives one row per value,
-    such as ``by="region"``. ``cluster`` names a manifest or context key
-    whose cases move together, such as
+    mean difference over the cases both reports scored. ``by`` gives one row
+    per value of a label of ``result.metrics``, such as ``by="pattern"`` for
+    one row per row of the scorecard or ``by="noise"`` for one per noise level,
+    or of a manifest or context key, such as ``by="region"``. A list of them
+    gives one row per combination: ``by=["pattern", "noise"]`` gives one row
+    per cell of the scorecard. ``cluster`` names a label, manifest key or
+    context key whose cases move together, such as
     ``cluster="store"`` for cases cut from one store's series: their signs flip
     together, so they count as one piece of evidence. A row is ``"too few to
     tell"`` when too few cases, or clusters, differ for any difference to
     reach ``alpha``: six at the default 0.05.
+
+    The scorecard draws every row and noise level on the same seeds, so its
+    cases with the same seed share their random numbers. Add
+    ``cluster="seed"`` when a row of the comparison holds several of them:
+    with no ``by``, ``by="pattern"`` or ``by="noise"``. With
+    ``by=["pattern", "noise"]`` each row holds one case per seed.
 
     A case the baseline scored that crashes or fails an output check in the
     candidate makes its row worse. With several groups, p-values are adjusted
@@ -1456,7 +1503,7 @@ def compare_reports(
         raise ValueError(
             f"no case has a metric {metric!r}; the reports have {', '.join(found) or 'no metrics'}"
         )
-    groups = _manifest_values(base, by, "by")
+    by, groups = _group_values(base, by)
     clusters = _manifest_values(base, cluster, "cluster")
     group_order = ["all cases"] if groups is None else list(dict.fromkeys(groups))
     units = list(range(len(base.cases))) if clusters is None else clusters
@@ -1556,10 +1603,11 @@ class ReportComparison:
     """Candidates compared with a baseline on the same cases, one row per candidate and group.
 
     ``table`` has the ``candidate``'s label, the ``group`` (the ``by`` value,
-    or ``"all cases"``), the number of ``cases`` both reports scored and of
-    ``clusters`` among them, the ``baseline_mean`` and ``candidate_mean`` of
-    the metric over those cases and their ``mean_difference`` (candidate minus
-    baseline), the ``p_value`` adjusted for every group and candidate tried,
+    a tuple of values when ``by`` is a list, or ``"all cases"``), the number
+    of ``cases`` both reports scored and of ``clusters`` among them, the
+    ``baseline_mean`` and ``candidate_mean`` of the metric over those cases
+    and their ``mean_difference`` (candidate minus baseline), the
+    ``p_value`` adjusted for every group and candidate tried,
     the ``verdict`` (``"better"``, ``"worse"``, ``"no clear difference"`` or
     ``"too few to tell"``), and the cases that ``newly_failing`` crash or fail
     an output check in the candidate after the baseline scored them, and that
@@ -1583,7 +1631,7 @@ class ReportComparison:
     table: pd.DataFrame
     metric: str
     higher_is_better: bool
-    by: str | None
+    by: str | tuple | None
     cluster: str | None
     alpha: float
     seed: int
@@ -1631,12 +1679,15 @@ class ReportComparison:
             raise AssertionError("\n".join(lines))
 
     def _label(self, row):
-        """``north`` or ``small, north``: the candidate when there are several, then the group."""
+        """``region north``, ``small, region north`` or ``pattern trend, noise Low noise``: the candidate
+        when there are several, then each ``by`` key with its value."""
         parts = []
         if self.table["candidate"].nunique() > 1:
             parts.append(str(row["candidate"]))
-        if self.by is not None:
+        if isinstance(self.by, str):
             parts.append(f"{self.by} {row['group']}")
+        elif self.by is not None:
+            parts += [f"{key} {value}" for key, value in zip(self.by, row["group"])]
         return ", ".join(parts) or str(row["candidate"])
 
     def _numbers(self, row):
@@ -1692,6 +1743,25 @@ _CALIBRATION_RESAMPLES = 2000
 # A forecast of exactly 0 or 1 has infinite log-odds; the slope and the intercept read it as this
 # close to 0 or 1. The table uses every forecast as it is.
 _CALIBRATION_CLIP = 1e-6
+
+
+def _checked_interval_level(value):
+    """``value`` as a float, or ValueError unless it is a number between 0 and 1."""
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, numbers.Real)
+        or not 0 < value < 1
+    ):
+        raise ValueError(
+            "interval_level must be a number between 0 and 1, such as 0.95"
+        )
+    return float(value)
+
+
+def _resampled_counts(rng, units, size):
+    """How often each of ``units`` units is drawn in each of ``size`` resamples of ``units`` draws with replacement."""
+    draws = rng.integers(0, units, (size, units))
+    return np.stack([np.bincount(row, minlength=units) for row in draws])
 
 
 def _separated(x, y, weights):
@@ -1772,10 +1842,7 @@ def _bootstrap_slopes(x, y, unit_index, units, start, rng, batch=100):
     slopes = []
     for first in range(0, _CALIBRATION_RESAMPLES, batch):
         size = min(batch, _CALIBRATION_RESAMPLES - first)
-        draws = rng.integers(0, units, (size, units))
-        weights = np.stack([np.bincount(row, minlength=units) for row in draws])[
-            :, unit_index
-        ].astype(float)
+        weights = _resampled_counts(rng, units, size)[:, unit_index].astype(float)
         apart = _separated(x, y, weights)
         a, b = np.full(size, start[0]), np.full(size, start[1])
         with np.errstate(all="ignore"):
@@ -1824,7 +1891,7 @@ def _run_probabilities(run):
     used, skipped = [], 0
     for index, entry in enumerate(entries):
         forecast = entry.forecast
-        if forecast is None or not all(_case_checks(entry._result).values()):
+        if forecast is None or not _is_scored(entry._result):
             skipped += 1
             continue
         chances = forecast.point
@@ -1877,23 +1944,15 @@ def calibration(
 
     The slope's interval, at ``interval_level``, comes from 2,000 bootstrap resamples
     with ``seed``. With a run each case is resampled whole, since its steps
-    move together; ``cluster`` names a manifest or context key whose cases
-    are resampled together, such as ``cluster="series"``. With arrays each value
+    move together; ``cluster`` names a label, manifest key or context key
+    whose cases are resampled together, such as ``cluster="series"``. With arrays each value
     is resampled on its own, or ``cluster`` gives one label per value.
     ``level``, the old name of ``interval_level``, still works and warns.
     """
     bins = positive_int(bins, "bins")
     if bins < 2:
         raise ValueError("bins must be at least 2")
-    if (
-        isinstance(interval_level, bool)
-        or not isinstance(interval_level, numbers.Real)
-        or not 0 < interval_level < 1
-    ):
-        raise ValueError(
-            "interval_level must be a number between 0 and 1, such as 0.95"
-        )
-    interval_level = float(interval_level)
+    interval_level = _checked_interval_level(interval_level)
     seed = nonnegative_int(seed, "seed")
     if predicted is None:
         used, skipped = _run_probabilities(run)
@@ -2117,3 +2176,355 @@ class Calibration:
             f"Calibration(slope={self.slope:.3g}, slope_interval=({low:.3g}, {high:.3g}), "
             f"intercept={self.intercept:.3g}, forecasts={self.forecasts})"
         )
+
+
+# %% ../source/09_scores_and_diagnostics.ipynb #coverage
+_COVERAGE_VERDICTS = (
+    "about right",
+    "too narrow",
+    "too wide",
+    "too high",
+    "too low",
+    "too few to tell",
+)
+
+
+def _bands(levels):
+    """The bands that quantile levels make, outermost first: the lowest level with the highest, the second
+    lowest with the second highest, and so on. A middle level, such as the median, makes none.
+    """
+    levels = [float(level) for level in levels]
+    return [(levels[i], levels[-1 - i]) for i in range(len(levels) // 2)]
+
+
+def _run_bands(run):
+    """For each usable case of a run and each band of its quantiles, how many values fell below and above it.
+
+    Returns ``(records, skipped)``: one ``(case, lower, upper, values, below, above)`` per case and band, and the
+    number of cases left out. A case is used when its forecast exists, passed the built-in checks and gives
+    quantiles at two or more levels.
+    """
+    entries = getattr(run, "cases", None)
+    if not isinstance(entries, list) or not all(
+        hasattr(entry, "forecast") and hasattr(entry, "case") for entry in entries
+    ):
+        raise TypeError(
+            "coverage takes a ForecastRun, such as pipeline.run(..., keep_data=True); "
+            f"got {type(run).__name__}"
+        )
+    if getattr(run, "kept_data", True) is False:
+        raise ValueError(
+            "coverage reads every forecast and what happened, and this run dropped them once they "
+            "were scored. Run it again with keep_data=True, for example "
+            "pipeline.run(..., keep_data=True)."
+        )
+    records, left_out = [], {"failed": 0, "point": 0, "samples": 0, "one level": 0}
+    for index, entry in enumerate(entries):
+        forecast = entry.forecast
+        if forecast is None or not _is_scored(entry._result):
+            left_out["failed"] += 1
+        elif forecast.quantiles is None:
+            left_out["point" if forecast.samples is None else "samples"] += 1
+        elif len(forecast.levels) < 2:
+            left_out["one level"] += 1
+        else:
+            observed = entry.observed.to_numpy(dtype=float)
+            quantiles = metrics._array(forecast.quantiles, "quantiles")
+            for position, (lower, upper) in enumerate(_bands(forecast.levels)):
+                below, above = metrics._outside(
+                    observed, quantiles[..., position], quantiles[..., -1 - position]
+                )
+                records.append(
+                    (
+                        index,
+                        lower,
+                        upper,
+                        observed.size,
+                        int(below.sum()),
+                        int(above.sum()),
+                    )
+                )
+    if not records:
+        reasons = {
+            "failed": "crashed or failed a built-in check",
+            "point": "gave a point forecast only",
+            "samples": "gave sample paths but no quantiles",
+            "one level": "gave quantiles at one level only",
+        }
+        found = "; ".join(
+            f"{count} {reasons[key]}" for key, count in left_out.items() if count
+        )
+        message = (
+            f"none of the run's {len(entries)} cases has a band to read ({found}). coverage reads the "
+            "quantiles a forecast gives at two or more levels: return "
+            "Forecast(future_index, point=..., quantiles=..., levels=(0.1, 0.5, 0.9)) for an 80% band"
+        )
+        if left_out["samples"]:
+            message += (
+                ", with quantiles=np.moveaxis(np.quantile(samples, levels, axis=0), 0, -1) "
+                "from sample paths"
+            )
+        raise ValueError(message)
+    return records, sum(left_out.values())
+
+
+def _band_shares(counts):
+    """The shares ``below``, ``inside`` and ``above`` a band, from ``(values, below, above)`` counts on the last axis."""
+    values, below, above = np.moveaxis(np.asarray(counts, dtype=float), -1, 0)
+    return {
+        "below": below / values,
+        "inside": (values - below - above) / values,
+        "above": above / values,
+    }
+
+
+def _resampled_sums(sums, rng, batch=100):
+    """``sums``, one row per unit, summed over each of 2,000 resamples of whole units, a batch at a time."""
+    return np.concatenate(
+        [
+            _resampled_counts(
+                rng, len(sums), min(batch, _CALIBRATION_RESAMPLES - first)
+            )
+            @ sums
+            for first in range(0, _CALIBRATION_RESAMPLES, batch)
+        ]
+    )
+
+
+def _coverage_verdict(row):
+    """Read a row's intervals against the shares its band promises; see ``coverage``."""
+
+    def side(name, promised):
+        """1 when the share's interval lies above what the band promises, -1 when below, else 0."""
+        low, high = row[f"{name}_low"], row[f"{name}_high"]
+        return 1 if low > promised else -1 if high < promised else 0
+
+    lean = side("below", row["lower"]) - side("above", round(1 - row["upper"], 12))
+    if abs(lean) == 2:  # more misses than promised on one side and fewer on the other
+        return "too high" if lean > 0 else "too low"
+    inside = side("inside", row["level"])
+    if inside:
+        return "too wide" if inside > 0 else "too narrow"
+    return "about right"
+
+
+def coverage(run, *, by=None, cluster=None, interval_level=0.95, seed=0):
+    """How often what happened fell inside, below and above each band of a run's quantiles; returns a Coverage.
+
+    ``coverage(run)``, or ``run.coverage()``, reads every forecast's quantiles
+    and what happened, so the run must keep its data (``keep_data=True``).
+    Quantiles at the levels 0.1 and 0.9 make an 80% band (an 80% prediction
+    interval), which should hold 80% of what happened, with 10% below it and
+    10% above. With more levels, the second lowest and the second highest
+    make the next band, and so on; a median makes none. Every step of every
+    series counts as one value, and a value on an end of the band counts as
+    inside, as in the ``interval_coverage`` metric. Cases that crashed,
+    failed a built-in check or give no quantiles at two or more levels are
+    left out and counted.
+
+    Each share gets an interval at ``interval_level`` from 2,000 bootstrap
+    resamples with ``seed``, as the calibration slope does. Each case is
+    resampled whole, since its steps move together; ``cluster`` names a
+    label, manifest key or context key whose cases are resampled together,
+    such as ``cluster="seed"`` on the scorecard's series. The verdict reads
+    the intervals against the shares the band promises. It is ``"too
+    high"`` when more values than promised fell below the band and fewer
+    above, ``"too low"`` the other way round; otherwise ``"too narrow"``
+    when fewer fell inside than promised, ``"too wide"`` when more did, and
+    ``"about right"`` when the interval of the share inside holds the
+    promised share. A row with fewer cases, or clusters, than a two-sided
+    sign-flip test needs at the same level, six at 0.95, is ``"too few to
+    tell"``.
+
+    ``by`` gives one row per value of a label of ``result.metrics``, a
+    manifest key or a context key, or per combination of a list of them, as
+    in ``compare_reports``: ``by="pattern"`` gives one row per row of the
+    scorecard and ``by=["pattern", "noise"]`` one per cell.
+    """
+    interval_level = _checked_interval_level(interval_level)
+    seed = nonnegative_int(seed, "seed")
+    records, skipped = _run_bands(run)
+    report = run.report
+    by, groups = _group_values(report, by)
+    clusters = _manifest_values(report, cluster, "cluster")
+    group_of = lambda index: "all cases" if groups is None else groups[index]
+    unit_of = lambda index: index if clusters is None else clusters[index]
+    needed = _units_needed(1 - interval_level)
+    tail = (1 - interval_level) / 2
+    rows = []
+    for group in dict.fromkeys(group_of(record[0]) for record in records):
+        mine = [record for record in records if group_of(record[0]) == group]
+        # The widest band first: the one the interval_coverage metric reads.
+        for lower, upper in sorted(
+            {record[1:3] for record in mine},
+            key=lambda band: (band[0] - band[1], band[0]),
+        ):
+            chosen = [record for record in mine if record[1:3] == (lower, upper)]
+            units = {}  # each unit's values, values below and values above
+            for index, _, _, *counts in chosen:
+                units[unit_of(index)] = units.get(unit_of(index), 0) + np.array(counts)
+            sums = np.array(list(units.values()))
+            row = {
+                "group": group,
+                "level": round(upper - lower, 12),
+                "lower": lower,
+                "upper": upper,
+                "values": int(sums[:, 0].sum()),
+                "cases": len(chosen),
+                "clusters": len(sums),
+            }
+            row.update(
+                (name, float(share))
+                for name, share in _band_shares(sums.sum(axis=0)).items()
+            )
+            for name in ("below", "inside", "above"):
+                row[f"{name}_low"] = row[f"{name}_high"] = np.nan
+            if len(sums) < needed:
+                row["verdict"] = "too few to tell"
+            else:
+                for name, shares in _band_shares(
+                    _resampled_sums(sums, np.random.default_rng(seed))
+                ).items():
+                    row[f"{name}_low"], row[f"{name}_high"] = (
+                        float(end) for end in np.quantile(shares, [tail, 1 - tail])
+                    )
+                row["verdict"] = _coverage_verdict(row)
+            rows.append(row)
+    metric_names = {name for case in report.cases for name in case.metrics}
+    labels = _metrics_table(report.cases, report.metadata)
+    per_case = labels[
+        [column for column in labels.columns if column not in metric_names]
+    ]
+    per_case = per_case.iloc[[record[0] for record in records]].assign(
+        level=[round(record[2] - record[1], 12) for record in records],
+        lower=[record[1] for record in records],
+        upper=[record[2] for record in records],
+        values=[record[3] for record in records],
+        **_band_shares([record[3:] for record in records]),
+    )
+    # Each case's values once, however many bands it has.
+    sizes = {record[0]: record[3] for record in records}
+    return Coverage(
+        table=pd.DataFrame(rows),
+        per_case=per_case,
+        interval_level=interval_level,
+        values=int(sum(sizes.values())),
+        cases=len(sizes),
+        clusters=None if cluster is None else len({unit_of(index) for index in sizes}),
+        cluster=cluster,
+        by=by,
+        skipped=skipped,
+        seed=seed,
+        units_needed=needed,
+    )
+
+
+@dataclass(repr=False)
+class Coverage:
+    """How often what happened fell inside, below and above each band of a run's quantiles.
+
+    ``table`` has one row per band, or per group and band with ``by``: the
+    ``group`` (the ``by`` value, a tuple of values when ``by`` is a list,
+    or ``"all cases"``), the band's ``level`` (the share it promises to
+    hold, such as 0.8), its ``lower`` and ``upper`` quantile levels (such
+    as 0.1 and 0.9, which promise 10% below it and 10% above), the number of
+    ``values`` read and of ``cases`` and ``clusters`` they come from, the
+    shares that fell ``below``, ``inside`` and ``above`` the band, each
+    share's interval at ``interval_level`` (from ``below_low`` to
+    ``below_high``, and so on; NaN when the row has too few cases or
+    clusters) and the ``verdict``. ``per_case`` gives the shares of each case
+    and band, indexed by the case's position in the run, with its labels
+    first, as in ``result.metrics``. ``values``, ``cases`` and ``clusters``
+    count what the whole summary rests on, ``skipped`` the cases left out,
+    and ``units_needed`` the fewest cases, or clusters, a row needs for a
+    verdict.
+    """
+
+    table: pd.DataFrame
+    per_case: pd.DataFrame
+    interval_level: float
+    values: int
+    cases: int
+    clusters: int | None
+    cluster: str | None
+    by: str | tuple | None
+    skipped: int
+    seed: int
+    units_needed: int
+
+    def _source(self):
+        """``1,440 values from 60 cases in 30 clusters by seed``: what the shares rest on."""
+        text = (
+            f"{self.values:,} {'value' if self.values == 1 else 'values'} "
+            f"from {self.cases:,} {'case' if self.cases == 1 else 'cases'}"
+        )
+        if self.clusters is not None:
+            text += f" in {self.clusters:,} {'cluster' if self.clusters == 1 else 'clusters'} by {self.cluster}"
+        if self.skipped:
+            text += f" ({self.skipped} {'case' if self.skipped == 1 else 'cases'} left out: no band to read)"
+        return text
+
+    def _label(self, row):
+        """``80% (0.1 to 0.9)``, after ``pattern trend, noise Low noise, `` with ``by``."""
+        band = f"{100 * row['level']:.3g}% ({row['lower']:g} to {row['upper']:g})"
+        if isinstance(self.by, str):
+            return f"{self.by} {row['group']}, {band}"
+        if self.by is not None:
+            return ", ".join(
+                [f"{key} {value}" for key, value in zip(self.by, row["group"])] + [band]
+            )
+        return band
+
+    @staticmethod
+    def _share(row, name):
+        """``26% (23 to 29)``: a share and its interval, in percent."""
+        low, high = row[f"{name}_low"], row[f"{name}_high"]
+        interval = f" ({100 * low:.0f} to {100 * high:.0f})" if np.isfinite(low) else ""
+        return f"{100 * row[name]:.0f}%{interval}"
+
+    def __str__(self):
+        first = self.table.iloc[0]
+        lines = [
+            f"Coverage of {self._source()}, with {100 * self.interval_level:g}% intervals",
+            f"  A band from the {first['lower']:g} to the {first['upper']:g} quantile should have "
+            f"{100 * first['lower']:.3g}% of the values below it, {100 * first['level']:.3g}% inside "
+            f"and {100 * (1 - first['upper']):.3g}% above.",
+        ]
+        labels = [self._label(row) for _, row in self.table.iterrows()]
+        shares = [
+            [self._share(row, name) for name in ("below", "inside", "above")]
+            for _, row in self.table.iterrows()
+        ]
+        width = max(map(len, labels))
+        column = max(len(share) for row in shares for share in row)
+        verdict = max(len(text) for text in self.table["verdict"])
+        counts = self.table["values"].nunique() > 1 or self.table["cases"].nunique() > 1
+        lines.append(
+            f"  {'':<{width}}  "
+            + "  ".join(f"{name:<{column}}" for name in ("below", "inside", "above"))
+            + "  verdict"
+        )
+        for label, row_shares, (_, row) in zip(labels, shares, self.table.iterrows()):
+            line = (
+                f"  {label:<{width}}  "
+                + "  ".join(f"{share:<{column}}" for share in row_shares)
+                + f"  {row['verdict']:<{verdict}}"
+            )
+            if counts:  # rows that rest on different numbers of values say how many
+                line += f"  {row['values']:,} values from {row['cases']:,} {'case' if row['cases'] == 1 else 'cases'}"
+            lines.append(line.rstrip())
+        if (self.table["verdict"] == "too few to tell").any():
+            lines.append(
+                f"  A verdict needs at least {self.units_needed} "
+                f"{'clusters' if self.cluster else 'cases'}; run more for the rows too few to tell."
+            )
+        return "\n".join(lines)
+
+    def __repr__(self):
+        counts = self.table["verdict"].value_counts()
+        found = "; ".join(
+            f"{verdict}: {int(counts[verdict])}"
+            for verdict in _COVERAGE_VERDICTS
+            if verdict in counts
+        )
+        return f"Coverage({found}; {self.values:,} values)"

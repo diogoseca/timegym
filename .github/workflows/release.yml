@@ -26,6 +26,11 @@ jobs:
       - run: python tools/sync_citation.py --check --tag "$RELEASE_TAG"
         env:
           RELEASE_TAG: ${{ github.ref_name }}
+      # The release page shows the version's CHANGELOG entry. Writing it here
+      # stops a release whose entry is missing before anything is published.
+      - run: python tools/release_version.py --notes "$RELEASE_TAG" > release-notes.md
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
       - run: python -m build
       - run: python -m twine check dist/*
       - uses: actions/download-artifact@v4
@@ -42,6 +47,10 @@ jobs:
           path: |
             paper/build/timegym.pdf
             paper/timegym.tex
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes.md
   authorize:
     # The pypi environment needs no reviewer click: a release publishes on its
     # own when the repository owner merged or approved its release pull request,
@@ -113,13 +122,18 @@ jobs:
         with:
           name: release-paper
           path: paper-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes
       - name: Publish versioned code and manuscript
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
+          # A rerun keeps the notes of a release that already exists.
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --verify-tag --draft --title "TimeGym $RELEASE_TAG" --generate-notes
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "TimeGym $RELEASE_TAG" --notes-file release-notes/release-notes.md
           fi
           find paper-artifacts -type f -exec gh release upload "$RELEASE_TAG" --clobber {} +
           gh release upload "$RELEASE_TAG" --clobber dist/*
