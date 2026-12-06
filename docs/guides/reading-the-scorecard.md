@@ -95,7 +95,37 @@ level.
 
 The score reads only the point forecast. Prediction intervals, quantiles and
 sample paths are scored separately, with their own metrics
-([tutorial 08](../../tutorials/08_univariate_uncertainty.ipynb)).
+([tutorial 08](../../tutorials/08_univariate_uncertainty.ipynb)). To check
+whether a model's bands hold what they promise on each row, keep the run's
+data and call `result.coverage()`:
+
+```python
+from timegym import GaussianAR1Forecaster, Pipeline
+
+result = Pipeline(GaussianAR1Forecaster()).run(keep_data=True)
+print(result.coverage(by="pattern", cluster="seed"))
+```
+
+```text
+Coverage of 4,800 values from 200 cases in 10 clusters by seed, with 95% intervals
+  A band from the 0.1 to the 0.9 quantile should have 10% of the values below it, 80% inside and 10% above.
+                                               below           inside          above           verdict
+  pattern noise, 80% (0.1 to 0.9)              8% (4 to 11)    82% (77 to 86)  11% (7 to 15)   about right
+                                  …
+  pattern trend, 80% (0.1 to 0.9)              0% (0 to 0)     57% (50 to 64)  43% (36 to 50)  too low
+  pattern seasonal, 80% (0.1 to 0.9)           10% (6 to 14)   70% (66 to 74)  20% (17 to 22)  too narrow
+                                  …
+  pattern random_walk, 80% (0.1 to 0.9)        18% (5 to 33)   67% (50 to 83)  16% (3 to 32)   about right
+                                  …
+```
+
+This model assumes mean reversion. On a trend its band sits too low: 43% of
+what happened lands above it and none below. On a seasonal cycle the band is
+too narrow, missing on both sides. On the random walk only 67% lands inside,
+but the interval, 50% to 83%, still includes 80%: ten seeds of a series that
+wanders this far cannot settle it, so the verdict stays about right.
+`cluster="seed"` counts each seed once, as the scorecard draws every row on
+the same seeds.
 
 ### What the last-value forecaster scored
 
@@ -180,9 +210,10 @@ the last value, scores exactly the same on both rows.
 | `result.assert_passed()` | An error when a forecast is malformed or the model crashed | Fail a CI build |
 | `result.plot_errors()` | How the errors spread, row by row | See whether a score comes from a few bad cases |
 | `result.plot_forecasts()` | Every series, with the answer key and the forecast | See the forecasts behind a score |
+| `result.coverage()` | The share of what happened inside, below and above each band, with a verdict | Check that the prediction intervals hold what they promise |
 
 The series and forecasts are dropped once they are scored. Pass
-`keep_data=True` to keep them, as `plot_forecasts()` needs.
+`keep_data=True` to keep them, as `plot_forecasts()` and `coverage()` need.
 
 With nothing in the brackets, `run()` draws the scorecard's series. To test
 series you choose, pass them first: keys such as `["trend"]`, a `Pattern` of

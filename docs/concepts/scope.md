@@ -49,7 +49,9 @@ if you ask, and counts cases cut from one series as one piece of evidence when
 you name that series with `cluster=`.
 For forecasts of a yes/no outcome,
 [`result.calibration()`](../api/diagnostics.md#are-the-chances-honest) says whether a
-forecast of 70% came true about 70% of the time.
+forecast of 70% came true about 70% of the time. For prediction intervals,
+[`result.coverage()`](../api/diagnostics.md#are-the-bands-honest) says whether an
+80% band held about 80% of what happened, and whether the misses fall on one side.
 
 ## The model never sees the future
 
