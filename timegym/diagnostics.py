@@ -25,8 +25,8 @@ from .reporting import (
     CaseResult,
     DiagnosticResult,
     TestReport,
-    _case_checks,
     _metric_name,
+    _is_scored,
 )
 from .provenance import diagnostic_settings
 
@@ -1373,7 +1373,7 @@ def _manifest_values(report, key, argument):
 
 def _case_state(case, metric):
     """``"scored"``, ``"failed"`` (it crashed or failed an output check) or ``"unscored"`` (no such metric)."""
-    if not all(_case_checks(case).values()):
+    if not _is_scored(case):
         return "failed"
     return "scored" if metric in case.metrics else "unscored"
 
@@ -1824,7 +1824,7 @@ def _run_probabilities(run):
     used, skipped = [], 0
     for index, entry in enumerate(entries):
         forecast = entry.forecast
-        if forecast is None or not all(_case_checks(entry._result).values()):
+        if forecast is None or not _is_scored(entry._result):
             skipped += 1
             continue
         chances = forecast.point

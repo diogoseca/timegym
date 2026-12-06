@@ -105,7 +105,7 @@ def build_scorecard(root: Path):
 
     model = SCORECARD_MODEL
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)  # kept: the published figure is titled by this chain
+        warnings.simplefilter("ignore", FutureWarning)  # kept: the published figure is titled by this chain
         pipeline = (Pipeline(window_length=model["window_length"]).add(StandardScaler())
                     .add(Ridge(alpha=model["ridge_alpha"])))
     card = pipeline.run(keep_data=True).scorecard

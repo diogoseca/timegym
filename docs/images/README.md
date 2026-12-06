@@ -14,7 +14,9 @@ refresh it.
 ## Scorecard preview
 
 `scorecard.png` is the scorecard of `LastValueForecaster`, drawn by
-[`tools/readme_figures.py`](../../tools/readme_figures.py):
+[`tools/readme_figures.py`](../../tools/readme_figures.py). It is the first
+picture on the home page and in the README, so the script saves it with 256
+colours: it looks the same at a third of the size.
 
 ```bash
 python tools/readme_figures.py

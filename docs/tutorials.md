@@ -41,7 +41,8 @@ Select the Python kernel belonging to that environment and use **Restart Kernel
 and Run All Cells**. Each notebook runs in its own kernel. The real-data
 notebook reads the included AirPassengers CSV; no notebook uses the network.
 
-The tutorials live in `tutorials/` ([tutorials guide](../tutorials/README.md)).
+The tutorials live in the repository's
+[`tutorials/`](https://github.com/diogoseca/timegym/tree/main/tutorials) folder.
 The 15 source notebooks in `source/` are the package's code, not tutorials: they
 and the checks that execute every notebook are described in
 [Contributing](contributing.md) and the [source guide](../source/README.md).

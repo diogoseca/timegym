@@ -310,6 +310,53 @@ def _steps_pipeline(steps):
     return make_pipeline(*steps)
 
 
+def _required_arguments(model):
+    """The parameters a function in the model's place needs, or [] when it can be called with none, as a maker of models is."""
+    if inspect.isclass(model) or not _is_maker(model):
+        return []
+    try:
+        parameters = inspect.signature(model).parameters.values()
+    except (TypeError, ValueError):  # no signature to read: the call will tell
+        return []
+    return [
+        parameter.name
+        for parameter in parameters
+        if parameter.default is parameter.empty
+        and parameter.kind not in (parameter.VAR_POSITIONAL, parameter.VAR_KEYWORD)
+    ]
+
+
+def _refuse_forecast_function(model):
+    """Refuse a function that forecasts, such as ``f(history, horizon)``, given where a model goes, and show how to wrap it.
+
+    ``Pipeline`` calls a function in the model's place with no arguments, for every case, to make a fresh
+    model. A function that needs arguments would crash in every case and score 0, so it is refused at once.
+    """
+    needed = _required_arguments(model)
+    if not needed:
+        return
+    name = getattr(model, "__name__", "")
+    name = name if name.isidentifier() else "my_forecast"
+    wrapper = "".join(part.capitalize() for part in name.split("_")) or "MyForecast"
+    listed = (
+        ", ".join(repr(item) for item in needed[:-1])
+        + (" and " if len(needed) > 1 else "")
+        + repr(needed[-1])
+    )
+    raise TypeError(
+        f"Pipeline calls a function in the model's place with no arguments, to make a fresh model for every "
+        f"case, but {name}() needs {listed}. To test a function that makes forecasts, wrap it in a class "
+        f"with fit and predict, and give Pipeline an instance:\n\n"
+        f"    class {wrapper}:\n"
+        f'        def fit(self, history):           # the past: a DataFrame, column "y" for one series\n'
+        f"            self.history = history\n"
+        f"            return self\n\n"
+        f"        def predict(self, future_index):  # the steps to forecast; len(future_index) of them\n"
+        f'            return {name}(self.history["y"], len(future_index))  # adapt to {name}\'s arguments\n\n'
+        f"    Pipeline({wrapper}())"
+    )
+
+
 def _old_settings(settings):
     """The diagnostic settings the old plot helpers passed through, with their old defaults."""
     allowed = {
@@ -334,19 +381,26 @@ class Pipeline:
     - a list of scikit-learn steps ending in a regressor, such as
       ``[StandardScaler(), Ridge()]``, which becomes one scikit-learn
       pipeline; a scikit-learn pipeline you already have is taken as it is;
-    - a class, or a function that returns a fresh model, called for every case,
-      as ``Pattern(attainable_by=...)`` takes them.
+    - a class, or a function that returns a fresh model, called with no
+      arguments for every case, as ``Pattern(attainable_by=...)`` takes them.
+      A function that makes forecasts itself, such as
+      ``my_forecast(history, horizon)``, is refused with a TypeError that
+      shows how to wrap it in a class with ``fit`` and ``predict``.
 
     The history is the past as a DataFrame, one row per time step and one
     column per series (``y`` for one series). ``future_index`` holds the labels
     of the steps to forecast, continuing the history's index. ``predict``
     returns one value per step: a list or NumPy array (one column per series
     when there are several), a Series or DataFrame indexed by ``future_index``,
-    or a Forecast, which can also carry quantiles and samples. A scikit-learn
-    regressor forecasts from windows of the last ``window_length`` steps, with
-    one of REDUCTIONS; neither setting changes native models. An optional
-    ``target_transform`` is refitted on each history before the model and
-    inverted on the forecast it returns.
+    or a Forecast, which can also carry quantiles and samples. A Series and a
+    DataFrame keep their own index and names, and both are checked: name a
+    Series like the history's column or leave it unnamed (statsmodels, for
+    one, names its forecasts ``"simulation"``), and give a DataFrame the
+    history's columns, in order. A scikit-learn regressor forecasts from
+    windows of the last ``window_length`` steps, with one of REDUCTIONS;
+    neither setting changes native models. An optional ``target_transform``
+    is refitted on each history before the model and inverted on the
+    forecast it returns.
 
     A model whose ``fit`` has a parameter named ``context`` after the
     history, ``fit(self, history, context)``, also receives each case's
@@ -402,6 +456,7 @@ class Pipeline:
             )
         if isinstance(model, (list, tuple)):
             model = _steps_pipeline(model)
+        _refuse_forecast_function(model)
         window_length = positive_int(window_length, "window_length")
         if model_factory is not None:
             _warn_deprecated(_FACTORY_MOVED)
@@ -625,14 +680,19 @@ class Pipeline:
         ``checks`` adds output checks of your own to every case, as in
         ``evaluate_forecast``: functions such as ``timegym.checks.within(0,
         None)``, or a dictionary from name to function. They appear in
-        ``result.checks`` and ``assert_passed`` like the built-in checks.
-        ``result.metadata["checks"]`` lists them with their titles, and says
-        which replay can run again. ``timegym.checks.dependence()`` among them
-        checks that the sample paths of every case move together as its answer
-        key says; its row in ``result.checks`` is "dependence", and
-        ``result.metadata["diagnostic_settings"]`` records its settings for
-        replay. ``check_dependence``, ``n_calibration``, ``alpha`` and
-        ``dependence_seed_offset``, its old form, still work and warn.
+        ``result.checks`` and ``assert_passed`` like the built-in checks, and
+        count like them: a case that fails a check of yours is not scored, so
+        its metrics are NaN in ``result.metrics`` and it counts as zero on the
+        scorecard. To record something without changing any score, write it
+        as a metric instead. ``result.metadata["checks"]`` lists them with
+        their titles, and says which replay can run again.
+        ``timegym.checks.dependence()`` among them checks that the sample
+        paths of every case move together as its answer key says; its row in
+        ``result.checks`` is "dependence", a case that fails only it keeps its
+        metrics and its score, and ``result.metadata["diagnostic_settings"]``
+        records its settings for replay. ``check_dependence``,
+        ``n_calibration``, ``alpha`` and ``dependence_seed_offset``, its old
+        form, still work and warn.
         """
         if not isinstance(keep_data, bool):
             raise TypeError("keep_data must be True or False")
@@ -913,12 +973,15 @@ class Pipeline:
         history=None,
         **diagnostic_settings,
     ):
-        """Fit a display suite and return its forecast matrix Figure.
+        """Fit the model on a set of series and return a Figure of its forecasts; use ``run`` instead.
 
-        Display defaults use 240 steps of history and 80 to forecast;
-        ``test`` and ``run`` keep their defaults of 120 steps of history and 12
-        steps. To make several figures from the same fits, use ``run`` and its
-        plot methods.
+        ``pipeline.run(..., keep_data=True).plot_forecasts()`` draws the same
+        Figure, and can draw it again from the same fits. With no scenarios this
+        call draws ``default_scenarios()``, the five core kinds, 3 times each,
+        with 240 steps of history and 80 to forecast, so that the forecasts are
+        easy to see; ``run`` keeps its defaults of 120 steps of history and 24
+        to forecast, and ``test`` of 120 and 12. It warns and will be removed in
+        a later release.
         """
         _deprecated(
             "Pipeline.plot_tests",
@@ -954,10 +1017,12 @@ class Pipeline:
         figsize=None,
         **diagnostic_settings,
     ):
-        """Fit once per requested case and plot the retained distribution of one metric.
+        """Fit the model on a set of series and plot how one metric spreads across the cases; use ``run`` instead.
 
-        This convenience call draws 20 instances by default. Use an existing
-        run's ``plot_errors`` method to inspect previously evaluated forecasts.
+        ``pipeline.run(...).plot_errors()`` draws the same plot from the run's
+        metrics, without fitting again. With no scenarios this call draws
+        ``default_scenarios()``, the five core kinds, 20 times each. It warns
+        and will be removed in a later release.
         """
         _deprecated(
             "Pipeline.plot_errors", "use Pipeline.run(...).plot_errors() instead"
