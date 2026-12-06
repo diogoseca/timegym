@@ -298,8 +298,9 @@ LLMS_OPTIONAL = ("Develop",)
 
 # llms-full.txt holds every Markdown page outside the Examples and "Optional",
 # plus these notebooks, and must stay small enough to read in one go (about 4
-# characters a token: 400,000 characters is about 100,000 tokens).
-LLMS_FULL_NOTEBOOKS = ("tutorials/01_quick_start.ipynb", "tutorials/02_custom_model.ipynb")
+# characters a token: 400,000 characters is about 100,000 tokens). The custom
+# model tutorial is left out: the "Your own model" guide holds its steps in Markdown.
+LLMS_FULL_NOTEBOOKS = ("tutorials/01_quick_start.ipynb",)
 LLMS_FULL_LIMIT = 400_000
 
 
