@@ -6,13 +6,10 @@ name: docs site
 # - otherwise the release's own, from its tag, because main's pages may describe
 #   changes that are not on PyPI yet. They go live when that release is published.
 # The latest release is the newest published GitHub release; release.yml publishes
-# it after PyPI, and its successful runs start this workflow.
+# it after PyPI, then starts this workflow.
 on:
   push:
     branches: [main]
-  workflow_run:
-    workflows: [release]
-    types: [completed]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +20,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   choose:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     outputs:
       ref: ${{ steps.pick.outputs.ref }}
