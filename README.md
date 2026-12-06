@@ -144,8 +144,8 @@ explains each step, how a score is computed, and the
   cut your series into cases, test a model on them, and handle missing values
   and inputs known in advance.
 - [Compare two models](https://diogoseca.github.io/timegym/docs/guides/compare-two-models/):
-  which comparison to use, and why a pooled average can disagree with the
-  scorecard.
+  which comparison to use, how to test each cell of the scorecard, and why a
+  pooled average can disagree with the scorecard.
 - [Use TimeGym in CI](https://diogoseca.github.io/timegym/docs/guides/use-in-ci/):
   fail a build on a broken forecast or on a model that got worse.
 - [Run time and large models](https://diogoseca.github.io/timegym/docs/guides/run-time/):

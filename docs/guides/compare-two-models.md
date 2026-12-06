@@ -6,7 +6,8 @@ the question:
 | Your question | Use | Where |
 | --- | --- | --- |
 | Where is each model better? | The two scorecards side by side | [below](#side-by-side) |
-| Is the gap on one kind of series real? | A paired test on that row alone | [below](#is-a-gap-real) |
+| Which of those gaps are more than chance? | `result.compare(other, metric=..., by=["pattern", "noise"])` | [below](#cell-by-cell) |
+| Is the gap on one kind of series real? | A paired test on that row alone, with more series | [below](#is-a-gap-real) |
 | Did my new version get worse than the one I trust? | `card.compare(baseline)` and `assert_no_regression()` | [Use TimeGym in CI](use-in-ci.md) |
 | Which model is better on my own data? | `result.compare(baseline, metric=...)`, or `compare_reports` for several | [below](#on-your-own-data) |
 
@@ -67,6 +68,37 @@ mean is better where the series keeps one level, and the last cycle where the
 level moves, as on trends and random walks. Read the rows that look like your
 data.
 
+<a id="cell-by-cell"></a>
+
+## Cell by cell, with a test
+
+The table shows where each score is higher, not whether the gap is more than
+chance. `compare` with `by=["pattern", "noise"]` pairs the two runs series by
+series in every cell and tests each cell, corrected for testing 20 of them:
+
+```python
+new = last_cycle.run()
+old = cycle_mean.run()
+print(new.compare(old, metric="avoidable_mse", by=["pattern", "noise"]))
+```
+
+```text
+avoidable_mse against the baseline (lower is better; alpha 0.05)
+  pattern noise, noise Low noise               worse                0.28 against 0.0312 (+799%) over 10 cases, p = 0.031
+                                  …
+  pattern trend, noise Low noise               better               3.87 against 52.5 (-93%) over 10 cases, p = 0.031
+                                  …
+  pattern random_walk, noise Low noise         no clear difference  0.565 against 7.11 (-92%) over 10 cases, p = 0.061
+  pattern random_walk, noise High noise        no clear difference  3.36 against 6.78 (-50%) over 10 cases, p = 0.19
+                                  …
+```
+
+The last cycle is worse in 10 cells and better in 8. On the random walk the
+test cannot tell the two apart, although the last cycle scores far higher
+there (86 against 33 at low noise): with 10 series in a cell, a cell gets a
+verdict only when nearly all of them go the same way. Use `run(instances=30)`
+for models that are close, or test one row with more series, as below.
+
 <a id="is-a-gap-real"></a>
 
 ## Is a gap on one row real?
@@ -101,13 +133,18 @@ The same comparison over a whole scorecard run says the opposite of the
 scorecard:
 
 ```python
-print(last_cycle.run().compare(cycle_mean.run(), metric="avoidable_mse"))
+print(last_cycle.run().compare(cycle_mean.run(), metric="avoidable_mse", cluster="seed"))
 ```
 
 ```text
-avoidable_mse against the baseline (lower is better; alpha 0.05)
-  last cycle  better               5.02 against 18.6 (-73%) over 200 cases, p = 0.0001
+avoidable_mse against the baseline (lower is better; alpha 0.05; cases in one seed move together)
+  last cycle  better               5.02 against 18.6 (-73%) over 200 cases in 10 clusters, p = 0.0023
 ```
+
+The scorecard draws every row on the same ten seeds, and cases with the same
+seed share their random numbers, so `cluster="seed"` counts each seed once.
+Leave it out only when every row of the comparison holds one series per seed,
+as with `by=["pattern", "noise"]`.
 
 Both are right about different questions. The comparison averages the error
 over all 200 series, and the errors differ a lot in size from row to row: the

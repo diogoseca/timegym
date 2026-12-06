@@ -483,7 +483,9 @@ also assumes that the series' differences are independent.
 
 The same sign flips and Holm's correction compare any two reports in
 [`result.compare`](diagnostics.md#compare-two-forecasters-on-the-same-cases),
-which asks the two-sided question, better or worse, on your own data too.
+which asks the two-sided question, better or worse, on your own data too, and
+cell by cell on two scorecard runs with
+[`by=["pattern", "noise"]`](diagnostics.md#row-by-row-on-the-scorecard).
 
 `ScorecardComparison.table` has one row per cell: `pattern`, `title`,
 `noise`, `noise_sd`, `change`, `baseline_score`, `score`,
