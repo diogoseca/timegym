@@ -3,10 +3,12 @@
 **In short.** Your model's `fit` receives the past as a pandas DataFrame, one row
 per time step and one column per series. Its `predict` receives the time labels
 to forecast, which continue where the past ends (after steps 0 to 119, the next
-12 are 120 to 131), and returns one value per label: a list, a NumPy array, a
+24 are 120 to 143), and returns one value per label: a list, a NumPy array, a
 pandas Series or DataFrame, or a `Forecast`. A list or array has no labels of
 its own, so TimeGym reads its rows as the requested steps in order and its
-columns as the history's series. Before scoring, TimeGym runs the output checks
+columns as the history's series. A Series or DataFrame must be indexed by the
+requested labels, and its name or columns must match the history's series or
+be left out ([Your own model](../guides/your-own-model.md#what-predict-may-return)). Before scoring, TimeGym runs the output checks
 (the *forecast contract*): right dates, right series in the right order, the
 right shape, no NaN or infinity, and quantiles that do not cross. A forecast
 that fails one fails the test with a named reason and is not scored.
@@ -90,8 +92,10 @@ every case, for example `{"station": "north"}`, and must not reuse those
 names. The model never sees the manifest; what it should be told goes in
 `context` ([below](#what-a-model-is-told-besides-the-history)). Missing or
 infinite values in a case's history or future are refused, with the origin
-named; [Data preparation](data-preparation.md#irregular-readings) shows how to
-put irregular readings on a regular grid first.
+named: [Missing values and gaps](#missing-values-and-gaps) shows how to fill
+them without letting the future in, and
+[Data preparation](data-preparation.md#irregular-readings) how to put readings
+taken at irregular times on a regular grid.
 
 You can also build a `Case(task, observed, reference, manifest)` yourself. For
 your own data the manifest can be any JSON-safe dictionary: without `kind` the
@@ -104,9 +108,9 @@ because replay rebuilds the case from it.
 Some of what you know is one value for a forecast, not one value per step: a
 product's category, a store's size, a setting such as a capacity, or the market
 regime when the forecast is made. It goes in the case's context, a dictionary
-beside the history. A value that changes from step to step belongs in the
-history, but every column of the history is a series the model must forecast
-and is scored on, and it must be a number.
+beside the history. A value that changes from step to step, such as a
+promotion plan or a weather forecast, is not context: see
+[Inputs known in advance](#inputs-known-in-advance).
 
 A model receives the context when its `fit` has a parameter named `context`
 after the history:
@@ -173,10 +177,97 @@ the series apart, or a model that holds a table and looks up the store it is
 told. Like any data you prepare, a context can leak the future: a regime label
 decided with hindsight tells the model how the period went.
 
-Before 1.16.1 `context` was the history's name, and 1.16.1 still read it so,
-with a warning. Given a DataFrame and no history, `ForecastTask(context=...)`, `pipeline.predict(context=...)` and
-`check_shift_equivariance(..., context=...)` still read it as the history, with
-a warning. `task.context` is now the dictionary.
+In TimeGym 1.16.1 and earlier, `context` meant the history itself. A DataFrame
+given as `context=` with no history, in `ForecastTask`, `pipeline.predict` and
+`check_shift_equivariance`, is still read as the history, with a warning, and
+`task.context` is now the dictionary ([Upgrading](../guides/upgrading.md)).
+
+## Inputs known in advance
+
+Some inputs are known for each future step before the forecast is made: a
+promotion plan, a holiday calendar, a weather forecast. TimeGym does not yet
+hand these to a model. The two places it has do not fit them: every column of
+the history is a series the model must forecast and is scored on, and the
+context is one value for each case, not one per step. Do not add such an input
+as a column of the history: its forecast errors would be averaged into every
+metric.
+
+What works today is a model that holds the table itself and looks up the dates
+it is asked to forecast. This one learns the sales level without promotions
+and the lift a promotion gave in the history, then adds the lift on the
+promoted days of the plan:
+
+```python
+days = pd.date_range("2024-01-01", periods=180, freq="D")
+rng = np.random.default_rng(2)
+promo = pd.Series(rng.random(180) < 0.2, index=days).astype(int)   # the promotion plan, made in advance
+sales = pd.Series(20 + 15 * promo + rng.normal(0, 3, 180), index=days, name="sales")
+
+
+class LevelPlusPromotion:
+    """The recent level without promotions, plus the lift that promotions gave in the history."""
+
+    def __init__(self, plan):
+        self.plan = plan                    # one value per date, known before each forecast
+
+    def fit(self, history):
+        sold, on_promo = history["sales"], self.plan.loc[history.index] == 1
+        self.level = sold[~on_promo].iloc[-28:].mean()
+        self.lift = sold[on_promo].mean() - sold[~on_promo].mean()
+        return self
+
+    def predict(self, future_index):
+        return self.level + self.lift * self.plan.loc[future_index].to_numpy()
+
+
+promo_cases = cases_from_series(sales, origins=[90, 120, 150], horizon=14, name="sales")
+with_plan = Pipeline(LevelPlusPromotion(promo)).run(cases=promo_cases)
+without_plan = Pipeline(LastValueForecaster()).run(cases=promo_cases)
+with_plan.metrics["mae"].mean(), without_plan.metrics["mae"].mean()   # 2.4 and 6.9
+```
+
+TimeGym cannot check this table: it is the model's own data, so the promise
+that a model never sees the future it is scored on no longer covers it. The
+table must hold only what was known when each forecast was made: the
+promotion plan as it was planned, or the weather forecast issued before the
+origin, not the weather that happened. A table of what happened hands the
+model the answers. The examples
+[Train station riders](../../examples/station-riders.ipynb) (a weather table)
+and [Tomorrow's electricity demand](../../examples/electricity-demand.ipynb)
+(a holiday calendar) use this pattern on real data.
+
+## Missing values and gaps
+
+A history or future with missing values is refused when the cases are cut.
+Rows that are absent from the file are not refused there, but the built-in
+models need one row for every step, so each of their forecasts then fails
+with *Step-based models require a regular history index with a known
+frequency*.
+
+Fill the gaps using only values from before them, and forecast only steps that
+were measured. Interpolation and a backward fill use values after the gap, so
+they let the future into the history. Here four days are absent from a daily
+series:
+
+```python
+daily = sales.drop(sales.index[[40, 41, 100, 131]])   # four days absent from the file
+complete = daily.asfreq("D")                           # one row per day; the absent days are missing
+was_missing = complete.isna()
+filled = complete.fillna(complete.shift(7)).ffill()    # the same weekday a week earlier, else the day before
+
+horizon = 14
+origins = [origin for origin in range(60, len(filled) - horizon + 1, 14)
+           if not was_missing.iloc[origin:origin + horizon].any()]   # skip forecasts of filled days
+gap_cases = cases_from_series(filled, origins=origins, horizon=horizon, name="sales")
+```
+
+Six of the eight possible origins remain: the two whose next 14 days include a
+filled day are left out, because a filled value scored as if it had been
+measured makes a forecast look better than it is. The
+[air quality example](../../examples/air-quality.ipynb) shows by how much on
+real data, and
+[Irregular readings](data-preparation.md#irregular-readings) covers readings
+taken at irregular times rather than days that are missing.
 
 ## Signatures
 

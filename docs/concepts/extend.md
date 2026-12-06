@@ -7,11 +7,13 @@ script.
 
 | To bring your own | Write or call | Full description |
 | --- | --- | --- |
-| Model | an object with `fit(history)` and `predict(future_index)` | [Pipeline and reports](../api/pipeline.md) |
+| Model | an object with `fit(history)` and `predict(future_index)` | [Your own model](../guides/your-own-model.md) |
 | scikit-learn regressor | `Pipeline(Ridge(), window_length=12)` | [Models and reductions](../api/models.md) |
 | Target transform | an object with `clone_unfitted()`, `fit_transform(history)` and `inverse_transform(forecast)` | [Data preparation](../api/data-preparation.md#reversible-target-transforms) |
-| Data | `cases_from_series(series, origins, horizon)` or `Case(...)`, then `pipeline.run(cases=...)` | [Tasks and forecasts](../api/tasks-and-forecasts.md#your-own-data) |
+| Data | `cases_from_series(series, origins, horizon)` or `Case(...)`, then `pipeline.run(cases=...)` | [Your own data](../guides/your-own-data.md) |
+| Data with missing values or gaps | a fill that uses only earlier values, before `cases_from_series` | [Tasks and forecasts](../api/tasks-and-forecasts.md#missing-values-and-gaps) |
 | What a model is told besides the history | `fit(self, history, context)`, with `cases_from_series(..., context=...)` | [Tasks and forecasts](../api/tasks-and-forecasts.md#what-a-model-is-told-besides-the-history) |
+| Inputs known in advance, such as a promotion plan | a model that holds the table and looks up the dates it forecasts | [Tasks and forecasts](../api/tasks-and-forecasts.md#inputs-known-in-advance) |
 | Forecasts made elsewhere | `ForecastRun.from_forecasts(cases, forecasts)` | [Pipeline and reports](../api/pipeline.md) |
 | Metric | a function whose argument names say what it needs, passed with `metrics=` | [Metrics and diagnostics](../api/diagnostics.md#your-own-metrics) |
 | Output check | `within(lower, upper)`, or a function that returns True or a message, passed with `checks=` | [Metrics and diagnostics](../api/diagnostics.md#your-own-output-checks) |
@@ -19,7 +21,9 @@ script.
 | Kind of series, with its answer key | an object with `kind` and `generate(seed)` that returns a `Case` | this page |
 | Kind of series on the scorecard | a `Pattern` whose `simulate(rng, history, horizon, noise)` returns a series with its true mean and variance, passed to `pipeline.run([...])` | [Scorecards](../api/scorecard.md#your-own-kind-of-series) |
 
-## Your model
+<a id="your-model"></a>
+
+## Your own model
 
 A model is any object with two methods. `fit(history)` gets the history, a
 DataFrame with one column per series. `predict(future_index)` gets the dates to
@@ -46,6 +50,8 @@ result = Pipeline(RepeatLast()).run()
 result.scorecard.plot()   # what it gets right and wrong, kind by kind
 ```
 
+[Your own model](../guides/your-own-model.md) says what `predict` may return
+and how to wrap a forecast function, and
 [Write and test a custom model](../../tutorials/02_custom_model.ipynb) adds
 quantiles, several series and a model with settings.
 
@@ -106,6 +112,8 @@ cases = cases_from_series(rain, origins=[60, 80, 100], horizon=7, name="rain")
 result = Pipeline(LastValueForecaster()).run(cases=cases)
 ```
 
+A series with missing values or missing days needs filling first, using
+only earlier values ([Missing values and gaps](../api/tasks-and-forecasts.md#missing-values-and-gaps)).
 To prepare readings taken at irregular times, see
 [Irregular readings](../api/data-preparation.md#irregular-readings).
 
@@ -140,6 +148,17 @@ by_season.metrics.groupby("season")["mae"].mean()
 
 [What a model is told besides the history](../api/tasks-and-forecasts.md#what-a-model-is-told-besides-the-history)
 says what a context may hold and which models it can help.
+
+## Inputs known in advance
+
+A value known for each future step, such as a promotion plan, a holiday
+calendar or a weather forecast, is not context, and TimeGym does not yet hand
+it to a model: every column of the history is forecast and scored. A model
+can hold such a table itself and look up the dates it is asked to forecast.
+The table must hold only what was known when each forecast was made, because
+TimeGym cannot check it.
+[Inputs known in advance](../api/tasks-and-forecasts.md#inputs-known-in-advance)
+shows the pattern.
 
 ## Forecasts made elsewhere
 
