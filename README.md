@@ -244,14 +244,14 @@ links the manuscript, a PDF attached to each GitHub release.
   author = {Seca, Diogo},
   title = {{TimeGym: verification and diagnosis for forecasting pipelines}},
   year = {2026},
-  version = {1.16.1},
+  version = {1.18.3},
   doi = {10.5281/zenodo.24139652},
   url = {https://github.com/diogoseca/timegym},
 }
 ```
 
 Seca, D. (2026). *TimeGym: verification and diagnosis for forecasting pipelines*
-(Version 1.16.1) [Computer software]. https://doi.org/10.5281/zenodo.24139652
+(Version 1.18.3) [Computer software]. https://doi.org/10.5281/zenodo.24139652
 
 The 2021 preprint (arXiv version 1, the original prototype):
 
