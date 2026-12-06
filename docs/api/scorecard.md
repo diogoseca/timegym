@@ -23,8 +23,9 @@ card.save("scorecard.png") # or .svg / .pdf
 `title`, an `aka` (the textbook name), and two sentences: `predictable`, what a
 forecaster that knew the process could get right, and `unpredictable`, what no
 forecaster can get right by design. `build(noise, history_length, horizon)`
-returns the row's `Scenario`, and `attainable_by` holds a model of the
-generator's own family (see [What a fitted model could score](#what-a-fitted-model-could-score)).
+returns the row's `Scenario`, and `attainable_by` holds the right kind of
+model for the row, whose score is the attainable mark (see
+[What a fitted model could score](#what-a-fitted-model-could-score)).
 
 | Key | Title | What can be predicted | What cannot, by design |
 | --- | --- | --- | --- |
@@ -53,8 +54,7 @@ process, so the answer key comes from an exact Kalman filter.
 `scenario_grid(patterns=None, noise_levels=2, *, history_length=120,
 horizon=24)` returns one `GridCell(pattern, title, noise, noise_sd, scenario,
 definition)` per pattern and noise level, rows first. Each `scenario` is an
-ordinary `Scenario` that can also be passed to `Pipeline.run` or
-`Pipeline.test`, and `definition` is the `Pattern` the row comes from.
+ordinary `Scenario` that can also be passed to `pipeline.run`, and `definition` is the `Pattern` the row comes from.
 `patterns` takes keys of `PATTERNS` and Patterns of your own
 ([Your own kind of series](#your-own-kind-of-series)).
 
@@ -65,14 +65,26 @@ error a forecaster that knows the process exactly still makes, because the
 future noise has not happened yet. The **avoidable** part is the distance from
 the forecast to that forecaster's answer (the answer key). A cell's score is
 
-    score = 100 * unavoidable / (unavoidable + avoidable)
+    score = 100 * mean unavoidable / (mean unavoidable + mean avoidable)
 
-pooled over its instances. 100 matches the answer key; 50 means the avoidable
-error equals the unavoidable noise. Instances that crash or fail an output
-check score zero, so a broken forecast cannot score well. The overall score is
-the mean of the cell scores. `VERDICTS` names the bands on the rounded score:
-90 or more "Nails it", 70 "Good", 40 "Struggles", below 40 "Fails";
-`verdict(score)` returns the band.
+where each mean is taken over the cell's instances: the formula is applied
+once to the two means, not to each instance. 100 matches the answer key; 50
+means the avoidable error equals the unavoidable noise. When instances crash
+or fail an output check, the score of the others is multiplied by the share
+that passed, so a broken forecast cannot score well. The overall score is the
+mean of the cell scores.
+[How a score is computed](../concepts/how-timegym-decides.md#how-a-score-is-computed)
+explains each part with examples.
+
+The score reads the point forecast, or the mean of the sample paths when there
+is no point forecast. Prediction intervals, quantiles and sample paths do not
+change it; they are scored separately, with the
+[uncertainty metrics](diagnostics.md#uncertainty-metrics).
+
+`VERDICTS` names the bands on the rounded score: 90 or more "Nails it", 70 to
+89 "Good", 40 to 69 "Struggles", below 40 "Fails"; `verdict(score)` returns the
+band. The code calls a band a verdict (the `verdict` column), but it is not one
+of the five verdicts of a check and never fails a test.
 
 ## How sure a score is
 
@@ -210,7 +222,7 @@ The four maximum-likelihood fits run a Kalman filter with the scale and the
 mean (or the drift) solved for in closed form. A `Pattern` without
 `attainable_by` (`None`) has no attainable score (NaN). `fitted`, its old name,
 still works with a warning: `Pattern(fitted=...)` as an argument, and
-`Pattern.fitted()` returning a fresh model. On the image the attainable score is a
+`Pattern.fitted()` returning a fresh model. On the image the attainable score is the attainable mark, a
 small triangle above each score's line.
 
 The 20 values of the default grid are stored; `tools/attainable_table.py`
@@ -369,8 +381,9 @@ close models.
 
 ## Compare with a saved baseline
 
-This is a regression test for forecast quality. The reference is the version
-of your model that you last trusted. Checking that a new version gives exactly
+This is a regression test for forecast quality: a test that a model has not
+got worse. The comparison point is the version of your model that you last
+trusted, saved as a baseline file. Checking that a new version gives exactly
 the same forecasts is not a useful test, because every change you make on
 purpose changes the forecasts too. The answer key makes the comparison mean
 something: on the same series, is the new version further from the best
@@ -449,7 +462,7 @@ statistic is the mean of `d`. It flips the sign of each difference at random
 [`rank_alarm`](diagnostics.md#statistical-and-metamorphic-diagnostics), a
 one-sided p-value for a mean above zero:
 
-```
+```text
 p = (1 + number of flipped means >= observed mean) / 10,000
 ```
 
@@ -509,13 +522,17 @@ Compared with scorecard-baseline.json (30 series per cell)
 `fails_at` those below 40 at some level and `noise_sensitive` those that lose
 25 points or more from low to high noise. `unsettled` holds the table rows
 whose verdict is not settled.
-`report` is the JSON-ready `TestReport`. `plot(compact=False)` returns the
+`report` is the JSON-ready `TestReport`. `plot(*, compact=False)` returns the
 Matplotlib figure; `compact=True` draws only the colored scores.
 `save_baseline(path)` writes the card's baseline file and `compare(baseline,
 *, alpha=0.05)` compares the card with one
 ([Compare with a saved baseline](#compare-with-a-saved-baseline)).
 
 ## Signatures
+
+**Deprecated members below.** `Pattern(fitted=...)` and `Pattern.fitted()`
+still work, warn and will be removed in a later release: use `attainable_by`
+([Upgrading](../guides/upgrading.md)).
 
 ::: timegym.Scorecard
 

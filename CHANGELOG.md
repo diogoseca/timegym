@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+### Added
+
 - A model can now be told what you know besides the history: a dictionary
   of values that are one value for a forecast rather than one per step, such
   as a product's category, a setting or the market regime when the forecast
@@ -21,10 +23,35 @@
   `compare` and `calibration` take a context key as they take a manifest
   key. Context values must be text, numbers, True/False, None, or lists and
   dictionaries of those; NumPy numbers become plain numbers.
+
+### Changed
+
 - `task.context`, which 1.16.1 still read as the history with a warning, is
   now the dictionary. `context=` given a DataFrame and
   no history, in `ForecastTask`, `Pipeline.predict` and
   `check_shift_equivariance`, still means the history and warns.
+- When the model crashes, the scorecard's output checks line now says why,
+  with the first error and how many other errors there were, such as
+  `✗ Runs without errors (0/8): RuntimeError: the solver did not converge`;
+  before, it gave only the count. `result.assert_passed()` lists every case
+  with its error.
+- `cases_from_series` now warns when the series' dates have no regular
+  frequency, as when a day is missing: the built-in models need one row for
+  every step and fail on such cases with a message about frequency. Its
+  refusal of missing values no longer suggests dropping them, which leads
+  straight to that failure: it says to fill a history using only earlier
+  values, and to choose origins whose steps to forecast were all measured.
+
+### Deprecated
+
+- Old names and keywords now warn with `FutureWarning` instead of
+  `DeprecationWarning`. Python hides a `DeprecationWarning` raised in a
+  module it imports, so code of your own that used an old name, such as
+  `Scenario(context_length=...)`, ran with no warning; a `FutureWarning`
+  shows by default, pointing at the line that made the call.
+
+### Fixed
+
 - `Pipeline(my_forecast)` with a function that makes forecasts itself, such
   as `my_forecast(history, horizon)`, now raises a TypeError at once that
   shows how to wrap it in a class with `fit` and `predict`. Before, the
@@ -43,11 +70,6 @@
   dates. They stopped with `TypeError: unsupported operand type(s) for +:
   'Timestamp' and 'float'`. Each example is now drawn by step, so the
   built-in rows look as before.
-- When the model crashes, the scorecard's output checks line now says why,
-  with the first error and how many other errors there were, such as
-  `✗ Runs without errors (0/8): RuntimeError: the solver did not converge`;
-  before, it gave only the count. `result.assert_passed()` lists every case
-  with its error.
 - `assert_passed()` now names each failing case by its row and noise level
   on the scorecard, such as `trend[Low noise, seed=0]`, so the low- and
   high-noise lines no longer look the same; a run of scenarios you built
@@ -70,17 +92,6 @@
   lines now read the score rounded as its badges show it. A row shown as
   "70 Good" at every noise level is now listed under Good at; before, the
   last value's "Sudden level shift" (69.5) was left out.
-- `cases_from_series` now warns when the series' dates have no regular
-  frequency, as when a day is missing: the built-in models need one row for
-  every step and fail on such cases with a message about frequency. Its
-  refusal of missing values no longer suggests dropping them, which leads
-  straight to that failure: it says to fill a history using only earlier
-  values, and to choose origins whose steps to forecast were all measured.
-- Old names and keywords now warn with `FutureWarning` instead of
-  `DeprecationWarning`. Python hides a `DeprecationWarning` raised in a
-  module it imports, so code of your own that used an old name, such as
-  `Scenario(context_length=...)`, ran with no warning; a `FutureWarning`
-  shows by default, pointing at the line that made the call.
 - `help(timegym)` and `timegym.__doc__` now describe the package, the two
   methods a forecaster needs and a first run, with a link to the
   documentation; before, help showed the generated-file banner. The notebook
@@ -107,6 +118,75 @@
 
 ## 1.16.1 — 2026-11-28
 
+### Added
+
+- One class for each built-in baseline, named for the forecast it makes:
+  `LastValueForecaster()`, `SeasonalLastValueForecaster(period)` (seasonal
+  naive: each step gets the last value seen at the same point of the cycle),
+  `MeanForecaster()`, `SeasonalMeanForecaster(period)` and `DriftForecaster()`,
+  all from `timegym`. Only the two seasonal ones take a `period`. Reports and
+  scorecards name each by its class, and each replays from a report.
+- `Pipeline(model, ..., name="Forest")` names the model once for everything a
+  run shows: the scorecard's title, a heading above `plot_forecasts()` and
+  `plot_errors()`, its label in `compare_reports`, and
+  `result.metadata["name"]`, while `result.metadata["model"]` still names the
+  class. `compare_reports([a, b], c, metric="mae")` labels a list of reports by
+  their names, or by their models when they have none; a dictionary of named
+  reports works as before. The name is saved with the pipeline's
+  configuration, so replay keeps it. Without a name, titles, plots and reports
+  stay as they were.
+- `ForecastRun.from_forecasts(cases, forecasts, name="weather service")` names
+  recorded forecasts the same way.
+- Added `timegym.checks.dependence(n_calibration=99, alpha=0.05)`, the check
+  that the forecast samples spread together the way the answer key does, asked
+  for like any other check: `pipeline.run(scenarios, checks=[dependence()])`.
+  It runs the same check, with the same seeds, as `check_dependence=True` did,
+  gives the same findings and the same `dependence` row in `result.checks`,
+  and works the same way in `ForecastRun.from_forecasts`,
+  `timegym.diagnostics.evaluate_forecast` and `Pipeline.test`.
+- Each entry of `result.cases` now reads its case's parts directly:
+  `entry.history`, `entry.future_index`, `entry.observed`, `entry.reference`,
+  `entry.forecast`, `entry.metrics`, `entry.diagnostics` and
+  `entry.manifest`. The last three are the case's entry in the report, the
+  same record as `result.report.cases[i]`, so a case's kind and seed are
+  `entry.manifest["kind"]` and `entry.manifest["seed"]`. In a run that drops
+  its data, the default, the series, the answer key and the forecast are
+  None, and the metrics, diagnostics and manifest stay. `entry.case` is still
+  the whole `Case`, to hand to another call.
+- Added `result.metrics`, every case's metrics in one pandas table:
+  `result.metrics["mae"]` or
+  `result.metrics.groupby(["pattern", "noise"])["mae"].mean()`. It has one row
+  per case, in order, labelled by the case's position. The case's labels come
+  first and tell the scenarios apart: on the scorecard's kinds of series its
+  `pattern` and `noise`, the scorecard's row and column, and its `seed`; for
+  scenarios you built its `scenario`, the name of its row on the scorecard
+  (`"ar1"`, then `"ar1 (2)"` for a second of that kind), and its `seed`; for
+  cases cut from your own data its `kind` and `origin`. Then one column per
+  metric, in alphabetical order. A run records its scenarios' labels in
+  `result.metadata["scenario_labels"]`, so a saved report keeps them; one saved
+  by an earlier release is labelled by `kind` and `seed`. A case that crashed or
+  failed an output check is not scored, so its metrics are NaN, as in
+  `compare_reports` and the scorecard. It reads only the metrics, so it works
+  in a run that dropped its data, and `report.metrics` gives the same table on
+  a `TestReport`, including one read back from its file. The table is made
+  each time it is read.
+- Added `result.compare(baseline, *, metric, by=None, cluster=None,
+  alpha=0.05, higher_is_better=False, seed=0)` to a run and to a
+  `TestReport`. `candidate.compare(baseline, metric="mae")` is
+  `compare_reports(candidate, baseline, metric="mae")`: the same settings and
+  the same `ReportComparison`. `compare_reports` stays, without a warning, to
+  compare several candidates with one baseline at once.
+- Added `result.save(path)` and `report.save(path)`, which write the report to
+  a JSON file and return `path`, and `TestReport.load(path)`, which reads it
+  back. `to_json()` with no path returns the text, as before, and
+  `TestReport.from_json(text)` reads text.
+- Added `result.calibration(*, bins=10, cluster=None, interval_level=0.95,
+  seed=0)` to a run: `result.calibration()` is
+  `timegym.diagnostics.calibration(result)`, read off the result like the
+  scorecard, on a run that keeps its data (`keep_data=True`).
+
+### Changed
+
 - Made `Pipeline.run` the one call for testing a model. Its result now
   carries the scorecard: `result = pipeline.run()`, then
   `result.scorecard.plot()` or `print(result.scorecard)`, with
@@ -128,15 +208,6 @@
   five kinds of `default_scenarios()` 3 times each; it now draws the
   scorecard's series, and with scenarios named it draws each 10 times instead
   of 3.
-- `Pipeline.test(...)` and `Pipeline.scorecard(...)` still work as before and
-  now warn: use `pipeline.run(...)` and `pipeline.run(...).scorecard`. They
-  will be removed in a later release. `timegym.scorecard.scorecard` warns the
-  same way, and the scorecard's closing line now says
-  `Run pipeline.run(instances=30) to narrow them.`
-- Moved the README, the docs, tutorials, source notebooks, examples, the
-  paper's sentence on the scorecard call, the script that draws the README's
-  pictures and the installed-package check to the new call.
-
 - One word for the past a forecaster sees: history. Write `fit(self, history)`
   in your models, `Scenario(kind, history_length=120, horizon=12)`,
   `task.history`, `pipeline.predict(history, future_index)`,
@@ -147,47 +218,14 @@
   `history`. The built-in models and target transforms name their argument
   `history` too, the built-in baselines keep what they fitted as `history_`,
   and error messages say history where they said context.
-- The old names still work and warn, and will be removed in a later release:
-  `context_length=` wherever it was taken (`Scenario`, `Pipeline.scorecard`,
-  `scenario_grid`, `default_scenarios`, `generate_process`,
-  `generate_joint_process`, `resolve_process` and
-  `timegym.scorecard.scorecard`), `scenario.context_length`,
-  `ForecastTask(context=...)`, `task.context`, `context=` in
-  `Pipeline.predict`, `mase`, `rmsse`, `check_shift_equivariance`, `fit` of
-  the built-in models and `fit_transform` of the built-in target transforms,
-  `context_` on the built-in baselines, a metric or a check whose argument is
-  named `context` (it warns once per run), and a `build` of your own whose
-  scenario has `context_length` instead of `history_length`. A model of your
-  own written `fit(self, context)` needs no change, since TimeGym passes the
-  history by position.
 - New cases, reports and scorecard baselines record `history_length` where
   they recorded `context_length`. Reports and baselines saved by 1.14.1 and
   earlier still load, compare with new ones and replay. Code that reads
   `case.manifest["context_length"]` from a new case needs
-  `case.manifest["history_length"]`: that is the one change that does not
-  warn. Scorecard baselines are now format version 2, so TimeGym 1.14.1
-  refuses a new baseline and asks to be upgraded instead of failing on the
-  missing key; the report format is unchanged.
-- Moved the docs, the glossary (History, where it said Context), the README,
-  tutorials, examples, source notebooks, the installed-package check and the
-  paper to the word history wherever they meant the past a forecaster sees.
-
-- One class for each built-in baseline, named for the forecast it makes:
-  `LastValueForecaster()`, `SeasonalLastValueForecaster(period)` (seasonal
-  naive: each step gets the last value seen at the same point of the cycle),
-  `MeanForecaster()`, `SeasonalMeanForecaster(period)` and `DriftForecaster()`,
-  all from `timegym`. Only the two seasonal ones take a `period`. Reports and
-  scorecards name each by its class, and each replays from a report.
-- `NaiveForecaster(strategy, period)` still works, makes the same forecasts as
-  before and now warns, naming the class that makes the same forecasts for the
-  strategy given, such as `SeasonalLastValueForecaster(period=12)`; it will be
-  removed in a later release. A pipeline warns once, not once per case. Reports
-  and scorecard baselines that name `NaiveForecaster` still load, compare and
-  replay, and replaying one does not warn. `LastValueForecaster` is still a
-  `NaiveForecaster`, as before.
-- Moved the docs, tutorials, examples, source notebooks and the
-  installed-package check to the new classes.
-
+  `case.manifest["history_length"]`: the old key raises a `KeyError`, with no
+  warning first. Scorecard baselines are now format version 2, so TimeGym
+  1.14.1 refuses a new baseline and asks to be upgraded instead of failing on
+  the missing key; the report format is unchanged.
 - `Pipeline` takes the model to test first, in one of four forms: a model
   (anything with `fit` and `predict`, copied fresh for every case, even if it
   can also be called); a list of scikit-learn steps ending in a regressor,
@@ -200,80 +238,127 @@
 - Reports, comparisons and the scorecard title name a scikit-learn pipeline by
   its steps, such as "StandardScaler + Ridge". It is described in the report
   and not replayed from it, like other models of your own.
-- `.add()`, `model_factory=` and a pipeline with no model still work as before
-  and now warn: use the list of steps, which makes the same forecasts,
-  `Pipeline(make_model)`, and `Pipeline(LastValueForecaster())`, which makes
-  the forecasts a pipeline with no model makes. `.add()` warns once per
-  pipeline and a pipeline with no model warns when it is first used. They will
-  be removed in a later release.
-- Moved the docs, tutorials and source notebooks to the list of steps and to
-  a model in every pipeline. The scripts behind the paper's scorecard figure
-  and the follow-up study keep their `.add()` chain, which the figure's title
-  and the study's registered protocol name.
-
-- `Pipeline(model, ..., name="Forest")` names the model once for everything a
-  run shows: the scorecard's title, a heading above `plot_forecasts()` and
-  `plot_errors()`, its label in `compare_reports`, and
-  `result.metadata["name"]`, while `result.metadata["model"]` still names the
-  class. `compare_reports([a, b], c, metric="mae")` labels a list of reports by
-  their names, or by their models when they have none; a dictionary of named
-  reports works as before. The name is saved with the pipeline's
-  configuration, so replay keeps it. Without a name, titles, plots and reports
-  stay as they were.
-- `ForecastRun.from_forecasts(cases, forecasts, name="weather service")` names
-  recorded forecasts the same way. Naming them with
-  `metadata={"model": ...}` still works and now warns; it will be removed in a
-  later release. `Pipeline.scorecard(title=...)` and
-  `timegym.scorecard.scorecard(title=...)` keep their `title` while they warn.
-- Moved the docs, examples and source notebooks to `name=`.
-
 - `metrics=` is the one name for the numbers a run records for each case:
   `pipeline.run(cases=cases, metrics=["brier", "log_loss"])`, and the same in
   `ForecastRun.from_forecasts`, `timegym.diagnostics.evaluate_forecast` and
   `Pipeline.test`. They are read back in each case's `metrics`, and chosen
   with `metric=` and imported from `timegym.metrics` as before. New reports
   list what was asked for under `metadata["metrics"]`.
-- `scores=` still works on each of these calls and warns; it will be removed
-  in a later release. Passing both is refused. Reports saved by 1.14.1 and
-  earlier list the metrics asked for under `metadata["scores"]`; they still
-  load, compare and replay them.
 - In the docs and docstrings, a score is now only the scorecard's number from
   0 to 100; the numbers recorded for each case are metrics. The page "Scores
   and diagnostics" is now "Metrics and diagnostics", at the same address, and
   its section "Your own scores" is "Your own metrics". Error messages say
   metric where they said score; the messages a report saves for a case keep
   their words, so older reports replay exactly.
-- Moved the docs, examples, source notebooks and tests to `metrics=`.
-
 - Every case with an answer key now records `avoidable_mse` where it recorded
   `mean_reference_mse`: the same number, the squared distance from the
   forecast to the answer key, which is the part of the error the model could
   have avoided. It is the number the scorecard's table calls
   `avoidable_mse`, averaged there over a cell's series, and
   `result.plot_errors()` draws it by default.
-- Its old name still works and warns: `case.metrics["mean_reference_mse"]`
-  (also with `.get` and `in`) and `metric="mean_reference_mse"` in
-  `plot_errors` and `compare_reports`. It will be removed in a later release.
-  Reports saved by 1.14.1 and earlier load with the new name, in each case's
-  metrics and in the `point_accuracy` evidence, so they compare and replay
-  with new ones. The function `timegym.metrics.mean_reference_mse`, which
-  computes it, keeps its name.
 - The columns `avoidable` and `baseline_avoidable` of a scorecard
   comparison's `table` (`card.compare(baseline)`) are now `avoidable_mse` and
   `baseline_avoidable_mse`. A table column cannot warn, so code that reads the
   old columns needs the new names. Saved scorecard baselines keep their format
   and still compare.
+- The scorecard's switch that simulates a missing attainable score is now
+  `simulate_attainable=True`, as in `pipeline.run(noise_levels=3,
+  simulate_attainable=True)`. It simulates the score of a row that has none
+  stored, off the default grid or a pattern of your own with `attainable_by`;
+  the default grid shows its stored values either way.
+- The confidence of the calibration slope's interval is now `interval_level=`
+  in `timegym.diagnostics.calibration`, the scorecard's word for the same
+  idea, where 1.14.1 said `level=`, and the `Calibration` it returns records
+  it as `interval_level`, where 1.14.1 called it `level`.
+- Moved the README, the docs, tutorials, source notebooks, examples, the
+  paper's sentence on the scorecard call, the script that draws the README's
+  pictures and the installed-package check to `pipeline.run(...)`.
+- Moved the docs, the glossary (History, where it said Context), the README,
+  tutorials, examples, source notebooks, the installed-package check and the
+  paper to the word history wherever they meant the past a forecaster sees.
+- Moved the docs, tutorials, examples, source notebooks and the
+  installed-package check to the new baseline classes.
+- Moved the docs, tutorials and source notebooks to the list of steps and to
+  a model in every pipeline. The scripts behind the paper's scorecard figure
+  and the follow-up study keep their `.add()` chain, which the figure's title
+  and the study's registered protocol name.
+- Moved the docs, examples and source notebooks to `name=`.
+- Moved the docs, examples, source notebooks and tests to `metrics=`.
 - Moved the docs, tutorials, examples, source notebooks and tests to
   `avoidable_mse`. The study records under `experiments/` keep
   `mean_reference_mse`; the scripts that read them accept both names.
+- Moved the docs, tutorials, source notebooks, tests and experiment scripts to
+  `checks=[dependence()]`.
+- Moved the docs, tutorials, examples, source notebooks, tests, the plots, the
+  scorecard and the paper's scorecard figure to the parts of each
+  `result.cases` entry.
+- Moved the examples, tutorials and source notebooks that built tables of
+  metrics by hand to `result.metrics`, and showed it on the Pipeline and
+  reports page.
+- Moved the docs, the README, the source notebooks and the tests that compare
+  one candidate to `result.compare`. The metrics page shows the method for one
+  candidate and `compare_reports` for several.
+- Moved the docs, the README, the tutorials, the source notebooks, the tests,
+  `examples/reproduce_report.py` and the installed-package check to `save`
+  and `load`.
+- Moved the docs, the examples, the source notebooks and the tests to
+  `simulate_attainable=True`.
+- Moved the docs, the README and the source notebooks to
+  `result.calibration()`.
 
-- Added `timegym.checks.dependence(n_calibration=99, alpha=0.05)`, the check
-  that the forecast samples spread together the way the answer key does, asked
-  for like any other check: `pipeline.run(scenarios, checks=[dependence()])`.
-  It runs the same check, with the same seeds, as `check_dependence=True` did,
-  gives the same findings and the same `dependence` row in `result.checks`,
-  and works the same way in `ForecastRun.from_forecasts`,
-  `timegym.diagnostics.evaluate_forecast` and `Pipeline.test`.
+### Deprecated
+
+- Every deprecation warning now says that the old name "will be removed in a
+  later release". The older ones, such as those for `get_stock`,
+  `generate_process` and `Pipeline.plot_tests`, said "in TimeGym 2.0"; a
+  warnings filter that matched those words needs the new ones.
+- `Pipeline.test(...)` and `Pipeline.scorecard(...)` still work as before and
+  now warn: use `pipeline.run(...)` and `pipeline.run(...).scorecard`. They
+  will be removed in a later release. `timegym.scorecard.scorecard` warns the
+  same way, and the scorecard's closing line now says
+  `Run pipeline.run(instances=30) to narrow them.`
+- The old names for the history still work and warn, and will be removed in a
+  later release: `context_length=` wherever it was taken (`Scenario`,
+  `Pipeline.scorecard`, `scenario_grid`, `default_scenarios`,
+  `generate_process`, `generate_joint_process`, `resolve_process` and
+  `timegym.scorecard.scorecard`), `scenario.context_length`,
+  `ForecastTask(context=...)`, `task.context`, `context=` in
+  `Pipeline.predict`, `mase`, `rmsse`, `check_shift_equivariance`, `fit` of
+  the built-in models and `fit_transform` of the built-in target transforms,
+  `context_` on the built-in baselines, a metric or a check whose argument is
+  named `context` (it warns once per run), and a `build` of your own whose
+  scenario has `context_length` instead of `history_length`. A model of your
+  own written `fit(self, context)` needs no change, since TimeGym passes the
+  history by position.
+- `NaiveForecaster(strategy, period)` still works, makes the same forecasts as
+  before and now warns, naming the class that makes the same forecasts for the
+  strategy given, such as `SeasonalLastValueForecaster(period=12)`; it will be
+  removed in a later release. A pipeline warns once, not once per case. Reports
+  and scorecard baselines that name `NaiveForecaster` still load, compare and
+  replay, and replaying one does not warn. `LastValueForecaster` is still a
+  `NaiveForecaster`, as before.
+- `.add()`, `model_factory=` and a pipeline with no model still work as before
+  and now warn: use the list of steps, which makes the same forecasts,
+  `Pipeline(make_model)`, and `Pipeline(LastValueForecaster())`, which makes
+  the forecasts a pipeline with no model makes. `.add()` warns once per
+  pipeline and a pipeline with no model warns when it is first used. They will
+  be removed in a later release.
+- Naming recorded forecasts with `metadata={"model": ...}` in
+  `ForecastRun.from_forecasts` still works and now warns; it will be removed
+  in a later release. `Pipeline.scorecard(title=...)` and
+  `timegym.scorecard.scorecard(title=...)` keep their `title` while they warn.
+- `scores=`, the old name of `metrics=`, still works in `pipeline.run`,
+  `ForecastRun.from_forecasts`, `timegym.diagnostics.evaluate_forecast` and
+  `Pipeline.test`, and warns; it will be removed in a later release. Passing
+  both is refused. Reports saved by 1.14.1 and earlier list the metrics asked
+  for under `metadata["scores"]`; they still load, compare and replay them.
+- `mean_reference_mse`, the old name of `avoidable_mse`, still works and
+  warns: `case.metrics["mean_reference_mse"]` (also with `.get` and `in`) and
+  `metric="mean_reference_mse"` in `plot_errors` and `compare_reports`. It
+  will be removed in a later release. Reports saved by 1.14.1 and earlier load
+  with the new name, in each case's metrics and in the `point_accuracy`
+  evidence, so they compare and replay with new ones. The function
+  `timegym.metrics.mean_reference_mse`, which computes it, keeps its name.
 - `check_dependence=`, `n_calibration=`, `alpha=` and
   `dependence_seed_offset=` still work on `run()`, `from_forecasts()` and
   `Pipeline.test()`, as do the first three on `evaluate_forecast()`, and warn;
@@ -283,102 +368,29 @@
   default. `dependence_seed_offset` has no new form: any offset gives an
   equally good check, since it only keeps the check's draws apart from the
   case's.
-- Reports record the check's settings under `diagnostic_settings` as before,
-  so reports saved with either form, or by 1.14.1 and earlier, compare and
-  replay the same way.
-- Moved the docs, tutorials, source notebooks, tests and experiment scripts to
-  `checks=[dependence()]`.
-
-- Each entry of `result.cases` now reads its case's parts directly:
-  `entry.history`, `entry.future_index`, `entry.observed`, `entry.reference`,
-  `entry.forecast`, `entry.metrics`, `entry.diagnostics` and
-  `entry.manifest`. The last three are the case's entry in the report, the
-  same record as `result.report.cases[i]`, so a case's kind and seed are
-  `entry.manifest["kind"]` and `entry.manifest["seed"]`. In a run that drops
-  its data, the default, the series, the answer key and the forecast are
-  None, and the metrics, diagnostics and manifest stay. `entry.case` is still
-  the whole `Case`, to hand to another call.
-- `entry.result` still works and now warns; it will be removed in a later
-  release. `EvaluatedCase(case, forecast, result, scenario_index,
-  seed_index)` is made as before.
-- Moved the docs, tutorials, examples, source notebooks, tests, the plots,
-  the scorecard and the paper's scorecard figure to the entry's parts.
-
-- Added `result.metrics`, every case's metrics in one pandas table:
-  `result.metrics["mae"]` or
-  `result.metrics.groupby(["pattern", "noise"])["mae"].mean()`. It has one row
-  per case, in order, labelled by the case's position. The case's labels come
-  first and tell the scenarios apart: on the scorecard's kinds of series its
-  `pattern` and `noise`, the scorecard's row and column, and its `seed`; for
-  scenarios you built its `scenario`, the name of its row on the scorecard
-  (`"ar1"`, then `"ar1 (2)"` for a second of that kind), and its `seed`; for
-  cases cut from your own data its `kind` and `origin`. Then one column per
-  metric, in alphabetical order. A run records its scenarios' labels in
-  `result.metadata["scenario_labels"]`, so a saved report keeps them; one saved
-  by an earlier release is labelled by `kind` and `seed`. A case that crashed or
-  failed an output check is not scored, so its metrics are NaN, as in
-  `compare_reports` and the scorecard. It reads only the metrics, so it works
-  in a run that dropped its data, and `report.metrics` gives the same table on
-  a `TestReport`, including one read back from its file. The table is made
-  each time it is read.
-- Moved the examples, tutorials and source notebooks that built these tables
-  by hand to `result.metrics`, and showed it on the Pipeline and reports page.
-
-- Added `result.compare(baseline, *, metric, by=None, cluster=None,
-  alpha=0.05, higher_is_better=False, seed=0)` to a run and to a
-  `TestReport`. `candidate.compare(baseline, metric="mae")` is
-  `compare_reports(candidate, baseline, metric="mae")`: the same settings and
-  the same `ReportComparison`. `compare_reports` stays, without a warning, to
-  compare several candidates with one baseline at once.
-- Moved the docs, the README, the source notebooks and the tests that compare
-  one candidate to `result.compare`. The metrics page shows the method for one
-  candidate and `compare_reports` for several.
-
-- Added `result.save(path)` and `report.save(path)`, which write the report to
-  a JSON file and return `path`, and `TestReport.load(path)`, which reads it
-  back. `to_json()` with no path returns the text, as before, and
-  `TestReport.from_json(text)` reads text.
+- Reports record the dependence check's settings under `diagnostic_settings`
+  as before, so reports saved with either form, or by 1.14.1 and earlier,
+  compare and replay the same way.
+- `entry.result`, on an entry of `result.cases`, still works and now warns; it
+  will be removed in a later release. `EvaluatedCase(case, forecast, result,
+  scenario_index, seed_index)` is made as before.
 - `report.to_json(path)` and `TestReport.read(path)` still work and now warn;
   they will be removed in a later release. Saved reports load as before.
   `card.save(path)`, which saves the scorecard's picture, and
   `card.save_baseline(path)` are unchanged.
-- Moved the docs, the README, the tutorials, the source notebooks, the tests,
-  `examples/reproduce_report.py` and the installed-package check to `save`
-  and `load`.
-
-- The scorecard's switch that simulates a missing attainable score is now
-  `simulate_attainable=True`, as in
-  `pipeline.run(noise_levels=3, simulate_attainable=True)`. It simulates the
-  score of a row that has none stored, off the default grid or a pattern of
-  your own with `attainable_by`; the default grid shows its stored values
-  either way. `pipeline.scorecard(attainable=True)` and
-  `timegym.scorecard.scorecard(attainable=True)` still work and now warn;
-  they will be removed in a later release.
-- Moved the docs, the examples, the source notebooks and the tests to
-  `simulate_attainable=True`.
-
-- Added `result.calibration(*, bins=10, cluster=None, interval_level=0.95,
-  seed=0)` to a run: `result.calibration()` is
-  `timegym.diagnostics.calibration(result)`, read off the result like the
-  scorecard, on a run that keeps its data (`keep_data=True`). The confidence
-  of the slope's interval is now `interval_level=` in
-  `timegym.diagnostics.calibration` too, the scorecard's word for the same
-  idea, where 1.14.1 said `level=`, and the `Calibration` it returns records
-  it as `interval_level`, where 1.14.1 called it `level`.
+- `pipeline.scorecard(attainable=True)` and
+  `timegym.scorecard.scorecard(attainable=True)`, the old form of
+  `simulate_attainable=True`, still work and now warn; they will be removed in
+  a later release.
 - `calibration(..., level=0.95)`, `Calibration.level` and
   `Calibration(..., level=...)`, as 1.14.1 wrote them, still work and now
   warn; they will be removed in a later release. Passing both `level=` and
   `interval_level=` is refused. `result.calibration(level=...)` works and
   warns the same way.
-- Moved the docs, the README and the source notebooks to
-  `result.calibration()`.
-
-- Every deprecation warning now says that the old name "will be removed in a
-  later release". The older ones, such as those for `get_stock`,
-  `generate_process` and `Pipeline.plot_tests`, said "in TimeGym 2.0"; a
-  warnings filter that matched those words needs the new ones.
 
 ## 1.14.1 — 2026-11-24
+
+### Added
 
 - Added `timegym.diagnostics.calibration(run, *, bins=10, cluster=None,
   level=0.95, seed=0)`, which asks whether forecasts of a yes/no outcome come
@@ -403,6 +415,8 @@
 
 ## 1.13.1 — 2026-11-24
 
+### Added
+
 - Added your own kinds of series to the scorecard. `Pattern` is now exported
   from `timegym`, and `Pipeline.scorecard(patterns=...)` and `scenario_grid`
   take your own `Pattern` objects beside the keys of `PATTERNS`: a title, the
@@ -419,11 +433,6 @@
   it is NaN. The table, `save_baseline` and `compare` know the row by its key.
   `GridCell` has a new field `definition`, the `Pattern` the row comes from.
   Built-in rows are unchanged.
-- Renamed `Pattern.fitted` to `Pattern.attainable_by`, which takes the row's
-  own model itself (copied fresh for each series) as well as a class or
-  function that returns one. The built-in rows hold their models, so
-  `Pipeline(PATTERNS["trend"].attainable_by)` scores one. `fitted=` and
-  `Pattern.fitted()` still work and warn that the name changed.
 - Added `NaiveForecaster("seasonal_mean", period=...)`: each step forecast with
   the mean of all past values at the same point of the cycle, which for yes/no
   values is the share that happened there.
@@ -433,7 +442,21 @@
   avoid, a row on the Extend TimeGym page, and a section to the scorecard
   notebook.
 
+### Changed
+
+- Renamed `Pattern.fitted` to `Pattern.attainable_by`, which takes the row's
+  own model itself (copied fresh for each series) as well as a class or
+  function that returns one. The built-in rows hold their models, so
+  `Pipeline(PATTERNS["trend"].attainable_by)` scores one.
+
+### Deprecated
+
+- `fitted=` and `Pattern.fitted()`, the old names of `attainable_by`, still
+  work and warn that the name changed.
+
 ## 1.12.1 — 2026-11-23
+
+### Added
 
 - Added an Examples section to the documentation, placed right after the home
   page: forecasting jobs on real public data, from the first model to a
@@ -474,15 +497,6 @@
   `ForecastRun.from_forecasts(cases, forecasts)` checks and scores forecasts
   made earlier, without a model, and gives a run with the usual report and
   plots.
-- Changed `evaluate_forecast` to accept a case whose manifest has no `kind` or
-  `seed`, as your own cases may: it is labelled `"case"` with no seed. A
-  manifest written by a TimeGym scenario must still have both.
-- Changed replay to say why it cannot replay a case that was not drawn from a
-  TimeGym scenario, or a report with no pipeline configuration, such as one
-  from `ForecastRun.from_forecasts`.
-- Changed the forecast plots to name a case with no seed by where its history
-  ends, and the error messages of `plot_errors` to say `seed 2` rather than
-  `seed=2`.
 - Added a section on your own data to the scope page, a recipe on the data
   preparation page for putting readings taken at irregular times on a regular
   grid without looking ahead, and a page, Extend TimeGym, that lists every
@@ -517,10 +531,6 @@
   case, a score whose input the forecast lacks gives a `metric_<name>`
   diagnostic marked `UNSUPPORTED`, and one that raises gives `ERROR` with the
   exception named. With no `scores=`, reports are unchanged.
-- Changed replay to compute again the requested scores from `timegym.metrics`,
-  with their settings, which the run records under `metadata["scores"]`. Your
-  own functions cannot be rebuilt from a saved report, so replay leaves them
-  out of the comparison and lists them under `"not_recomputed"`.
 - Added the new scores and `scores=` to the scores page and the Extend TimeGym
   page, and a section to the scores notebook that scores two forecasts of rain
   or no rain with the Brier score and the log loss.
@@ -540,10 +550,6 @@
   list or a dictionary of reports: each candidate's p-value is then adjusted
   for every candidate and group tried, so the best of many does not beat the
   baseline by luck. The test is a two-sided paired sign-flip test.
-- Changed where the sign flips and Holm's correction behind
-  `Scorecard.compare` live: `timegym.diagnostics`, shared with
-  `compare_reports`. `Scorecard.compare` keeps its one-sided question, and its
-  results are unchanged.
 - Added a section on comparing two forecasters to the scores page, a sentence
   pointing to it on the scope page, and a section to the scores notebook that
   compares two forecasters of store sales by region and measures how often
@@ -568,7 +574,6 @@
   TimeGym page, a catalogue entry for `check_<name>`, a sentence in the README,
   and a section to the scores notebook that checks forecasts of store sales
   for values below zero and for totals that don't add up.
-
 - Added a confidence interval to every scorecard score. `card.table` has new
   columns `score_low` and `score_high`, and `settled`, True when both ends fall
   in the score's band; `card.unsettled` lists the rows that are not settled.
@@ -625,24 +630,63 @@
   grid, seed or number of instances raises `ValueError`, and fewer than 20
   instances warn; use 30. The test does not say that the new version is
   better, and a regression too small for the number of series passes.
-- Added `timegym.diagnostics.rank_alarm(observed, calibration, *, alpha=0.05)`,
-  the one function that now computes the p-value of TimeGym's statistical
-  checks: it asks whether a number is unusually large next to numbers you know
-  are fine. Its `RankAlarm` result holds the p-value
-  `(1 + number of calibration values >= observed) / (n + 1)`, the status, and
-  the threshold the observed value must exceed to fail.
+- Added `timegym.diagnostics.rank_alarm(observed, calibration, *,
+  alpha=0.05)`, the one function that now computes the p-value of TimeGym's
+  statistical checks: it asks whether a number is unusually large next to
+  numbers you know are fine. Its `RankAlarm` result holds the p-value `(1 +
+  number of calibration values >= observed) / (n + 1)`, the status, and the
+  threshold the observed value must exceed to fail.
   `covariance_dependence_check` now calls it. Its statuses, messages and
-  p-values are unchanged. Its `critical_value` now always agrees with the
-  p-value: for some uncommon pairs of `n_calibration` and `alpha`, where
-  `(n_calibration + 1) * (1 - alpha)` rounds to just above a whole number
-  (999 calibration ensembles at `alpha=0.059`, or 99 at `alpha=0.41`), it
-  used to be the next calibration value up. At `alpha` 0.001, 0.005, 0.01,
-  0.025, 0.05, 0.1 and 0.2 it is unchanged for every `n_calibration` up to
-  200,000.
+  p-values are unchanged.
 - Added a documentation page,
   [What TimeGym tests, and what it does not](docs/concepts/scope.md).
 
+### Changed
+
+- Changed `evaluate_forecast` to accept a case whose manifest has no `kind` or
+  `seed`, as your own cases may: it is labelled `"case"` with no seed. A
+  manifest written by a TimeGym scenario must still have both.
+- Changed replay to say why it cannot replay a case that was not drawn from a
+  TimeGym scenario, or a report with no pipeline configuration, such as one
+  from `ForecastRun.from_forecasts`.
+- Changed the forecast plots to name a case with no seed by where its history
+  ends, and the error messages of `plot_errors` to say `seed 2` rather than
+  `seed=2`.
+- Changed replay to compute again the requested scores from `timegym.metrics`,
+  with their settings, which the run records under `metadata["scores"]`. Your
+  own functions cannot be rebuilt from a saved report, so replay leaves them
+  out of the comparison and lists them under `"not_recomputed"`.
+- Changed where the sign flips and Holm's correction behind
+  `Scorecard.compare` live: `timegym.diagnostics`, shared with
+  `compare_reports`. `Scorecard.compare` keeps its one-sided question, and its
+  results are unchanged.
+
+### Fixed
+
+- The `critical_value` of `covariance_dependence_check` now always agrees with
+  the p-value: for some uncommon pairs of `n_calibration` and `alpha`, where
+  `(n_calibration + 1) * (1 - alpha)` rounds to just above a whole number (999
+  calibration ensembles at `alpha=0.059`, or 99 at `alpha=0.41`), it used to
+  be the next calibration value up. At `alpha` 0.001, 0.005, 0.01, 0.025,
+  0.05, 0.1 and 0.2 it is unchanged for every `n_calibration` up to 200,000.
+
 ## 1.4.1 — 2026-11-14
+
+### Changed
+
+- `Scenario` checks `correlation` with the same check as the composed and
+  financial processes. Error messages for an invalid correlation are worded
+  differently, the tolerances for symmetry, unit diagonal and positive
+  semidefiniteness are slightly stricter, and a matrix that is symmetric only
+  to rounding error is made exactly symmetric before drawing. Scalar
+  correlations draw the same series as before.
+- The API reference no longer documents nine helpers that pipelines and
+  reports use internally: `pipeline_config`, `pipeline_from_config`,
+  `runtime_provenance`, `diagnostic_settings`, `transform_config`,
+  `transform_from_config`, `fresh_model`, `is_sklearn_regressor` and
+  `exception_evidence`. They still import without a warning.
+
+### Deprecated
 
 - Deprecated these names. Each still works as in 1.4.0, warns with a
   `DeprecationWarning` that says what to use instead, and leaves in TimeGym
@@ -671,20 +715,12 @@
 - `default_scenarios` is now defined in `timegym.scenarios`. The old import,
   `from timegym.data.synthetic import default_scenarios`, keeps working until
   2.0.
-- `Scenario` checks `correlation` with the same check as the composed and
-  financial processes. Error messages for an invalid correlation are worded
-  differently, the tolerances for symmetry, unit diagonal and positive
-  semidefiniteness are slightly stricter, and a matrix that is symmetric only
-  to rounding error is made exactly symmetric before drawing. Scalar
-  correlations draw the same series as before.
+
+### Removed
+
 - Run and report metadata no longer repeat the NumPy and pandas versions as
   top-level `numpy` and `pandas` keys; read them from
   `metadata["dependencies"]`, as before.
-- The API reference no longer documents nine helpers that pipelines and
-  reports use internally: `pipeline_config`, `pipeline_from_config`,
-  `runtime_provenance`, `diagnostic_settings`, `transform_config`,
-  `transform_from_config`, `fresh_model`, `is_sklearn_regressor` and
-  `exception_evidence`. They still import without a warning.
 - Removed the empty `plots` and `sklearn` extras. They have installed nothing
   since 1.2.0, when Matplotlib and scikit-learn became core dependencies. An
   install command that still names one, such as `pip install "timegym[plots]"`,
@@ -693,12 +729,17 @@
 
 ## 1.4.0 — 2026-11-12
 
+### Added
+
 - Added `LastValueForecaster`, the last-value baseline under its own name: the
   same forecasts as `NaiveForecaster("last")` with nothing to set, so a
   scorecard reads "LastValueForecaster: 51/100". It replays from a report like
   the other built-in models, and the README, the quick start and the example
   scripts now score it. The hand-written last-value example in the README and
   the custom-model tutorial is now called `RepeatLast`.
+
+### Changed
+
 - The tutorials moved out of `notebooks/` into `tutorials/`, numbered 01–12 in
   reading order, with "Write and test a custom model" second. The 15 source
   notebooks that generate the package are in `source/`, with the 2021 archive
@@ -707,6 +748,8 @@
   and the README's images now show on PyPI too.
 
 ## 1.3.0 — 2026-11-11
+
+### Added
 
 - A custom model's `predict` may return a plain list or NumPy array: one value
   per requested step for one series, or one row per step and one column per
@@ -719,17 +762,25 @@
 - `Pipeline.predict(context, future_index)` also takes a list or NumPy array as
   the past (labelled 0, 1, 2, ...) and any sequence of labels as
   `future_index`.
+
+### Changed
+
 - Forecast and error plots use the scorecard's look: gray dots for
   observations, a black answer key, blue forecast crosses and one key above the
   panels in plain words. Each forecast panel shows the case's score as a colored
   badge, and only the last four horizons of history unless
   `plot_forecasts(history="all")` or a number of steps is given. `plot_errors`
   marks each row's median.
+
+### Fixed
+
 - The scorecard says "1 kind of series" for a one-row card, and the compact
   image puts each noise level's sd on its own line when three or more levels
   would run their headers together.
 
 ## 1.2.0 — 2026-11-10
+
+### Added
 
 - Added the scorecard: `Pipeline(model).scorecard()` runs a forecaster on ten
   kinds of series at low and high noise and returns a `Scorecard`. Its image
@@ -757,14 +808,6 @@
   *Forecasts the requested dates*) with the cases that passed and failed.
   `assert_passed()` names the failed checks first. The scorecard reports how
   many steps wrong dates are shifted.
-- Forecast plots title each panel with the case's 0-100 score, its error
-  against the answer key and its error against what happened, instead of
-  "observed MSE" and "mean-reference MSE"; `plot_errors` labels its axis
-  "Error against the answer key". `ForecastRun.titles` names rows in plain
-  words, and a scorecard's run uses its pattern and noise titles.
-- `pip install timegym` now includes Matplotlib and scikit-learn. The `plots`
-  and `sklearn` extras remain as empty aliases so older install commands work.
-
 - The API reference pages, except Market data, end with signatures and
   docstrings generated from the code by mkdocstrings; the `docs` extra adds
   `mkdocstrings` and `mkdocstrings-python`. Every public class, method and
@@ -773,7 +816,19 @@
   forecaster needs with the four kinds of evidence, and links the scenario
   family, diagnostic and tutorial for each pair that a tutorial covers.
 
+### Changed
+
+- Forecast plots title each panel with the case's 0-100 score, its error
+  against the answer key and its error against what happened, instead of
+  "observed MSE" and "mean-reference MSE"; `plot_errors` labels its axis
+  "Error against the answer key". `ForecastRun.titles` names rows in plain
+  words, and a scorecard's run uses its pattern and noise titles.
+- `pip install timegym` now includes Matplotlib and scikit-learn. The `plots`
+  and `sklearn` extras remain as empty aliases so older install commands work.
+
 ## 1.1.0 — 2026-11-05
+
+### Added
 
 - Added reversible target transforms to `timegym.target`: `LogTransform`,
   `BoxCoxTransform`, `DifferenceTransform` and `ComposedTransform`, with
@@ -783,16 +838,22 @@
 - `SklearnForecaster` adds the `direct` and `multioutput` reductions beside
   `recursive`; `timegym.models.REDUCTIONS` lists them and `Pipeline(reduction=...)`
   selects one.
+- Added tutorials 29 (target transforms) and 30 (reductions).
+
+### Changed
+
 - Pipeline configuration schema 3 records `target_transform`; schema 2
   configurations remain readable.
-- Added tutorials 29 (target transforms) and 30 (reductions).
-- Removed the command-line interface: the `timegym` console script,
-  `python -m timegym`, the `timegym.cli` module and source notebook 13.
-  TimeGym is used as a Python package.
 - `examples/reproduce_report.py` is a standalone script: it replays one case with
   `TestReport.read(...).replay_case(...)`, prints the comparison and exits 1 when
   the case is not reproduced. The installed-wheel CI job replays the report saved
   by `tools/smoke_installed.py --report`.
+
+### Removed
+
+- Removed the command-line interface: the `timegym` console script,
+  `python -m timegym`, the `timegym.cli` module and source notebook 13.
+  TimeGym is used as a Python package.
 - Removed `Pipeline.plot_error()`, the 1.0 alias of `Pipeline.plot_errors()`.
 - Pipeline configuration schema 1 (`strategy` instead of `reduction`) is no longer
   read; `pipeline_from_config` accepts schemas 2 and 3.

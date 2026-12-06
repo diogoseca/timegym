@@ -295,6 +295,12 @@ manifest versions are integers.
 
 ## Signatures
 
+**Deprecated members below.** These still work, warn and will be removed in a
+later release: `Pipeline(model_factory=...)`, `Pipeline.add`, `Pipeline.test`,
+`Pipeline.scorecard`, `Pipeline.plot_tests` and `Pipeline.plot_errors`,
+`EvaluatedCase.result`, and `TestReport.read` with `to_json(path)`. [Upgrading](../guides/upgrading.md) gives
+what replaces each.
+
 ::: timegym.Pipeline
 
 ::: timegym.ForecastRun

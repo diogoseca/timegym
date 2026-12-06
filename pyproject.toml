@@ -1,36 +1,48 @@
 [build-system]
-requires = ["flit_core>=3.9,<4"]
+requires = ["flit_core>=3.12,<4"]
 build-backend = "flit_core.buildapi"
 
 [project]
 name = "timegym"
 dynamic = ["version"]
-description = "A gym for time series forecasting algorithms"
+description = "TimeGym is a Python package that tests time series forecasters on synthetic series with a known answer: a 0 to 100 scorecard of what each one learns, and checks that catch broken forecasts."
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
-license = {file = "LICENSE"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{name = "Diogo Seca"}]
+keywords = ["time series", "forecasting", "forecast evaluation", "synthetic data", "probabilistic forecasting", "testing", "machine learning"]
 dependencies = ["numpy>=1.26,<3", "pandas>=2.2,<4", "scipy>=1.11,<2", "matplotlib>=3.8", "scikit-learn>=1.4"]
 classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Topic :: Software Development :: Testing",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
-    "License :: OSI Approved :: MIT License",
 ]
 
 [project.optional-dependencies]
 features = ["tsfel>=0.1.9", "tqdm>=4.66"]
 market-data = ["yfinance>=0.2.54"]
-dev = ["pytest>=8", "build>=1.2", "nbdev==3.3.26", "black==26.10.1", "nbformat>=5.10", "PyYAML>=6,<7"]
+dev = ["pytest>=8", "build>=1.2", "nbdev==3.3.26", "ipython>=8", "black==26.10.1", "nbformat>=5.10", "PyYAML>=6,<7"]
 notebooks = ["timegym[dev]", "jupyterlab>=4.2", "ipykernel>=6.29", "nbclient>=0.10", "nbconvert>=7.16"]
 examples = ["jupyterlab>=4.2", "ipykernel>=6.29", "openpyxl>=3.1"]
 docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5,<10", "mkdocs-jupyter>=0.25,<1", "mkdocstrings>=1,<2", "mkdocstrings-python>=1.16.2,<3"]
 release = ["build>=1.2", "twine>=6,<7", "PyYAML>=6,<7"]
 
 [project.urls]
+Homepage = "https://diogoseca.github.io/timegym/"
+Documentation = "https://diogoseca.github.io/timegym/"
+Changelog = "https://diogoseca.github.io/timegym/CHANGELOG/"
+Paper = "https://arxiv.org/abs/2105.01404"
 Repository = "https://github.com/diogoseca/timegym"
 Issues = "https://github.com/diogoseca/timegym/issues"
 

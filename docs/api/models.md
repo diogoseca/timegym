@@ -5,11 +5,11 @@ Built-in forecasters and the sklearn reduction: `LastValueForecaster`,
 `DriftForecaster` and `GaussianAR1Forecaster` from `timegym`; `SklearnForecaster`
 and `REDUCTIONS` from `timegym.models`.
 
-Five one-line baselines return point forecasts, one class each, named for the
+Five simple forecasters return point forecasts, one class each, named for the
 forecast it makes:
 
 - `LastValueForecaster()` repeats each series' last value at every step (the
-  naive forecast). It is the baseline the README and the quick start score.
+  naive forecast). It is the forecaster the home page and the Quick start score.
 - `SeasonalLastValueForecaster(period)` repeats the last `period` values, so
   each step gets the last value seen at the same point of the cycle (seasonal
   naive). It needs at least `period` rows.
@@ -24,7 +24,7 @@ Only the two seasonal ones take a `period`, a positive integer. The others have
 nothing to set, so reports and scorecards show them by name
 (*LastValueForecaster: 51/100*). Every one replays from a report. With two or
 more rows of history, built-in step models require a regular index and
-immediately following consecutive future labels. With one row, the baselines
+immediately following consecutive future labels. With one row, these five
 can only require increasing future labels after the history.
 
 `NaiveForecaster(strategy="last", period=1)` is the older spelling of the five,
