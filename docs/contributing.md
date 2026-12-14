@@ -22,7 +22,7 @@ assume the environment is active, so `python` is the one in `.venv`.
 
 ## Change the library in its source notebook
 
-All 25 modules under `timegym/` are generated from the 15 source notebooks
+All 26 modules under `timegym/` are generated from the 15 source notebooks
 listed in [the source map](../source/source-map.json). Edit the implementation
 cells there, the ones marked `#| export`; expand collapsed cells when needed.
 Keep explanatory examples beside the implementation. The 12 tutorials in

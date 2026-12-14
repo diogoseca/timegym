@@ -51,6 +51,7 @@ from .evaluation import ForecastRun, EvaluatedCase
 from .grid import PATTERNS, GridCell, Pattern, scenario_grid
 from .scorecard import Scorecard
 from .diagnostics import compare_reports
+from .tries import HeldOutReuseWarning, hold_out, track_tries
 
 __all__ = [
     "Case",
@@ -81,6 +82,9 @@ __all__ = [
     "scenario_grid",
     "cases_from_series",
     "compare_reports",
+    "track_tries",
+    "hold_out",
+    "HeldOutReuseWarning",
 ]
 
 # %% ../source/12_package.ipynb #12_package-05

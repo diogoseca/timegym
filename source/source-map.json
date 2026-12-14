@@ -65,7 +65,8 @@
       "notebook": "source/10_reports_and_replay.ipynb",
       "modules": [
         "timegym/reporting.py",
-        "timegym/provenance.py"
+        "timegym/provenance.py",
+        "timegym/tries.py"
       ]
     },
     {

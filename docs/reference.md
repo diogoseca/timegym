@@ -21,6 +21,8 @@ Underscore-prefixed names and modules, including `_internal` and
 | `Pipeline`, `LastValueForecaster`, `SeasonalLastValueForecaster`, `MeanForecaster`, `SeasonalMeanForecaster`, `DriftForecaster`, `GaussianAR1Forecaster` | `timegym` | Public | [Pipeline and reports](api/pipeline.md); [Models and reductions](api/models.md) |
 | `ForecastRun`, `EvaluatedCase`, `TestReport`, `DiagnosticResult`, `CaseResult` | `timegym` | Public | [Pipeline and reports](api/pipeline.md) |
 | `compare_reports` | `timegym` | Public | [Metrics and diagnostics](api/diagnostics.md#compare-two-forecasters-on-the-same-cases) |
+| `track_tries`, `hold_out`, `HeldOutReuseWarning` | `timegym` | Public | [Metrics and diagnostics](api/diagnostics.md#count-every-try-on-the-same-cases) |
+| `TriesRecord` | `timegym.tries` | Public | [Metrics and diagnostics](api/diagnostics.md#count-every-try-on-the-same-cases) |
 | `Scorecard`, `PATTERNS`, `Pattern`, `GridCell`, `scenario_grid` | `timegym` | Public | [Scorecards and the scenario grid](api/scorecard.md) |
 | `verdict`, `VERDICTS`, `ScorecardComparison` | `timegym.scorecard` | Public | [Scorecards and the scenario grid](api/scorecard.md) |
 | `noise_levels`, `NOISE_LOW`, `NOISE_HIGH` | `timegym.grid` | Public | [Scorecards and the scenario grid](api/scorecard.md) |

@@ -107,5 +107,9 @@ with the noise of that future, so a lucky model can look good on a few
 origins. Use many origins, compare models on the same cases, and use the
 scorecard on TimeGym's own series to see which kinds of series your model gets
 wrong ([What TimeGym tests, and what it does not](../concepts/scope.md#on-your-own-data)).
+Every model you try on the same cases raises the chance that one wins by luck:
+`timegym.track_tries(path)` keeps count across sessions, and
+`timegym.hold_out(after=...)` keeps the last dates for one final test
+([Count every model you try](compare-two-models.md#count-every-model-you-try)).
 The [Real-data forecasts tutorial](../../tutorials/07_real_data_forecasts.ipynb)
 and the [examples](../examples.md) show backtests on real data.

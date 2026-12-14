@@ -10,6 +10,7 @@ the question:
 | Is the gap on one kind of series real? | A paired test on that row alone, with more series | [below](#is-a-gap-real) |
 | Did my new version get worse than the one I trust? | `card.compare(baseline)` and `assert_no_regression()` | [Use TimeGym in CI](use-in-ci.md) |
 | Which model is better on my own data? | `result.compare(baseline, metric=...)`, or `compare_reports` for several | [below](#on-your-own-data) |
+| Did one of the many models I tried win by luck? | `timegym.track_tries(path)` before the first run | [below](#count-every-model-you-try) |
 
 Avoid one shortcut: a single comparison over every case of a scorecard run
 averages errors of very different sizes, and it can contradict the scorecard
@@ -200,3 +201,87 @@ manifest key, such as a region. To compare several models with one baseline,
 use `compare_reports`, which corrects for how many were tried.
 [Compare two forecasters on the same cases](../api/diagnostics.md#compare-two-forecasters-on-the-same-cases)
 explains each setting and how the test works.
+
+<a id="count-every-model-you-try"></a>
+
+## Count every model you try
+
+Try enough models on the same cases and one will beat the baseline by luck,
+even on a series that nothing can forecast. `compare_reports` allows for every
+model passed to it in one call, but ideas usually come one at a time, over
+days. A record of tries keeps the count across calls and sessions. Start it
+at the top of the notebook, before the first run, and set the last dates
+aside for the final test:
+
+```python
+import timegym
+from timegym import DriftForecaster, MeanForecaster
+
+record = timegym.track_tries("store-tries.jsonl")  # every run from here on is written to this file
+timegym.hold_out(after="2024-05-05")                # the last week is kept for the final test
+
+work = [case for case in cases if case.manifest["origin"] < "2024-05-05"]
+final = [case for case in cases if case.manifest["origin"] == "2024-05-05"]
+
+baseline = Pipeline(LastValueForecaster(), name="last value").run(cases=work)
+for name, model in [("mean so far", MeanForecaster()), ("straight line", DriftForecaster())]:
+    Pipeline(model, name=name).run(cases=work)
+candidate = Pipeline(SeasonalLastValueForecaster(period=7), name="last week").run(cases=work)
+print(candidate.compare(baseline, metric="mae", cluster="store"))
+```
+
+```text
+mae against the baseline (lower is better; alpha 0.05; cases in one store move together; counts 3 tries on these cases)
+  last week  better               3.4 against 9.53 (-64%) over 48 cases in 16 clusters, p = 0.0001
+```
+
+The two models run before count as tries, as if all three had been passed to
+`compare_reports` in one call. The baseline is not counted, since the
+question is whether anything beat it. Here the gap is far too large to be
+luck. Running a model again with the same results counts once, and the
+record continues in the same file the next day.
+
+The first comparison on held-out dates is the final test, and every model
+scored on those dates before it, in the same session, belongs to it:
+
+```python
+final_baseline = Pipeline(LastValueForecaster(), name="last value").run(cases=final)
+final_candidate = Pipeline(SeasonalLastValueForecaster(period=7), name="last week").run(cases=final)
+print(final_candidate.compare(final_baseline, metric="mae", cluster="store"))
+```
+
+```text
+mae against the baseline (lower is better; alpha 0.05; cases in one store move together; counts 1 try on these cases)
+  last week  better               3.71 against 7.88 (-53%) over 16 cases in 16 clusters, p = 0.0001
+Held out: these cases forecast dates after 2024-05-05, kept for the final test, and this comparison is that test. From now on, a forecaster with new results on those dates gets a HeldOutReuseWarning.
+```
+
+A model run on those dates afterwards gets a warning, because its result is
+no longer a clean final test. The run still returns its result, unchanged:
+
+```python
+Pipeline(MeanForecaster(), name="mean so far").run(cases=final)
+```
+
+```text
+HeldOutReuseWarning: "mean so far" was scored on 7 dates after 2024-05-05, which are kept for the final test. The final test already used them on 14 Dec 2026, with "last value" and "last week", so 3 forecasters have now been scored on those dates and this result is not a clean final test. Report it as such, or wait for dates that have not been used.
+```
+
+TimeGym decides which cases score held-out dates from the dates they
+forecast, not from how you split them, so a case that reaches past the date
+by mistake is caught too. `print(record)` sums up the file:
+
+```python
+print(record)
+record.stop()  # stop writing to the file
+```
+
+```text
+Tries recorded in store-tries.jsonl
+  dates after 2024-05-05 are kept for the final test
+  48 cases, origins 2024-03-24 to 2024-04-21: 4 forecasters, "last value", "mean so far", "straight line", "last week"
+  16 cases, origin 2024-05-05 (forecasts held-out dates): 3 forecasters, "last value", "last week", "mean so far"
+```
+
+[Count every try on the same cases](../api/diagnostics.md#count-every-try-on-the-same-cases)
+says what the file keeps and what the record does not count.
