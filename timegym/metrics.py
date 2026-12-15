@@ -170,6 +170,14 @@ def pinball(observed, quantiles, levels):
 
 
 # %% ../source/09_scores_and_diagnostics.ipynb #metrics-interval
+def _outside(observed, lower, upper):
+    """Which outcomes fall below a band and which above it, as two boolean arrays; one on an end is inside.
+
+    The ``interval_coverage`` metric and ``coverage`` both count with it, so they agree on what is inside.
+    """
+    return observed < lower, observed > upper
+
+
 def _symmetric(levels, *, median):
     """Refuse levels whose pairs are not symmetric around 0.5, or that lack 0.5 when it is needed."""
     paired = np.allclose(levels + levels[::-1], 1.0, rtol=0.0, atol=1e-9)

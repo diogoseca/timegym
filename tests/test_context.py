@@ -227,7 +227,7 @@ def test_a_run_records_the_context_and_splits_results_by_it(tmp_path):
     comparison = result.compare(baseline, metric="mae", by="regime")
     assert "regime volatile" in str(comparison) and "regime calm" in str(comparison)
     pd.testing.assert_frame_equal(compare_reports(result, baseline, metric="mae", by="regime").table, comparison.table)
-    with pytest.raises(ValueError, match="has no manifest key 'sector', nor a context key"):
+    with pytest.raises(ValueError, match="has no label, manifest key or context key 'sector'"):
         result.compare(baseline, metric="mae", by="sector")
 
 

@@ -23,7 +23,7 @@ TABLE = ["pattern", "noise", "score", "score_low", "score_high", "verdict", "set
 
 def _old_scorecard(pipeline, *args, **kwargs):
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
+        warnings.simplefilter("ignore", FutureWarning)
         return pipeline.scorecard(*args, **kwargs)
 
 
@@ -119,11 +119,83 @@ def test_the_result_answers_for_its_report():
         Pipeline(Broken()).run(["trend"], instances=1).assert_passed()
 
 
+class _Crashes:
+    """Crashes on every series whose history ends above ``above``, with ``error``."""
+
+    def __init__(self, error=RuntimeError("the solver did not converge"), above=-np.inf):
+        self.error, self.above = error, above
+
+    def fit(self, history):
+        self.last = history.iloc[-1].to_numpy()
+        return self
+
+    def predict(self, future_index):
+        if self.last[0] > self.above:
+            raise self.error
+        return np.tile(self.last, (len(future_index), 1))
+
+
+def test_the_scorecard_says_why_the_model_crashed():
+    card = Pipeline(_Crashes()).run(["trend"], instances=2).scorecard
+    assert "✗ Runs without errors (0/4): RuntimeError: the solver did not converge" in card.to_markdown()
+    figure = card.plot()
+    texts = [text.get_text() for text in figure.texts]
+    assert any("Runs without errors (4 failed): RuntimeError: the solver did not converge" in t for t in texts)
+    plt.close(figure)
+
+    # Two different errors: the first is shown and the other counted.
+    class TwoErrors(_Crashes):
+        def predict(self, future_index):
+            raise ValueError("above zero") if self.last[0] > 0 else RuntimeError("at or below zero")
+
+    text = Pipeline(TwoErrors()).run(["noise"], instances=4).scorecard.to_markdown()
+    assert ", and 1 other error (result.assert_passed() lists them)" in text
+    # A long error is cut to its first 100 characters.
+    long = Pipeline(_Crashes(ValueError("x" * 500))).run(["noise"], instances=1).scorecard.to_markdown()
+    assert f"(0/2): ValueError: {'x' * 87}…\n" in long
+
+    # A model that never crashes has nothing to add.
+    passing = Pipeline(LastValueForecaster()).run(["trend"], instances=2).scorecard.to_markdown()
+    assert "✓ Runs without errors (4/4) ·" in passing
+
+
+def test_failure_lines_name_the_noise_level_and_where_your_own_cases_end():
+    with pytest.raises(AssertionError) as grid:
+        Pipeline(_Crashes()).run(["trend"], instances=1).assert_passed()
+    lines = str(grid.value).splitlines()
+    assert "  trend[Low noise, seed=0] model_execution: RuntimeError: the solver did not converge" in lines
+    assert "  trend[High noise, seed=0] model_execution: RuntimeError: the solver did not converge" in lines
+
+    with pytest.raises(AssertionError) as scenarios:
+        Pipeline(_Crashes()).run([Scenario("ar1", 20, 3), Scenario("ar1", 20, 3)], seeds=[3]).assert_passed()
+    assert "  ar1 (2)[seed=3] model_execution" in str(scenarios.value)
+
+    series = pd.Series(np.arange(30.0), index=pd.date_range("2024-01-01", periods=30, freq="D"))
+    with pytest.raises(AssertionError) as own:
+        Pipeline(_Crashes()).run(cases=cases_from_series(series, [20], 5, name="sales")).assert_passed()
+    assert "  sales[origin=2024-01-20] model_execution" in str(own.value)
+
+    # A report read back from its file names its cases the same way.
+    report = Pipeline(_Crashes()).run(["trend"], instances=1).report
+    with pytest.raises(AssertionError, match=r"trend\[High noise, seed=0\]"):
+        TestReport.from_json(report.to_json()).assert_passed()
+
+
+def test_a_report_and_a_run_show_as_one_short_line():
+    result = Pipeline(LastValueForecaster()).run()
+    # In a notebook, result.assert_passed() on its own line shows the report it returns.
+    assert repr(result.assert_passed()) == "TestReport('LastValueForecaster', 200 cases, 0 failed)"
+    assert repr(result) == "ForecastRun('LastValueForecaster', 200 cases, 0 failed)"
+    broken = Pipeline(_Crashes(), name="Broken").run(["trend"], instances=2)
+    assert repr(broken.report) == "TestReport('Broken', 4 cases, 4 failed: Runs without errors (4))"
+    assert repr(TestReport(cases=[])) == "TestReport(0 cases, 0 failed)"
+
+
 def test_save_writes_the_report_and_load_reads_it_back(tmp_path):
     result = Pipeline(LastValueForecaster()).run(["trend"], instances=2)
     path = tmp_path / "report.json"
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         assert result.save(path) == path
         assert path.read_text(encoding="utf-8") == result.to_json() + "\n"
         loaded = TestReport.load(path)
@@ -274,9 +346,9 @@ def test_forecast_runs_made_elsewhere_keep_their_data_and_have_no_card():
 # --- The calls run() replaces ---------------------------------------------------------------
 
 def _one_warning(caught):
-    messages = [str(w.message) for w in caught if w.category is DeprecationWarning]
+    messages = [str(w.message) for w in caught if w.category is FutureWarning]
     assert len(messages) == 1, messages
-    assert next(w for w in caught if w.category is DeprecationWarning).filename == __file__
+    assert next(w for w in caught if w.category is FutureWarning).filename == __file__
     return messages[0]
 
 
@@ -297,7 +369,7 @@ def test_test_warns_and_keeps_its_old_series():
 
 def test_test_still_takes_ready_made_cases():
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
+        warnings.simplefilter("ignore", FutureWarning)
         report = Pipeline(LastValueForecaster()).test(cases=_own_data())
         with pytest.raises(ValueError, match="not both"):
             Pipeline(LastValueForecaster()).test(["trend"], cases=_own_data())

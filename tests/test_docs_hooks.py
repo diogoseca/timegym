@@ -93,6 +93,18 @@ def test_site_link_check_reports_missing_targets(tmp_path):
     assert broken_links(tmp_path) == [('page/index.html', 'missing.ipynb')]
 
 
+def test_site_link_check_reports_missing_anchors(tmp_path):
+    from tools.check_site_links import broken_links
+
+    (tmp_path / 'page').mkdir()
+    (tmp_path / 'other').mkdir()
+    (tmp_path / 'page' / 'index.html').write_text(
+        '<h2 id="here">Here</h2><a href="#here">same page</a><a href="#nowhere">missing</a>'
+        '<a href="../other/#there">other page</a><a href="../other/#gone">missing there</a>')
+    (tmp_path / 'other' / 'index.html').write_text('<p id="there">There</p>')
+    assert broken_links(tmp_path) == [('page/index.html', '#nowhere'), ('page/index.html', '../other/#gone')]
+
+
 def test_moved_pages_redirect_to_built_pages(tmp_path):
     from tools.docs_hooks import MOVED_PAGES, on_post_build
 

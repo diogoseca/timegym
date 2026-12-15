@@ -1,4 +1,5 @@
 """The scorecard grid, its exact references, seeding, scores, mistakes and checks."""
+import dataclasses
 import math
 import re
 import tomllib
@@ -235,6 +236,25 @@ def test_the_answer_key_scores_100_everywhere_with_no_mistakes():
     assert card.table["score"].min() == pytest.approx(100)
     assert (card.table["mistakes"] == "").all()
     assert len(card.good_at) == 10 and card.fails_at == []
+
+
+def test_good_at_and_fails_at_read_the_rounded_score_the_badges_show():
+    card = Pipeline(LastValueForecaster()).run(["level_shift", "mean_reverting"]).scorecard
+    shift = card.table[card.table["pattern"] == "level_shift"]
+    assert (shift["score"] < 70).all() and (shift["score"].round() == 70).all()  # 69.5: shown as "70 Good"
+    assert (shift["verdict"] == "Good").all()
+    assert "Sudden level shift" in card.good_at
+    assert "| Sudden level shift | 70 Good? | 70 Good? |" in card.to_markdown()
+
+    # Just under 40 and just over a drop of 25, as the badges round them.
+    table = card.table.copy()
+    table.loc[table["pattern"] == "level_shift", "score"] = [39.6, 39.6]
+    table.loc[table["pattern"] == "mean_reverting", "score"] = [64.6, 39.6]  # badges 65 and 40: a drop of 25
+    edited = dataclasses.replace(card, table=table)
+    assert edited.fails_at == [] and edited.good_at == []
+    assert edited.noise_sensitive == ["Mean reversion (AR(1)): shocks fade"]
+    table.loc[table["pattern"] == "level_shift", "score"] = [39.4, 80.0]
+    assert dataclasses.replace(card, table=table).fails_at == ["Sudden level shift"]
 
 
 def test_values_one_step_late_are_named_on_the_seasonal_cycle():
@@ -646,7 +666,7 @@ def test_interval_level_must_be_a_number_between_0_and_1(monkeypatch, bad):
         Pipeline(LastValueForecaster()).scorecard(["trend"], instances=3, interval_level=bad)
     with pytest.raises(ValueError, match="interval_level must be a number between 0 and 1"):
         _scorecard(Pipeline(LastValueForecaster()), ["trend"], instances=3, interval_level=bad)
-    with pytest.warns(DeprecationWarning), pytest.raises(ValueError, match="interval_level must be"):
+    with pytest.warns(FutureWarning), pytest.raises(ValueError, match="interval_level must be"):
         deprecated_scorecard(Pipeline(LastValueForecaster()), ["trend"], instances=3, interval_level=bad)
 
 
@@ -657,7 +677,7 @@ def test_the_card_keeps_its_interval_level_and_older_constructions_still_work(la
     assert last_value_card.interval_level == 0.95
     card = Pipeline(LastValueForecaster()).scorecard(["trend"], instances=3, interval_level=np.float32(0.9))
     assert type(card.interval_level) is float and card.interval_level == pytest.approx(0.9)
-    with pytest.warns(DeprecationWarning):
+    with pytest.warns(FutureWarning):
         old = deprecated_scorecard(Pipeline(LastValueForecaster()), ["trend"], instances=3, interval_level=0.99)
     assert old.interval_level == 0.99
     fields = last_value_card
@@ -726,17 +746,17 @@ def test_fitted_is_the_old_name_of_attainable_by_and_still_works_with_a_warning(
     from timegym.grid import Pattern
 
     build = PATTERNS["trend"].build
-    with pytest.warns(DeprecationWarning, match=r"Pattern\(fitted=...\) is now Pattern\(attainable_by=...\)"):
+    with pytest.warns(FutureWarning, match=r"Pattern\(fitted=...\) is now Pattern\(attainable_by=...\)"):
         old = Pattern("x", "X", "x", "y", "z", build, fitted=lambda: MeanForecaster())
     assert isinstance(old.attainable_by(), MeanForecaster)
-    with pytest.warns(DeprecationWarning, match=r"Pattern.fitted is now Pattern.attainable_by"):
+    with pytest.warns(FutureWarning, match=r"Pattern.fitted is now Pattern.attainable_by"):
         fresh = PATTERNS["trend"].fitted
     first, second = fresh(), fresh()
     assert type(first) is type(PATTERNS["trend"].attainable_by) and first is not second
     assert first is not PATTERNS["trend"].attainable_by
-    with pytest.warns(DeprecationWarning):
+    with pytest.warns(FutureWarning):
         assert Pattern("x", "X", "x", "y", "z", build).fitted is None
-    with pytest.warns(DeprecationWarning), pytest.raises(TypeError, match="not both"):
+    with pytest.warns(FutureWarning), pytest.raises(TypeError, match="not both"):
         Pattern("x", "X", "x", "y", "z", build, MeanForecaster(), fitted=LastValueForecaster)
 
 

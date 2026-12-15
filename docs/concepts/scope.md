@@ -1,4 +1,4 @@
-# What TimeGym tests, and what it does not
+# Limitations: what TimeGym tests, and what it does not
 
 TimeGym simulates the series it tests on, so it knows the best possible
 forecast for every future step: the answer key. That lets it answer some
@@ -49,7 +49,9 @@ if you ask, and counts cases cut from one series as one piece of evidence when
 you name that series with `cluster=`.
 For forecasts of a yes/no outcome,
 [`result.calibration()`](../api/diagnostics.md#are-the-chances-honest) says whether a
-forecast of 70% came true about 70% of the time.
+forecast of 70% came true about 70% of the time. For prediction intervals,
+[`result.coverage()`](../api/diagnostics.md#are-the-bands-honest) says whether an
+80% band held about 80% of what happened, and whether the misses fall on one side.
 
 ## The model never sees the future
 
@@ -107,12 +109,14 @@ worse model. Run the check when your model should behave this way:
 A score compares two errors: the error nobody could avoid, because the future
 has noise in it, and the extra error the model added. 100 means no extra
 error, and 50 means the extra error is as large as the noise. The formula is
-`100 * unavoidable / (unavoidable + avoidable)`, pooled over the cell's series
-([The score](../api/scorecard.md#the-score)). Read a score in four ways:
+`100 * unavoidable / (unavoidable + avoidable)`, with each error averaged over
+the cell's series first
+([How a score is computed](how-timegym-decides.md#how-a-score-is-computed)).
+Read a score in four ways:
 
 - **Against 100.** 100 is the answer key itself: the forecast of someone who
   knows exactly how the series was made.
-- **Against the attainable score.** The `attainable` column, the small
+- **Against the attainable mark.** The `attainable` column, the small
   triangle on the picture, is what the right kind of model scores when it has
   to estimate its parameters from the same history. It is an estimate from 200
   series, not a ceiling: a model can land above it on a given card

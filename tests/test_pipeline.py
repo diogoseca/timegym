@@ -1,3 +1,5 @@
+import textwrap
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -450,6 +452,33 @@ def test_a_function_or_a_class_in_the_models_place_makes_a_fresh_model_for_every
         assert [case.metrics for case in run.report.cases] == [case.metrics for case in expected.report.cases]
     assert len(made) == 2 and made[0] is not made[1]
     assert all(hasattr(model, "history_") for model in made)  # each one fitted by the pipeline
+
+
+def test_a_function_that_makes_forecasts_is_refused_with_how_to_wrap_it():
+    def my_forecast(history, horizon):
+        return np.repeat(history.iloc[-1], horizon)
+
+    with pytest.raises(TypeError) as refused:
+        Pipeline(my_forecast)
+    message = str(refused.value)
+    assert "my_forecast() needs 'history' and 'horizon'" in message
+    assert "class MyForecast:" in message and "def predict(self, future_index):" in message
+    assert 'return my_forecast(self.history["y"], len(future_index))' in message
+
+    # The wrapper the message shows runs as it is.
+    namespace = {"my_forecast": my_forecast, "Pipeline": Pipeline}
+    exec(textwrap.dedent(message.split("\n\n", 1)[1]), namespace)
+    wrapped = Pipeline(namespace["MyForecast"]()).run([Scenario("trend", history_length=20, horizon=3)], seeds=[0])
+    wrapped.assert_passed()
+
+    # Functions that need no arguments still make a model for every case.
+    def make_model(alpha=0.3, *args, **kwargs):
+        return LastValueForecaster()
+
+    for maker in (make_model, lambda: LastValueForecaster(), LastValueForecaster):
+        Pipeline(maker)
+    with pytest.raises(TypeError, match=r"my_forecast\(\) needs 'horizon'"):
+        Pipeline(lambda horizon: None)
 
 
 def test_an_object_with_fit_and_predict_is_a_model_even_if_it_can_be_called():

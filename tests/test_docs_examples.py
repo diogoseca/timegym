@@ -169,7 +169,7 @@ def test_calibration_example_on_the_scores_page_prints_what_the_page_shows():
     from timegym import MeanForecaster, Pipeline
 
     text = (ROOT / "docs/api/diagnostics.md").read_text(encoding="utf-8")
-    section = text[text.index("## Are the chances honest?"):text.index("## Case-level uncertainty intervals")]
+    section = text[text.index("## Are the chances honest?"):text.index("## Are the bands honest?")]
     (code,) = re.findall(r"^```python\n(.*?)^```", section, flags=re.M | re.S)
     (shown,) = re.findall(r"^```text\n(.*?)^```", section, flags=re.M | re.S)
     namespace = {"__name__": "docs"}
@@ -192,6 +192,28 @@ def test_calibration_example_on_the_scores_page_prints_what_the_page_shows():
     used = mean.table[mean.table["forecasts"] > 0]
     assert used["low"].min() == 0.4 and used["high"].max() == 0.6  # "between 40% and 60%"
     assert f"{mean.slope:.2f}" == "-0.14"
+
+
+def test_coverage_example_on_the_scores_page_prints_what_the_page_shows():
+    import contextlib
+    import io
+
+    from timegym import Pipeline
+
+    text = (ROOT / "docs/api/diagnostics.md").read_text(encoding="utf-8")
+    section = text[text.index("## Are the bands honest?"):text.index("## Case-level uncertainty intervals")]
+    (code,) = re.findall(r"^```python\n(.*?)^```", section, flags=re.M | re.S)
+    (shown,) = re.findall(r"^```text\n(.*?)^```", section, flags=re.M | re.S)
+    namespace = {"__name__": "docs"}
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        exec(code, namespace)
+    assert printed.getvalue() == shown
+    scores = set()  # "The scorecard gives all four the same score, 99.2"
+    for model in (namespace["MeanWithBand"](width=0.4), namespace["MeanWithBand"](shift=1.0)):
+        card = Pipeline(model).run(["noise"], instances=30).scorecard
+        scores |= {f"{score:.1f}" for score in card.table["score"]}
+    assert scores == {"99.2"}
 
 
 def test_irregular_readings_recipe_never_looks_ahead():

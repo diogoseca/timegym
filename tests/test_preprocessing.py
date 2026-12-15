@@ -21,7 +21,7 @@ from timegym.target import (
 )
 
 # These helpers are deprecated; tests/test_deprecations.py checks their warnings.
-pytestmark = pytest.mark.filterwarnings(r"ignore:.* is deprecated and will be removed in a later release:DeprecationWarning")
+pytestmark = pytest.mark.filterwarnings(r"ignore:.* is deprecated and will be removed in a later release:FutureWarning")
 
 
 @pytest.fixture

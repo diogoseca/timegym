@@ -1,6 +1,7 @@
 """Your own cases: cutting a series into cases, scoring them, and scoring forecasts made earlier."""
 
 import json
+import warnings
 
 import matplotlib
 
@@ -87,10 +88,31 @@ def test_missing_values_are_refused_with_the_origin_named():
     rain = daily_rain()
     rain.iloc[70] = np.nan
     assert len(cases_from_series(rain, [60], 7)) == 1  # the gap lies after this case
-    with pytest.raises(ValueError, match="origin 80: the history has missing"):
+    with pytest.raises(ValueError, match="origin 80: the history has missing") as history:
         cases_from_series(rain, [60, 80], 7)
-    with pytest.raises(ValueError, match="origin 65: the future has missing"):
+    assert "using only earlier values" in str(history.value) and "drop them" not in str(history.value)
+    with pytest.raises(ValueError, match="origin 65: the steps to forecast have missing") as future:
         cases_from_series(rain, [65], 7)
+    assert "choose an origin whose next steps were all measured" in str(future.value)
+
+
+def test_dates_with_no_regular_frequency_warn_that_the_built_in_models_will_fail():
+    rain = daily_rain().drop(daily_rain().index[70])  # one day missing, as after dropping a blank row
+    with pytest.warns(UserWarning, match="dates have no regular frequency") as warned:
+        cases = cases_from_series(rain, [60, 80], 7)
+    assert "series.asfreq('D')" in str(warned[0].message) and warned[0].filename == __file__
+    run = Pipeline(LastValueForecaster()).run(cases=cases)
+    assert run.checks[0]["failed"] == 1  # the case whose history holds the gap, as the warning said
+    months = pd.Series(np.arange(30.0), index=pd.period_range("2020-01", periods=31, freq="M").delete(5))
+    with pytest.warns(UserWarning, match="no regular frequency"):
+        cases_from_series(months, [20], 3)
+    # Regular dates, numbers and business days cut without a word.
+    regular = [daily_rain(), pd.Series(np.arange(40.0), index=pd.bdate_range("2024-01-01", periods=40)),
+               pd.Series(np.arange(40.0)), pd.Series(np.arange(40.0), index=pd.period_range("2020-01", periods=40, freq="M"))]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for series in regular:
+            cases_from_series(series, [30], 5)
 
 
 @pytest.mark.parametrize("origins, horizon, message", [

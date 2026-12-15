@@ -1,0 +1,6 @@
+# GitHub's language bar. TimeGym is a Python package, but its notebooks (the
+# source notebooks, tutorials and examples, saved with their outputs and
+# pictures) are several times larger than its Python files, so GitHub showed
+# the repository as Jupyter Notebook. Leave them out of the language count.
+# This changes nothing else: diffs, search and git treat them as before.
+*.ipynb linguist-detectable=false

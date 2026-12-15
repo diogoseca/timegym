@@ -1,5 +1,8 @@
 """Deprecated names still work, warn once at the caller's line and name what to use instead."""
+import os
 from pathlib import Path
+import subprocess
+import sys
 import warnings
 
 import matplotlib
@@ -21,13 +24,24 @@ LATER = "is deprecated and will be removed in a later release"
 
 def deprecated_call(match, function, *args, **kwargs):
     """Call ``function`` expecting exactly one deprecation warning, raised at this file's call line."""
-    with pytest.warns(DeprecationWarning) as caught:
+    with pytest.warns(FutureWarning) as caught:
         result = function(*args, **kwargs)
-    messages = [str(warning.message) for warning in caught if warning.category is DeprecationWarning]
+    messages = [str(warning.message) for warning in caught if warning.category is FutureWarning]
     assert len(messages) == 1, messages
     assert LATER in messages[0] and match in messages[0], messages[0]
     assert Path(caught[0].filename).resolve() == Path(__file__).resolve()
     return result
+
+
+def test_an_old_name_in_a_module_of_your_own_shows_its_warning_under_python_s_default_filters(tmp_path):
+    # Python hides a DeprecationWarning raised outside the script it runs; a FutureWarning shows.
+    (tmp_path / "mycode.py").write_text('from timegym import Scenario\nScenario("ar1", context_length=40, horizon=4)\n')
+    environment = {key: value for key, value in os.environ.items() if key != "PYTHONWARNINGS"}
+    environment["PYTHONPATH"] = os.pathsep.join([str(Path(__file__).parents[1]), str(tmp_path)])
+    completed = subprocess.run([sys.executable, "-c", "import mycode"], cwd=tmp_path, env=environment,
+                               capture_output=True, text=True)
+    assert completed.returncode == 0, completed.stderr
+    assert "mycode.py:2: FutureWarning: Scenario(context_length=...) " + LATER in completed.stderr, completed.stderr
 
 
 @pytest.fixture
@@ -73,7 +87,7 @@ def test_helpers_that_call_other_deprecated_helpers_warn_once(frame):
 def test_tsfel_features_warn_before_validating_their_input():
     from timegym.features import add_tsfel_features
 
-    with pytest.warns(DeprecationWarning, match="add_tsfel_features is deprecated"), pytest.raises(TypeError):
+    with pytest.warns(FutureWarning, match="add_tsfel_features is deprecated"), pytest.raises(TypeError):
         add_tsfel_features([1.0, 2.0])
 
 
@@ -86,13 +100,13 @@ def test_fractional_differencing_orders_warn_and_integer_orders_stay_silent(fram
     pd.testing.assert_frame_equal(result, expected)
     recwarn.clear()
     pd.testing.assert_frame_equal(differencing(frame, 2, lag=3), frame.diff(3).diff(3).iloc[6:])
-    assert not [warning for warning in recwarn if warning.category is DeprecationWarning]
+    assert not [warning for warning in recwarn if warning.category is FutureWarning]
 
 
 def test_get_stock_warns_and_names_its_chapter():
     from timegym.data.real import get_stock
 
-    with pytest.warns(DeprecationWarning, match=r'get_stock is deprecated .*"Real data" \(source/02_real_data\.ipynb\)'):
+    with pytest.warns(FutureWarning, match=r'get_stock is deprecated .*"Real data" \(source/02_real_data\.ipynb\)'):
         with pytest.raises(ValueError, match="ticker"):
             get_stock("")
 
@@ -184,13 +198,31 @@ def test_pipeline_plot_errors_matches_run_plot_errors():
     np.testing.assert_array_equal(_pixels(figure), _pixels(expected))
 
 
+@pytest.mark.parametrize("name", ["add", "test", "scorecard", "plot_tests", "plot_errors"])
+def test_each_deprecated_pipeline_method_says_so_and_what_to_use_in_its_docstring(name):
+    docstring = " ".join(getattr(Pipeline, name).__doc__.split())
+    first = getattr(Pipeline, name).__doc__.splitlines()[0]
+    assert first.endswith(" instead."), first
+    assert "will be removed in a later release" in docstring
+
+
+def test_the_plot_tests_docstring_gives_the_forecast_lengths_it_and_run_use():
+    docstring = " ".join(Pipeline.plot_tests.__doc__.split())
+    run_case = Pipeline(LastValueForecaster()).run(["noise"], seeds=[0], keep_data=True).cases[0].case
+    test_case = default_scenarios()[0]
+    assert (run_case.manifest["history_length"], run_case.manifest["horizon"]) == (120, 24)
+    assert (test_case.history_length, test_case.horizon) == (120, 12)
+    assert "``run`` keeps its defaults of 120 steps of history and 24 to forecast, and ``test`` of 120 and 12" in docstring
+    assert "240 steps of history and 80 to forecast" in docstring
+
+
 def test_old_default_scenarios_path_is_the_same_function_and_silent(recwarn):
     from timegym.data import synthetic
 
     assert synthetic.default_scenarios is default_scenarios
     assert synthetic.Case is Case and synthetic.Scenario is Scenario
     assert synthetic.default_scenarios()[0].kind == "white_noise"
-    assert not [warning for warning in recwarn if warning.category is DeprecationWarning]
+    assert not [warning for warning in recwarn if warning.category is FutureWarning]
 
 
 # The past a forecaster sees is its history: the old name, context, still works and warns.
@@ -223,7 +255,7 @@ def test_default_scenarios_and_scenario_grid_take_the_old_keyword():
 
 def test_process_functions_take_the_old_keyword():
     expected = Scenario("composite", 24, 4, {}, 1, 7).generate()
-    with pytest.warns(DeprecationWarning) as caught:
+    with pytest.warns(FutureWarning) as caught:
         case = generate_process("composite", {}, context_length=24, horizon=4, n_targets=1, seed=7)
         resolved = resolve_process("garch", {}, context_length=12, horizon=2, n_targets=2, seed=9)
         joint = generate_joint_process("garch", resolved, context_length=12, horizon=2, n_targets=2, seed=9)
@@ -286,7 +318,7 @@ def test_the_built_in_models_and_target_transforms_take_the_old_keyword():
               (lambda: SklearnForecaster([Ridge()], window_length=4), "SklearnForecaster.fit")]
     for make, name in models:
         message = f"{name}(context=...) {LATER}: use {name}(history=...)"
-        with pytest.warns(DeprecationWarning) as caught:
+        with pytest.warns(FutureWarning) as caught:
             old = make().fit(context=history).predict(future)
         assert [str(warning.message) for warning in caught] == [message]
         assert Path(caught[0].filename).resolve() == Path(__file__).resolve()
@@ -305,7 +337,7 @@ def test_scorecard_calls_take_the_old_keyword():
 
     pipeline = Pipeline(LastValueForecaster())
     expected = pipeline.run(["trend"], instances=2, history_length=40).scorecard
-    with pytest.warns(DeprecationWarning) as caught:
+    with pytest.warns(FutureWarning) as caught:
         method = pipeline.scorecard(["trend"], instances=2, context_length=40)
         function = scorecard(pipeline, ["trend"], instances=2, context_length=40)
     messages = [str(warning.message) for warning in caught]
@@ -322,7 +354,7 @@ def test_scorecard_calls_take_attainable_by_its_old_name_and_run_takes_only_the_
     settings = dict(noise_levels=[1.0], instances=1, horizon=6)
     expected = pipeline.run(["trend"], **settings, simulate_attainable=True).scorecard
     assert np.isfinite(expected.table["attainable"].iloc[0])  # off the default grid, so simulated
-    with pytest.warns(DeprecationWarning) as caught:
+    with pytest.warns(FutureWarning) as caught:
         method = pipeline.scorecard(["trend"], **settings, attainable=True)
         function = scorecard(pipeline, ["trend"], **settings, attainable=True)
     renamed = [warning for warning in caught if "(attainable=...)" in str(warning.message)]
@@ -342,7 +374,7 @@ def test_the_baselines_keep_their_history_and_the_old_attribute_warns():
     pd.testing.assert_frame_equal(model.history_, history)
     pd.testing.assert_frame_equal(renamed_call("use LastValueForecaster.history_", getattr, model, "context_"), history)
     assert not hasattr(LastValueForecaster(), "context_")
-    with pytest.warns(DeprecationWarning, match="use LastValueForecaster()"):
+    with pytest.warns(FutureWarning, match="use LastValueForecaster()"):
         old = NaiveForecaster().fit(history)
     pd.testing.assert_frame_equal(renamed_call("use NaiveForecaster.history_", getattr, old, "context_"), history)
 
@@ -363,7 +395,7 @@ def test_a_metric_or_check_that_asks_for_context_gets_the_history_and_warns_once
         return bool(np.isfinite(context).all())
 
     scenarios, pipeline = [Scenario("ar1", history_length=30, horizon=3)], Pipeline(LastValueForecaster())
-    with pytest.warns(DeprecationWarning) as caught:
+    with pytest.warns(FutureWarning) as caught:
         run = pipeline.run(scenarios, seeds=[0, 1, 2], metrics=[history_rows, context_rows],
                            checks=[history_is_finite, context_is_finite])
     messages = [str(warning.message) for warning in caught]
@@ -396,9 +428,9 @@ def test_a_build_of_your_own_whose_scenario_says_context_length_still_works():
 
     pattern = Pattern("old", "Old scenario", "", "a trend", "noise", build=lambda noise, length, horizon:
                       OldScenario(length, horizon))
-    with pytest.warns(DeprecationWarning, match=f"a scenario's context_length {LATER}: name it history_length"):
+    with pytest.warns(FutureWarning, match=f"a scenario's context_length {LATER}: name it history_length"):
         cells = scenario_grid([pattern], [0.5], history_length=40, horizon=4)
-    with pytest.warns(DeprecationWarning, match=f"a scenario's context_length {LATER}"):
+    with pytest.warns(FutureWarning, match=f"a scenario's context_length {LATER}"):
         card = Pipeline(LastValueForecaster()).run([pattern], noise_levels=[0.5], instances=2, history_length=40,
                                                horizon=4).scorecard
     assert len(cells) == 1 and card.table["instances"].tolist() == [2]
@@ -412,7 +444,7 @@ def test_a_report_saved_by_timegym_1_13_loads_replays_and_compares():
     assert list(old.metrics.columns[:2]) == ["kind", "seed"]  # saved before runs recorded their scenarios
     assert old.metadata["pipeline_config"]["model"]["class"] == "NaiveForecaster"
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)  # its model is rebuilt without NaiveForecaster's warning
+        warnings.simplefilter("error", FutureWarning)  # its model is rebuilt without NaiveForecaster's warning
         replayed = old.replay_case(0)
     assert replayed.metadata["replay"]["manifest_match"] is True
     assert replayed.cases[0].manifest["history_length"] == 24
@@ -481,15 +513,15 @@ def test_naive_forecaster_warns_and_makes_the_forecasts_of_the_class_it_names(ar
 def test_naive_forecaster_refuses_an_unknown_strategy_before_warning(recwarn):
     with pytest.raises(ValueError, match="unknown.*last.*mean.*seasonal.*seasonal_mean.*drift"):
         NaiveForecaster("unknown")
-    assert not [warning for warning in recwarn if warning.category is DeprecationWarning]
+    assert not [warning for warning in recwarn if warning.category is FutureWarning]
 
 
 def test_a_pipeline_of_naive_forecaster_warns_once_and_its_report_still_names_and_replays_it():
-    with pytest.warns(DeprecationWarning) as caught:
+    with pytest.warns(FutureWarning) as caught:
         pipeline = Pipeline(NaiveForecaster("seasonal", period=12))
         run = pipeline.run(["seasonal", "trend"], instances=3)
         also = Pipeline(NaiveForecaster).run(["trend"], instances=2)  # the class: one warning, not one per case
-    messages = [str(warning.message) for warning in caught if warning.category is DeprecationWarning]
+    messages = [str(warning.message) for warning in caught if warning.category is FutureWarning]
     assert len(messages) == 2 and "SeasonalLastValueForecaster(period=12)" in messages[0], messages
     assert "LastValueForecaster" in messages[1]
     assert all(Path(warning.filename).resolve() == Path(__file__).resolve() for warning in caught)
@@ -500,7 +532,7 @@ def test_a_pipeline_of_naive_forecaster_warns_once_and_its_report_still_names_an
     assert same.scorecard.title == "SeasonalLastValueForecaster(period=12)"
     assert also.metadata["pipeline_config"]["replayable"] is True
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         replayed = TestReport.from_json(run.report.to_json()).replay_case(4)
     assert replayed.metadata["replay"]["reproduced"] is True
     assert replayed.metadata["model"] == "NaiveForecaster"
@@ -529,7 +561,7 @@ def test_add_warns_once_per_pipeline_and_makes_the_forecasts_of_the_list_of_step
     renamed_call(f"Pipeline.add() {LATER}: use a list of the steps, such as Pipeline([StandardScaler(), Ridge()], "
                  "window_length=12), which makes the same forecasts", chained.add, StandardScaler())
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         chained.add(Ridge, alpha=2.)  # the second step of the same pipeline: no second warning
         listed = Pipeline([StandardScaler(), Ridge(alpha=2.)], window_length=4, reduction=reduction)
         made = Pipeline(make_pipeline(StandardScaler(), Ridge(alpha=2.)), window_length=4, reduction=reduction)
@@ -553,7 +585,7 @@ def test_an_add_chain_with_no_regressor_still_fails_before_any_case():
 
     pipeline = renamed_call("Pipeline.add()", Pipeline(window_length=4).add, StandardScaler())
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         with pytest.raises(ValueError, match="Final step.*StandardScaler"):
             pipeline.run([Scenario("ar1")], seeds=[0])
         pipeline.add(Ridge())
@@ -574,7 +606,7 @@ def test_model_factory_warns_and_is_the_function_in_the_models_place():
     new = Pipeline(make_model)
     scenarios = [Scenario("trend", history_length=20, horizon=3)]
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         runs = [pipeline.run(scenarios, seeds=[0, 1]) for pipeline in (old, new)]
         cards = [pipeline.run(["trend"], instances=2).scorecard for pipeline in (old, new)]
     cases = sum(len(run.cases) for run in runs) + sum(len(card.run.cases) for card in cards)
@@ -592,12 +624,12 @@ def test_model_factory_warns_and_is_the_function_in_the_models_place():
 def test_a_pipeline_with_no_model_warns_once_when_used_and_still_tests_the_last_value():
     scenarios = [Scenario("random_walk", history_length=20, horizon=3)]
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         pipeline = Pipeline(window_length=6)  # nothing to warn about until it is used
     run = renamed_call(f"Pipeline() with no model {LATER}: use Pipeline(LastValueForecaster()), which makes the "
                        "same forecasts", pipeline.run, scenarios, seeds=[0, 1])
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         forecast = pipeline.predict([1.0, 2.0, 3.0], range(3, 5))  # once for each pipeline
         config = pipeline.to_config()
         assert Pipeline.from_config(config).to_config() == config
@@ -626,7 +658,7 @@ def test_recorded_forecasts_named_in_metadata_still_work_and_warn():
                        "ForecastRun.from_forecasts(cases, forecasts, name=...)", ForecastRun.from_forecasts,
                        cases, forecasts, metadata={"model": "weather service", "made_on": "2024-05-01"})
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         new = ForecastRun.from_forecasts(cases, forecasts, name="weather service", metadata={"made_on": "2024-05-01"})
         base = Pipeline(LastValueForecaster()).run(cases=cases)
         labels = [compare_reports([run], base, metric="mse").table["candidate"].tolist() for run in (old, new)]
@@ -658,13 +690,13 @@ def test_scores_still_asks_for_metrics_and_warns_on_every_call():
     scenarios = [Scenario("ar1", history_length=30, horizon=3)]
     pipeline = Pipeline(LastValueForecaster())
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         new = pipeline.run(scenarios, seeds=[0, 1], metrics=["rmse"])
     old = renamed_call(f"Pipeline.run(scores=...) {LATER}: use Pipeline.run(metrics=...)", pipeline.run, scenarios,
                        seeds=[0, 1], scores=["rmse"])
     assert [case.metrics for case in old.report.cases] == [case.metrics for case in new.report.cases]
     assert old.metadata["metrics"] == new.metadata["metrics"] and "scores" not in new.metadata
-    with pytest.warns(DeprecationWarning) as caught:
+    with pytest.warns(FutureWarning) as caught:
         tested = pipeline.test(scenarios, seeds=[0, 1], scores=["rmse"])
     messages = [str(warning.message) for warning in caught]
     assert len(messages) == 2 and "use Pipeline.test(metrics=...)" in messages[0], messages
@@ -692,7 +724,7 @@ def test_a_report_that_lists_its_metrics_under_scores_still_replays_them():
     payload["metadata"]["scores"] = payload["metadata"].pop("metrics")  # as TimeGym 1.13.1 saved it
     old = TestReport.from_dict(payload)
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         replay = old.replay_case(0).metadata["replay"]
     assert replay["reproduced"] is True and replay["not_recomputed"] == ["close"]
 
@@ -721,7 +753,7 @@ def test_reading_mean_reference_mse_from_a_case_still_works_and_warns():
     plain = dict(metrics)
     assert metrics == plain and json.dumps(metrics) == json.dumps(plain) and pickle.loads(pickle.dumps(metrics)) == plain
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         assert metrics.get("crps") is None and "crps" not in metrics and list(metrics) == list(plain)
 
 
@@ -751,7 +783,7 @@ def test_a_report_saved_by_timegym_1_13_loads_its_error_against_the_answer_key_a
     saved = json.loads(path.read_text(encoding="utf-8"))["cases"]
     old = TestReport.load(path)
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         for case, record in zip(old.cases, saved):
             assert case.metrics["avoidable_mse"] == record["metrics"]["mean_reference_mse"]
             assert "mean_reference_mse" not in case.metrics.keys()
@@ -799,7 +831,7 @@ def test_dependence_runs_the_check_of_check_dependence_with_the_same_seeds_and_r
     old = renamed_call("use Pipeline.run(checks=[dependence(", pipeline.run, _dependence_scenarios(), seeds=[1, 2, 3],
                        check_dependence=True, **settings)
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         new = pipeline.run(_dependence_scenarios(), seeds=[1, 2, 3], checks=[dependence(**settings)])
         replay = new.report.replay_case(2).metadata["replay"]
     assert new.report.to_dict() == old.report.to_dict()  # every finding, seed and setting
@@ -821,7 +853,7 @@ def test_the_old_dependence_arguments_warn_on_every_call_and_give_the_same_findi
 
     pipeline = Pipeline(GaussianAR1Forecaster(n_samples=40, seed=3))
     new = pipeline.run(_dependence_scenarios(), seeds=[1, 2], checks=[dependence(n_calibration=19)])
-    with pytest.warns(DeprecationWarning) as caught:
+    with pytest.warns(FutureWarning) as caught:
         tested = pipeline.test(_dependence_scenarios(), seeds=[1, 2], check_dependence=True, n_calibration=19)
     messages = [str(warning.message) for warning in caught]
     assert len(messages) == 2 and "use Pipeline.test(checks=[dependence(n_calibration=...)])" in messages[1], messages
@@ -910,7 +942,7 @@ def test_calibration_still_takes_level_and_its_result_still_reads_it_as_timegym_
                           "use ForecastRun.calibration(interval_level=...)", run.calibration, level=0.8)
     assert str(on_run) == str(run.calibration(interval_level=0.8))
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         assert calibration(observed, predicted).interval_level == 0.95  # the new name is silent
 
 
@@ -928,7 +960,7 @@ def test_an_entrys_result_still_reads_and_sets_its_record_and_warns():
     assert entry.metrics == other.metrics
     # Making an entry by hand takes the record as before and stays silent.
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         made = EvaluatedCase(None, None, record, 0, 0)
         assert made.metrics is record.metrics and EvaluatedCase(case=None, forecast=None, result=record,
                                                                 scenario_index=0, seed_index=1).seed_index == 1
@@ -947,5 +979,5 @@ def test_to_json_with_a_path_and_read_still_write_and_load_a_report_and_warn(tmp
     loaded = renamed_call(message, TestReport.read, tmp_path / "run.json")
     assert loaded.to_dict() == TestReport.load(tmp_path / "report.json").to_dict() == report.to_dict()
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         assert result.to_json() == report.to_json() == text  # text only: no warning

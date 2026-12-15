@@ -157,7 +157,7 @@ def repair_mechanism(spec, tolerance, study2_protocol, study2):
 
 def scorecard_pipeline():
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)  # kept: the frozen protocol names this .add() chain
+        warnings.simplefilter("ignore", FutureWarning)  # kept: the frozen protocol names this .add() chain
         return Pipeline(window_length=24).add(StandardScaler()).add(Ridge(alpha=1.0))
 
 

@@ -1,5 +1,7 @@
 """Comparing forecasters on the same cases: paired sign flips, clusters, groups and many candidates."""
 
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -10,6 +12,7 @@ from timegym import (
     LastValueForecaster,
     MeanForecaster,
     Pipeline,
+    Scenario,
     SeasonalLastValueForecaster,
     TestReport,
     cases_from_series,
@@ -205,7 +208,7 @@ def test_bad_requests_are_refused():
     base = report(noisy(10), [{"store": "a", "targets": ["y"]} for _ in range(10)])
     with pytest.raises(ValueError, match="no case has a metric 'rmse'; the reports have mae"):
         base.compare(base, metric="rmse")
-    with pytest.raises(ValueError, match="case 0 has no manifest key 'region'"):
+    with pytest.raises(ValueError, match="case 0 has no label, manifest key or context key 'region'.*its manifest keys are 'store', 'targets'"):
         base.compare(base, metric="mae", by="region")
     with pytest.raises(ValueError, match="one plain value per case"):
         base.compare(base, metric="mae", cluster="targets")
@@ -291,3 +294,67 @@ def test_a_list_of_candidates_is_labelled_by_their_names():
         "candidate 1", "candidate 2"]
     by_hand = compare_reports({"weekly": weekly, "mean": mean}, last, metric="mae")  # a dictionary names them
     assert by_hand.table["candidate"].tolist() == ["weekly", "mean"]
+
+
+def test_by_pattern_and_noise_gives_one_row_per_row_and_cell_of_the_scorecard(tmp_path):
+    last = Pipeline(LastValueForecaster()).run(["trend", "seasonal"], instances=8)
+    mean = Pipeline(MeanForecaster()).run(["trend", "seasonal"], instances=8)
+    metrics = last.metrics
+    by_row = last.compare(mean, metric="mae", by="pattern")
+    assert by_row.table["group"].tolist() == ["trend", "seasonal"]  # the scorecard's order
+    assert by_row.table["cases"].tolist() == [16, 16]  # both noise levels of a row
+    means = metrics.groupby("pattern", sort=False)["mae"].mean()
+    np.testing.assert_allclose(by_row.table["candidate_mean"], means.to_numpy())
+    assert "pattern trend  " in str(by_row)
+    by_noise = last.compare(mean, metric="mae", by="noise")
+    assert by_noise.table["group"].tolist() == ["Low noise", "High noise"]
+    by_cell = last.compare(mean, metric="mae", by=["pattern", "noise"])
+    cells = list(metrics[["pattern", "noise"]].drop_duplicates().itertuples(index=False, name=None))
+    assert by_cell.table["group"].tolist() == cells and len(cells) == 4
+    assert by_cell.by == ("pattern", "noise") and by_cell.table["cases"].tolist() == [8] * 4
+    means = metrics.groupby(["pattern", "noise"], sort=False)["mae"].mean()
+    np.testing.assert_allclose(by_cell.table["candidate_mean"], means.to_numpy())
+    # On a trend the last value beats the mean so far on all eight series of each cell.
+    assert by_cell.table["verdict"].tolist()[:2] == ["better", "better"]
+    assert re.search(r"pattern trend, noise Low noise +better", str(by_cell))
+    # A saved report keeps its labels, so it compares the same way.
+    saved = TestReport.load(mean.save(tmp_path / "mean.json"))
+    pd.testing.assert_frame_equal(last.compare(saved, metric="mae", by=["pattern", "noise"]).table, by_cell.table)
+    assert compare_reports({"last": last}, mean, metric="mae", by=("pattern", "noise")).table["group"].tolist() == cells
+
+
+def test_cases_with_the_same_seed_count_once_with_cluster_seed():
+    last = Pipeline(LastValueForecaster()).run(["trend", "seasonal"], instances=8)
+    mean = Pipeline(MeanForecaster()).run(["trend", "seasonal"], instances=8)
+    pooled = last.compare(mean, metric="mae", by="pattern", cluster="seed")
+    assert pooled.table["cases"].tolist() == [16, 16] and pooled.table["clusters"].tolist() == [8, 8]
+    per_cell = last.compare(mean, metric="mae", by=["pattern", "noise"], cluster="seed")
+    assert per_cell.table["clusters"].tolist() == [8] * 4  # one case per seed in each cell
+
+
+def test_by_scenario_on_scenarios_you_built():
+    scenarios = [Scenario("ar1", 60, 6), Scenario("ar1", 60, 6, {"phi": 0.3, "sigma": 1.0})]
+    last = Pipeline(LastValueForecaster()).run(scenarios, instances=6)
+    mean = Pipeline(MeanForecaster()).run(scenarios, instances=6)
+    diff = last.compare(mean, metric="mae", by="scenario")
+    assert diff.table["group"].tolist() == ["ar1", "ar1 (2)"] and diff.table["cases"].tolist() == [6, 6]
+    with pytest.raises(ValueError, match="its labels are 'scenario'.*Only a run of the scorecard's kinds of series "
+                                         "labels its cases by 'pattern'"):
+        last.compare(mean, metric="mae", by="pattern")
+
+
+def test_by_pattern_on_your_own_data_says_which_keys_there_are():
+    cases = stores(n_stores=6)
+    last = Pipeline(LastValueForecaster()).run(cases=cases)
+    mean = Pipeline(MeanForecaster()).run(cases=cases)
+    with pytest.raises(ValueError, match="case 0 has no label, manifest key or context key 'pattern', which "
+                                         "by='pattern' needs; its manifest keys are 'kind', .*'store', 'region' and "
+                                         "its context keys none. Only a run of the scorecard's kinds of series"):
+        last.compare(mean, metric="mae", by="pattern")
+    with pytest.raises(ValueError, match="no label, manifest key or context key 'noise'"):
+        last.compare(mean, metric="mae", by=["region", "noise"])
+    both = last.compare(mean, metric="mae", by=["region", "store"])
+    assert both.table["group"].tolist()[0] == ("north", "store 0") and len(both.table) == 6
+    for wrong in ([], ["region", 3], [None], {"region": 1}):
+        with pytest.raises(TypeError, match="by must name a label, manifest key or context key"):
+            last.compare(mean, metric="mae", by=wrong)

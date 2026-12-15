@@ -93,6 +93,25 @@ def test_malformed_indexes_and_names_are_diagnosed():
     assert "target_names" in codes(Forecast(pd.RangeIndex(3), point=np.zeros((3, 2)), target_names=("y", "y")))
 
 
+def test_mismatch_messages_say_what_was_expected():
+    def message(forecast, forecast_task, code):
+        return next(item["message"] for item in forecast.validate(forecast_task) if item["code"] == code)
+
+    one_series = ForecastTask(pd.DataFrame({"y": np.arange(120.0)}), pd.RangeIndex(120, 144))
+    # statsmodels names its forecast Series "simulation"
+    named = Forecast(pd.RangeIndex(120, 144), point=np.zeros((24, 1)), target_names=("simulation",))
+    assert message(named, one_series, "target_mismatch").startswith(
+        "Forecast series names ('simulation') do not match the task's ('y'), in that order.")
+    counted = Forecast(pd.RangeIndex(24), point=np.zeros((24, 1)))
+    assert message(counted, one_series, "index_mismatch").startswith(
+        "Forecast index does not match the requested future index: "
+        "expected 24 labels from 120 to 143, got 24 labels from 0 to 23.")
+    as_text = Forecast(pd.Index([str(label) for label in range(120, 144)]), point=np.zeros((24, 1)))
+    assert "but step 1 is '120', not 120" in message(as_text, one_series, "index_mismatch")
+    swapped = Forecast(pd.RangeIndex(2, 5), point=np.zeros((3, 2)), target_names=("b", "a"))
+    assert "('b', 'a') do not match the task's ('a', 'b')" in message(swapped, task(), "target_mismatch")
+
+
 def test_mean_helper_does_not_treat_median_as_expectation():
     prediction = Forecast(pd.RangeIndex(2), samples=np.arange(8).reshape(4, 2, 1))
     np.testing.assert_array_equal(prediction.mean(), [[3.0], [4.0]])

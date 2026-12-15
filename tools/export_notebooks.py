@@ -182,6 +182,10 @@ def _export_source(root: Path, stage: Path, source: Source) -> None:
         raise BuildError(f"No exported code for {source.notebook}: {', '.join(sorted(missing))}")
 
 
+def _assigns_all(node: ast.stmt) -> bool:
+    return isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets)
+
+
 def _canonical_module(contents: str, module: str) -> bytes:
     """Keep notebook provenance while giving every module the same header."""
     try:
@@ -195,13 +199,12 @@ def _canonical_module(contents: str, module: str) -> bytes:
         exports = []
         docstring = []
         removed = {0}
+        # nbdev writes __all__ first, so a module docstring is the first statement after it.
+        first = 1 if tree.body and _assigns_all(tree.body[0]) else 0
         for index, node in enumerate(tree.body):
             is_import = isinstance(node, (ast.Import, ast.ImportFrom))
-            is_exports = isinstance(node, ast.Assign) and any(
-                isinstance(target, ast.Name) and target.id == "__all__"
-                for target in node.targets
-            )
-            is_docstring = index == 0 and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+            is_exports = _assigns_all(node)
+            is_docstring = index == first and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
             if not (is_import or is_exports or is_docstring):
                 continue
             if is_exports:

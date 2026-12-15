@@ -274,7 +274,11 @@ def dependence(n_calibration=99, alpha=0.05):
     at most ``alpha``. A case without sample paths, or without an answer key
     with a covariance, gets UNSUPPORTED. The finding in each case is
     ``reference_covariance`` and its row in ``result.checks`` is
-    "dependence". A report records ``n_calibration`` and ``alpha`` under
+    "dependence". Unlike the other checks, failing it does not stop a case
+    being scored: the case keeps its metrics and its score on the scorecard,
+    since its forecast's errors still mean what they say, and the failure
+    shows in ``result.checks``, ``assert_passed`` and the scorecard's
+    mistakes. A report records ``n_calibration`` and ``alpha`` under
     ``metadata["diagnostic_settings"]``, and replay runs the check again.
     Each case's calibration draws are seeded 100,000 after the case's own
     seed; ``evaluate_forecast`` takes the seed as ``dependence_seed``. It

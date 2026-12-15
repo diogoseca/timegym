@@ -8,7 +8,7 @@ import pytest
 from timegym.data.real import get_stock
 
 # get_stock is deprecated; tests/test_deprecations.py checks its warning.
-pytestmark = pytest.mark.filterwarnings(r"ignore:.* is deprecated and will be removed in a later release:DeprecationWarning")
+pytestmark = pytest.mark.filterwarnings(r"ignore:.* is deprecated and will be removed in a later release:FutureWarning")
 
 
 @pytest.fixture

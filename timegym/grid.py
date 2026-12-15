@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 import math
-import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Callable
@@ -95,11 +94,9 @@ class Pattern:
         fitted=None,
     ):
         if fitted is not None:
-            warnings.warn(
+            _warn_deprecated(
                 "Pattern(fitted=...) is now Pattern(attainable_by=...), which also takes the model itself; "
-                "fitted will be removed in a later release",
-                DeprecationWarning,
-                stacklevel=2,
+                "fitted will be removed in a later release"
             )
             if attainable_by is not None:
                 raise TypeError("give attainable_by, or its old name fitted, not both")
@@ -119,10 +116,8 @@ class Pattern:
     @property
     def fitted(self):
         """The old name of ``attainable_by``: a function that returns a fresh model, or None."""
-        warnings.warn(
-            "Pattern.fitted is now Pattern.attainable_by; fitted will be removed in a later release",
-            DeprecationWarning,
-            stacklevel=2,
+        _warn_deprecated(
+            "Pattern.fitted is now Pattern.attainable_by; fitted will be removed in a later release"
         )
         if self.attainable_by is None:
             return None

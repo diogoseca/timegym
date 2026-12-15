@@ -139,14 +139,25 @@ errors = result.metrics["avoidable_mse"]                     # one value per cas
 result.metrics.groupby(["pattern", "noise"])["mae"].mean()   # one value per cell of the scorecard
 ```
 
+The same labels group a comparison of two runs on the same series:
+`result.compare(other, metric="avoidable_mse", by=["pattern", "noise"])` says
+for each cell of the scorecard whether `result` is better, worse or shows no
+clear difference, with a paired test
+([Row by row on the scorecard](diagnostics.md#row-by-row-on-the-scorecard)).
+For forecasts with quantiles, on a run that kept its data,
+`result.coverage(by="pattern", cluster="seed")` gives, for each row of the
+scorecard and each band, such as the 80% prediction interval between the 0.1
+and 0.9 quantiles, the share of what happened that fell inside, below and
+above it ([Are the bands honest?](diagnostics.md#are-the-bands-honest)).
+
 By default the run drops the series, answer keys and forecasts once every
 case is measured, so a large run stays small in memory: `history`,
 `future_index`, `observed`, `reference`, `forecast` and `case` are then
 `None`, while `metrics`, `diagnostics` and `manifest` stay, and
 `result.kept_data` is `False`. The report, the scorecard (with its picture)
 and `result.plot_errors()` work either way. `keep_data=True` keeps them for
-`result.plot_forecasts()`, `result.calibration()` and your own
-reading. This in-memory object keeps arrays separate from the portable report
+`result.plot_forecasts()`, `result.calibration()`, `result.coverage()` and
+your own reading. This in-memory object keeps arrays separate from the portable report
 schema.
 
 `.test(...)` and `.scorecard(...)` still work, with their old behaviour, and
@@ -271,8 +282,8 @@ its labels first, as `result.metrics` above.
 `report.assert_passed()` raises for detected FAIL/ERROR outcomes. Its message
 names each failed check first, for example `Forecasts the requested dates:
 failed in 4 of 4 cases`, then lists the underlying diagnostics. Callers must
-inspect unsupported/inconclusive checks to decide whether their CI coverage is
-adequate. A pass is always scoped to a check.
+inspect unsupported/inconclusive checks to decide whether their CI build checks
+enough. A pass is always scoped to a check.
 
 ## Report schema
 
@@ -288,6 +299,12 @@ schemas: the report version is a string, while configuration and
 manifest versions are integers.
 
 ## Signatures
+
+**Deprecated members below.** These still work, warn and will be removed in a
+later release: `Pipeline(model_factory=...)`, `Pipeline.add`, `Pipeline.test`,
+`Pipeline.scorecard`, `Pipeline.plot_tests` and `Pipeline.plot_errors`,
+`EvaluatedCase.result`, and `TestReport.read` with `to_json(path)`. [Upgrading](../guides/upgrading.md) gives
+what replaces each.
 
 ::: timegym.Pipeline
 

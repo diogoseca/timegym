@@ -21,7 +21,7 @@ from .evaluation import ForecastRun
 from .grid import PATTERNS, GridCell, Pattern, _history_length_of, scenario_grid
 from .models import _fresh_from, _is_maker, _steps_name
 from .plotting import _BAND_COLORS, _FORECAST, _HAIRLINE, _INK, _MUTED, _SURFACE
-from .reporting import CHECKS, TestReport, _case_checks, _own_checks
+from .reporting import CHECKS, TestReport, _case_checks, _own_checks, _is_scored
 
 __all__ = ["VERDICTS", "verdict", "Scorecard", "ScorecardComparison", "scorecard"]
 
@@ -51,11 +51,7 @@ def _case_numbers(entry):
     forecast through their mean.
     """
     forecast, reference = entry.forecast, entry.reference
-    if (
-        forecast is None
-        or reference is None
-        or not all(_case_checks(entry._result).values())
-    ):
+    if forecast is None or reference is None or not _is_scored(entry._result):
         return None
     if forecast.point is not None:
         point = np.asarray(forecast.point, dtype=float)
@@ -397,6 +393,38 @@ def _check_problems(entries):
     return [f"{text} ({count} of {len(entries)})" for text, count in problems.items()]
 
 
+def _crash_reason(report, width=100, *, hint=True):
+    """Why the model crashed, for the "Runs without errors" line: the first error, and how many others differ.
+
+    Each error is its first line, such as ``TypeError: fit() missing 1 required positional argument``,
+    cut to ``width`` characters. ``hint`` adds that ``result.assert_passed()`` lists every case with its
+    error. Empty when no case crashed.
+    """
+    reasons = []
+    for case in report.cases:
+        for diagnostic in case.diagnostics:
+            if (
+                diagnostic.name in ("model_execution", "forecast_contract")
+                and diagnostic.failed
+            ):
+                lines = diagnostic.message.strip().splitlines()
+                if lines and lines[0] not in reasons:
+                    reasons.append(lines[0])
+    if not reasons:
+        return ""
+    first = (
+        reasons[0]
+        if len(reasons[0]) <= width
+        else reasons[0][: width - 1].rstrip() + "…"
+    )
+    others = len(reasons) - 1
+    if not others:
+        return first
+    return f"{first}, and {others} other error{'s' if others > 1 else ''}" + (
+        " (result.assert_passed() lists them)" if hint else ""
+    )
+
+
 # %% ../source/13_scorecard.ipynb #scorecard-build
 def _mistake_notes(rows):
     """One line per noise level that has mistakes, or one line when every level has the same."""
@@ -455,7 +483,7 @@ def _instance_pairs(entries):
         if numbers is not None:
             pairs.append(numbers[:2])
             valid.append(True)
-        elif not all(_case_checks(entry._result).values()):
+        elif not _is_scored(entry._result):
             pairs.append((0.0, 0.0))
             valid.append(False)
     return pairs, valid
@@ -557,7 +585,7 @@ def _card_from_run(
     for index, cell in enumerate(cells):
         entries = by_cell[index]
         numbers = [found for found in map(_case_numbers, entries) if found]
-        broken = sum(not all(_case_checks(entry._result).values()) for entry in entries)
+        broken = sum(not _is_scored(entry._result) for entry in entries)
         scorable = len(numbers) + broken
         best = float(np.mean([n[0] for n in numbers])) if numbers else np.nan
         avoidable = float(np.mean([n[1] for n in numbers])) if numbers else np.nan
@@ -748,23 +776,27 @@ class Scorecard:
         return dict(zip(self.table["pattern"], self.table["title"]))
 
     def _by_pattern(self):
-        return self.table.groupby("pattern", sort=False)["score"]
+        """Each row's scores rounded to whole points, as its badges show them and as ``verdict`` reads them."""
+        return self.table["score"].round().groupby(self.table["pattern"], sort=False)
 
     @property
     def good_at(self):
-        """Patterns scoring at least 70 at every noise level."""
+        """Patterns scoring at least 70 at every noise level, on the rounded score the badges show.
+
+        A row whose badges read "70 Good" is listed, even when its score is 69.5.
+        """
         lowest = self._by_pattern().min()
         return [self._titles()[key] for key, value in lowest.items() if value >= 70]
 
     @property
     def fails_at(self):
-        """Patterns scoring below 40 at some noise level."""
+        """Patterns scoring below 40 at some noise level, on the rounded score the badges show."""
         lowest = self._by_pattern().min()
         return [self._titles()[key] for key, value in lowest.items() if value < 40]
 
     @property
     def noise_sensitive(self):
-        """Patterns whose score drops by 25 points or more from low to high noise."""
+        """Patterns whose score drops by 25 points or more from low to high noise, as the badges show them."""
         scores = self._by_pattern()
         return [
             self._titles()[key]
@@ -831,6 +863,11 @@ class Scorecard:
             "**Output checks:** "
             + " · ".join(
                 f"{'✓' if not row['failed'] else '✗'} {row['title']} ({row['passed']}/{row['passed'] + row['failed']})"
+                + (
+                    f": {_crash_reason(self.report)}"
+                    if row["check"] == "runs" and row["failed"]
+                    else ""
+                )
                 for row in self.checks
             ),
             "",
@@ -1474,14 +1511,24 @@ def _whisker(ax, row, left, right, y, color, track, transform=None):
 
 
 def _example(ax, entry, row):
-    """Draw instance 1 of a cell: recent history, what happened, answer key, forecast."""
-    future, horizon = entry.future_index, len(entry.future_index)
+    """Draw instance 1 of a cell: recent history, what happened, answer key, forecast.
+
+    Steps are drawn by position, the history before 0 and the steps to forecast from 0, so a row of your
+    own draws whatever labels its series have: numbers, dates or periods.
+    """
+    horizon = len(entry.future_index)
     history = entry.history.iloc[-min(len(entry.history), 4 * horizon) :, 0]
+    future = np.arange(horizon)
     ax.plot(
-        history.index, history.to_numpy(), ".", color=_MUTED, markersize=2.2, alpha=0.75
+        np.arange(-len(history), 0),
+        history.to_numpy(),
+        ".",
+        color=_MUTED,
+        markersize=2.2,
+        alpha=0.75,
     )
     ax.plot(
-        entry.observed.index,
+        np.arange(len(entry.observed)),
         entry.observed.iloc[:, 0].to_numpy(),
         ".",
         color=_MUTED,
@@ -1492,8 +1539,8 @@ def _example(ax, entry, row):
         ax.plot(
             future, np.asarray(entry.reference.mean)[:, 0], color=_INK, linewidth=1.1
         )
-    ax.axvline(history.index[-1] + 0.5, color=_HAIRLINE, linewidth=0.8, linestyle="--")
-    valid = entry.forecast is not None and all(_case_checks(entry._result).values())
+    ax.axvline(-0.5, color=_HAIRLINE, linewidth=0.8, linestyle="--")
+    valid = entry.forecast is not None and _is_scored(entry._result)
     point = None
     if valid and entry.forecast.point is not None:
         point = np.asarray(entry.forecast.point, dtype=float)[:, 0]
@@ -1558,6 +1605,11 @@ def _plot_scorecard(card, *, compact=False):
     checks = "Output checks:  " + "    ".join(
         f"{'✓' if not row['failed'] else '✗'} {row['title']}"
         + (f" ({row['failed']} failed)" if row["failed"] else "")
+        + (
+            f": {_crash_reason(card.report, 60, hint=False)}"
+            if row["check"] == "runs" and row["failed"]
+            else ""
+        )
         for row in card.checks
     )
     style = {

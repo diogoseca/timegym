@@ -145,7 +145,7 @@ def test_cluster_names_a_manifest_key_of_the_run(rain_cases):
     cal = run.calibration(cluster="station")
     assert cal.clusters == 6 and cal.cluster == "station"
     assert "in 6 clusters by station" in str(cal)
-    with pytest.raises(ValueError, match="has no manifest key 'region'"):
+    with pytest.raises(ValueError, match="has no label, manifest key or context key 'region'"):
         run.calibration(cluster="region")
 
 
