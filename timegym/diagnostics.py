@@ -31,6 +31,7 @@ from .reporting import (
     _scenario_labels,
 )
 from .provenance import diagnostic_settings
+from .tries import _active_record
 
 __all__ = [
     "exception_evidence",
@@ -1409,6 +1410,21 @@ def _group_values(report, by):
     return by, _manifest_values(report, by, "by")
 
 
+def _unit_sums(before, after, paired, units, unit_index):
+    """``(differences, sums)``: each case's difference, after minus before, and each unit's sum of them, with
+    differences within roundoff of zero counted as zero."""
+    differences = after - before
+    scale = float(np.max(np.abs(np.concatenate([before, after])), initial=0.0))
+    moved = np.where(
+        np.abs(differences) > max(_ABSOLUTE_TOLERANCE, _RELATIVE_TOLERANCE * scale),
+        differences,
+        0.0,
+    )
+    sums = np.zeros(len(unit_index))
+    np.add.at(sums, np.array([unit_index[units[i]] for i in paired], dtype=int), moved)
+    return differences, sums
+
+
 def _case_state(case, metric):
     """``"scored"``, ``"failed"`` (it crashed or failed an output check) or ``"unscored"`` (no such metric)."""
     if not _is_scored(case):
@@ -1465,6 +1481,13 @@ def compare_reports(
     same sign flips, is at least as extreme, so the best of many does not beat
     the baseline by luck. ``seed`` fixes the random sign flips.
 
+    After ``timegym.track_tries(path)``, every other forecaster recorded on
+    the same cases, in earlier calls or earlier sessions, joins that
+    correction as if it had been passed in this call, so an idea tried after
+    many others does not beat the baseline by luck; the table gains a
+    ``tries`` column with how many were counted, this call's candidates
+    included. Without a record the numbers are as before.
+
     With one candidate, ``candidate.compare(baseline, metric=...)`` on a run
     or a report does the same.
     """
@@ -1510,34 +1533,26 @@ def compare_reports(
     unit_index = {value: number for number, value in enumerate(dict.fromkeys(units))}
     base_state = [_case_state(case, metric) for case in base.cases]
     needed = _units_needed(alpha)
+    members = {
+        group: [
+            i for i in range(len(base.cases)) if groups is None or groups[i] == group
+        ]
+        for group in group_order
+    }
     rows, columns = [], []
     for label, report in candidates:
         state = [_case_state(case, metric) for case in report.cases]
         for group in group_order:
-            members = [
-                index
-                for index in range(len(base.cases))
-                if groups is None or groups[index] == group
+            paired = [
+                i for i in members[group] if base_state[i] == state[i] == "scored"
             ]
-            paired = [i for i in members if base_state[i] == state[i] == "scored"]
             before = np.array(
                 [base.cases[i].metrics[metric] for i in paired], dtype=float
             )
             after = np.array(
                 [report.cases[i].metrics[metric] for i in paired], dtype=float
             )
-            differences = after - before
-            scale = float(np.max(np.abs(np.concatenate([before, after])), initial=0.0))
-            moved = np.where(
-                np.abs(differences)
-                > max(_ABSOLUTE_TOLERANCE, _RELATIVE_TOLERANCE * scale),
-                differences,
-                0.0,
-            )
-            sums = np.zeros(len(unit_index))
-            np.add.at(
-                sums, np.array([unit_index[units[i]] for i in paired], dtype=int), moved
-            )
+            differences, sums = _unit_sums(before, after, paired, units, unit_index)
             rows.append(
                 {
                     "candidate": label,
@@ -1551,22 +1566,50 @@ def compare_reports(
                     "verdict": "too few to tell",
                     "newly_failing": sum(
                         base_state[i] == "scored" and state[i] == "failed"
-                        for i in members
+                        for i in members[group]
                     ),
                     "newly_passing": sum(
                         base_state[i] == "failed" and state[i] == "scored"
-                        for i in members
+                        for i in members[group]
                     ),
                     "differing": int(np.count_nonzero(sums)),
                 }
             )
             columns.append(sums)
+
+    # With a record of tries, every other forecaster recorded on these cases counts too, as if it had been
+    # passed in this call: each of its groups adds a column to the correction, but no row to the table.
+    record = _active_record()
+    other_tries, missing = (
+        ([], 0) if record is None else record._other_tries(base, reports[1:], metric)
+    )
+    other_columns = []
+    for values in other_tries:
+        for group in group_order:
+            paired = [
+                i
+                for i in members[group]
+                if base_state[i] == "scored" and values[i] is not None
+            ]
+            before = np.array(
+                [base.cases[i].metrics[metric] for i in paired], dtype=float
+            )
+            after = np.array([values[i] for i in paired], dtype=float)
+            _, sums = _unit_sums(before, after, paired, units, unit_index)
+            if np.count_nonzero(sums) >= needed:
+                other_columns.append(sums)
+
     tested = [number for number, row in enumerate(rows) if row["differing"] >= needed]
     if tested:
         single, largest = _paired_flip_test(
-            np.column_stack([columns[i] for i in tested]), seed
+            np.column_stack([columns[i] for i in tested] + other_columns), seed
         )
-        adjusted = _holm_adjusted(single) if len(candidates) == 1 else largest
+        single, largest = (
+            single[: len(tested)],
+            largest[: len(tested)],
+        )  # this call's rows come first
+        only_one_try = len(candidates) == 1 and not other_columns
+        adjusted = _holm_adjusted(single) if only_one_try else largest
         for number, p_value in zip(tested, adjusted):
             row = rows[number]
             row["p_value"] = float(p_value)
@@ -1586,6 +1629,25 @@ def compare_reports(
         if row["newly_failing"]:
             row["verdict"] = "worse"
     table = pd.DataFrame(rows).drop(columns="differing")
+
+    tries, notes = None, []
+    if record is not None:
+        tries = len(candidates) + len(other_tries)
+        table["tries"] = tries
+        notes = record._add_comparison(
+            base,
+            reports[1:],
+            metric=metric,
+            by=list(by) if isinstance(by, tuple) else by,
+            cluster=cluster,
+            alpha=alpha,
+            tries=tries,
+        )
+        if missing:
+            notes.append(
+                f"{missing} earlier {'try' if missing == 1 else 'tries'} on these cases recorded no "
+                f"{metric!r} and {'is' if missing == 1 else 'are'} not counted."
+            )
     return ReportComparison(
         table=table,
         metric=metric,
@@ -1595,6 +1657,8 @@ def compare_reports(
         alpha=alpha,
         seed=seed,
         units_needed=needed,
+        tries=tries,
+        notes=tuple(notes),
     )
 
 
@@ -1613,6 +1677,12 @@ class ReportComparison:
     an output check in the candidate after the baseline scored them, and that
     are ``newly_passing``. ``better`` and ``worse`` hold those rows, and
     ``assert_no_regression()`` raises when a row is worse or too few to tell.
+    With a record of tries (``timegym.track_tries``), ``tries`` is how many
+    forecasters the correction counted, this comparison's candidates and
+    every other one recorded on the same cases, and the table has a
+    ``tries`` column; without one it is None. ``notes`` holds what the
+    printout says below the table, such as a comparison on dates kept for
+    the final test.
 
     The statistics: a two-sided paired sign-flip test on the mean difference,
     with 9,999 random sign patterns and the observed one; with ``cluster``,
@@ -1636,6 +1706,8 @@ class ReportComparison:
     alpha: float
     seed: int
     units_needed: int
+    tries: int | None = None
+    notes: tuple = ()
 
     @property
     def better(self):
@@ -1717,6 +1789,8 @@ class ReportComparison:
     def __str__(self):
         direction = "higher" if self.higher_is_better else "lower"
         how = f"; cases in one {self.cluster} move together" if self.cluster else ""
+        if self.tries is not None:
+            how += f"; counts {self.tries} {'try' if self.tries == 1 else 'tries'} on these cases"
         lines = [
             f"{self.metric} against the baseline ({direction} is better; alpha {self.alpha:g}{how})"
         ]
@@ -1726,6 +1800,7 @@ class ReportComparison:
             lines.append(
                 f"  {label:<{width}}  {row['verdict']:<19}  {self._numbers(row)}"
             )
+        lines += list(self.notes)
         return "\n".join(lines)
 
     def __repr__(self):

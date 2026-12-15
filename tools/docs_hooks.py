@@ -302,7 +302,9 @@ LLMS_OPTIONAL = ("Develop",)
 # model tutorial is left out: the "Your own model" guide holds its steps in Markdown.
 LLMS_FULL_NOTEBOOKS = ("tutorials/01_quick_start.ipynb",)
 # Pages to look things up in rather than read through; llms.txt still lists them.
-LLMS_FULL_LEAVE_OUT = ("docs/scenario-equations.md", "docs/guides/upgrading.md")
+# The tutorials page is a table of notebooks that llms-full.txt leaves out anyway.
+LLMS_FULL_LEAVE_OUT = ("docs/scenario-equations.md", "docs/guides/upgrading.md", "docs/tutorials.md",
+                       "docs/guides/cite.md")
 LLMS_FULL_LIMIT = 400_000
 
 

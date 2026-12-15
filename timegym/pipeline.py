@@ -38,6 +38,7 @@ from .diagnostics import (
 )
 from .reporting import CaseResult, DiagnosticResult, TestReport
 from .evaluation import EvaluatedCase, ForecastRun, _checked_name
+from .tries import _record_run
 from .provenance import (
     pipeline_config,
     pipeline_from_config,
@@ -738,11 +739,13 @@ class Pipeline:
         interval_level=None,
         old_scenarios=False,
         make_card=True,
+        record=True,
     ):
         """``run`` with its defaults spelled out.
 
-        ``old_scenarios`` keeps the five kinds ``test`` drew when given none, and
-        ``make_card=False`` skips the scorecard for callers that only want the report.
+        ``old_scenarios`` keeps the five kinds ``test`` drew when given none,
+        ``make_card=False`` skips the scorecard for callers that only want the report, and
+        ``record=False`` keeps a replay out of the record of tries.
         """
         from timegym.scorecard import (
             _card_from_run,
@@ -822,6 +825,9 @@ class Pipeline:
                 checks,
             )
             run = ForecastRun(cases=results, metadata=metadata)
+            # Record the run before its data go: the record reads each case's forecast dates.
+            if record:
+                _record_run(run)
             return run if keep_data else run._drop_data()
         seeds, seeding = _instance_seeds(seeds, seed, instances, default_instances)
         if old_scenarios and scenarios is None:
@@ -878,6 +884,8 @@ class Pipeline:
                 ),
                 now=not keep_data,
             )
+        if record:
+            _record_run(run)
         return run if keep_data else run._drop_data()
 
     @_renamed_keywords(scores="metrics")
@@ -1154,6 +1162,7 @@ def _replay_case(report: TestReport, case_index=0):
         checks=checks,
         default_instances=3,
         make_card=False,
+        record=False,
         **settings,
     ).report
     actual = regenerated.cases[0].to_dict()

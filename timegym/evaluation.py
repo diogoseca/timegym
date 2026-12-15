@@ -195,6 +195,7 @@ class ForecastRun:
         )
         from timegym.pipeline import _as_forecast, _evaluate_ready_made
         from timegym.provenance import runtime_provenance
+        from timegym.tries import _record_run
 
         if isinstance(cases, Case):
             raise TypeError("cases must be a list of Case objects, not one Case")
@@ -231,7 +232,7 @@ class ForecastRun:
             return _as_forecast(forecasts[position], case.task)
 
         results = _evaluate_ready_made(cases, recorded, settings, metrics, checks)
-        return cls(
+        run = cls(
             cases=results,
             metadata={
                 **runtime_provenance(),
@@ -242,6 +243,8 @@ class ForecastRun:
                 **({} if name is None else {"name": name}),
             },
         )
+        _record_run(run)  # forecasts made elsewhere are tries too
+        return run
 
     @property
     def report(self) -> TestReport:

@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `timegym.track_tries(path)` keeps a record of every forecaster run on the
+  same cases, in a file that outlives the Python session, so that a
+  comparison allows for all of them. Try enough forecasters and one beats
+  the baseline by luck, even on a random walk; `compare_reports` already
+  allowed for the candidates passed in one call, and with a record
+  `compare` and `compare_reports` also count every other forecaster recorded
+  on the same cases, in earlier calls or earlier sessions, as if all had been
+  passed together. Running the same forecaster again with the same results
+  counts once, and the baseline is not counted. The comparison shows the
+  count (`comparison.tries`, a `tries` column in its table, and a word in
+  its printout). The file keeps names, settings and each case's metrics,
+  one line of JSON per run or comparison, never the series.
+  `record.tries` lists the tries, `print(record)` sums them up, and
+  `record.stop()`, or the end of a `with timegym.track_tries(path):` block,
+  stops writing.
+- `timegym.hold_out(after=date)` keeps every date after `date` for a final
+  test. The first comparison on cases that forecast those dates, or the
+  session that first scored them, is the final test, and that comparison
+  says so. After it, a forecaster with new results on those dates gets a
+  `HeldOutReuseWarning` that says when the final test used them, with which
+  forecasters, and that this result is not a clean final test; the numbers
+  do not change. Cases TimeGym generated, with an answer key, are never held
+  out.
+
 ## 1.18.3 — 2026-12-06
 
 ### Added

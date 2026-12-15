@@ -9,7 +9,9 @@ values must stay in, are added with `checks=`. For forecasts of a yes/no outcome
 `calibration` says whether a forecast of 70% came true about 70% of the time.
 For forecasts with quantiles, `coverage` says whether a band such as the 80%
 prediction interval held about 80% of what happened, and whether its misses
-fell evenly on both sides. A diagnostic is one check's result: a verdict (`PASS`, `FAIL`,
+fell evenly on both sides. `timegym.track_tries` counts every forecaster tried on
+the same cases, so that a comparison allows for all of them, and
+`timegym.hold_out` warns when dates kept for the final test are used again. A diagnostic is one check's result: a verdict (`PASS`, `FAIL`,
 `INCONCLUSIVE`, `UNSUPPORTED` or `ERROR`), a message, and the numbers it rests
 on, called its evidence. Accuracy diagnostics are always `INCONCLUSIVE`,
 because TimeGym sets no pass mark for accuracy; that threshold is yours.
@@ -652,6 +654,36 @@ sample of them. A scorecard's comparison with a saved baseline uses the same
 sign flips and Holm's correction, one-sided, because it asks only whether the
 new version is worse.
 
+## Count every try on the same cases
+
+Try enough forecasters on the same cases and one will look better than the
+baseline by luck, even on a random walk. `compare_reports` allows for the
+candidates passed in one call. After `timegym.track_tries(path)`, `compare`
+and `compare_reports` also count every other forecaster recorded on the same
+cases, in earlier calls and earlier sessions, as if all had been passed
+together. `timegym.hold_out(after=...)` keeps the last dates for a final test
+and warns when they are used again; its signature below gives the rules.
+[Compare two models](../guides/compare-two-models.md#count-every-model-you-try)
+walks through both.
+
+- **The same cases.** The same case descriptions in the same order, as
+  `compare` checks before it pairs two reports. Cutting the series another
+  way makes another set of cases, whose tries are counted apart.
+- **A try.** Each forecaster whose results on those cases differ from every
+  other one's: the same results again count once, and the baseline is not
+  counted. One recorded without the metric being compared is left out, and
+  the comparison says how many were. `comparison.tries` holds the count.
+- **The file.** One line of JSON per run, comparison or `hold_out` call:
+  names, fingerprints of the settings and of the cases, each case's metrics to
+  10 significant digits and the held-out dates forecast, never the series. An
+  existing file is continued, so the count carries over between sessions.
+  `record.stop()` stops writing, and so does the end of a
+  `with timegym.track_tries(path):` block.
+- **Not counted.** Other choices made on the same results, such as metrics,
+  groupings or cutoffs. A run made before `track_tries`, or a report loaded
+  from a file, is recorded when it is compared, without its dates. A
+  scorecard's comparison with a saved baseline does not use the record.
+
 ## Are the chances honest?
 
 When a forecast of a yes/no outcome says 70%, it should happen about 70% of
@@ -929,6 +961,14 @@ use `interval_level` ([Upgrading](../guides/upgrading.md)).
 ::: timegym.compare_reports
 
 ::: timegym.diagnostics.ReportComparison
+
+::: timegym.track_tries
+
+::: timegym.hold_out
+
+::: timegym.tries.TriesRecord
+
+::: timegym.HeldOutReuseWarning
 
 ::: timegym.diagnostics.calibration
 
