@@ -291,3 +291,5 @@ adapted versions under the same terms
 
 [Contributing](https://diogoseca.github.io/timegym/docs/contributing/) says how
 to change the package and run the checks.
+
+Made by [Diogo Seca](https://diogoseca.com/?utm_source=timegym&utm_medium=readme).
