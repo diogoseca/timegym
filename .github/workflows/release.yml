@@ -112,6 +112,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -138,3 +139,10 @@ jobs:
           find paper-artifacts -type f -exec gh release upload "$RELEASE_TAG" --clobber {} +
           gh release upload "$RELEASE_TAG" --clobber dist/*
           gh release edit "$RELEASE_TAG" --draft=false
+      - name: Publish the documentation of this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # tag-release.yml starts this run with GITHUB_TOKEN, and GitHub starts no other
+          # workflow when a run started that way finishes, so start pages.yml here.
+          gh workflow run pages.yml --ref main

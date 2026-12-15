@@ -146,9 +146,9 @@ must select a version tag; branch dispatches do not publish.
 
 The site at <https://diogoseca.github.io/timegym/> documents the latest
 release, the version `pip install timegym` installs, and its header shows that
-version number. `pages.yml` publishes it after every merge into `main`, after
-every successful run of `release.yml`, and when you open **Actions → docs site →
-Run workflow**. Each run picks the pages to publish:
+version number. `pages.yml` publishes it after every merge into `main`, at the
+end of every successful run of `release.yml`, and when you open **Actions → docs
+site → Run workflow**. Each run picks the pages to publish:
 
 - `main`'s pages, when the package code on `main` (`timegym/`) is the code of
   the latest release. A correction to the pages then goes live as soon as it is
