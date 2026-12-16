@@ -140,6 +140,199 @@ def _describe_shift(k):
 
 
 # %% ../source/08_forecast_contracts.ipynb #08_forecast_contract-11
+_INPUT_VALUES = (
+    "numbers or True/False (kept as 1 and 0); turn text into one column per category with "
+    "pd.get_dummies(table, columns=[...], dtype=int)"
+)
+
+
+def _known_ahead_names(known_ahead) -> tuple:
+    """``known_ahead`` as a tuple of column names: a list of them, one name, or None for none."""
+    if known_ahead is None:
+        return ()
+    if isinstance(known_ahead, str):
+        return (known_ahead,)
+    try:
+        names = tuple(known_ahead)
+        repeated = len(set(names)) != len(names)
+    except TypeError:
+        raise TypeError(
+            "known_ahead must be a list of the inputs' column names, such as known_ahead=['promo']"
+        ) from None
+    if repeated:
+        raise ValueError(f"known_ahead names a column more than once: {list(names)}")
+    return names
+
+
+def _input_table(
+    inputs,
+    known_ahead,
+    history_index: pd.Index,
+    future_index: pd.Index,
+    where: str = "inputs",
+):
+    """The inputs as a task keeps them, with the known-ahead names in the table's order.
+
+    The table has one row per date of the history and of the dates to forecast. Every column has its values
+    on the history's dates; a known-ahead column has them on the dates to forecast too, and any other column
+    is empty there (NaN), since it is not known at the origin. Values become floats, True/False 1 and 0.
+    """
+    dates = history_index.append(future_index)
+    known = _known_ahead_names(known_ahead)
+    if inputs is None or (
+        isinstance(inputs, pd.DataFrame) and len(inputs.columns) == 0
+    ):
+        if known:
+            raise ValueError(
+                f"known_ahead names {list(known)}, but {where} has no columns; pass the table as inputs= too"
+            )
+        return pd.DataFrame(index=dates), ()
+    if isinstance(inputs, pd.Series):
+        if inputs.name is None:
+            raise ValueError(
+                f"{where} is a Series with no name; name it, such as promo.rename('promo'), or pass a DataFrame"
+            )
+        inputs = inputs.to_frame()
+    if not isinstance(inputs, pd.DataFrame):
+        raise TypeError(
+            f"{where} must be a pandas DataFrame with one column per input, on the same dates as the history; "
+            f"got a {type(inputs).__name__}"
+        )
+    inputs = (
+        inputs.infer_objects()
+    )  # a column of Python numbers or True/False held as objects
+    names = (
+        _target_labels(inputs.columns, f"{where} column names")
+        if len(inputs.columns)
+        else ()
+    )
+    if not inputs.index.is_unique:
+        raise ValueError(f"{where} has a date more than once; keep one row per date")
+    unknown = [name for name in known if name not in names]
+    if unknown:
+        raise ValueError(
+            f"known_ahead names {unknown}, which {where} has no column for; its columns are {list(names)}"
+        )
+    for name in names:
+        column = inputs[name]
+        if not (
+            pd.api.types.is_bool_dtype(column)
+            or (
+                pd.api.types.is_numeric_dtype(column)
+                and not pd.api.types.is_complex_dtype(column)
+            )
+        ):
+            raise ValueError(
+                f"{where} column {name!r} holds {column.dtype} values; inputs take {_INPUT_VALUES}"
+            )
+    rows = len(history_index)
+    present = dates.isin(inputs.index)
+    needed = [(0, rows, "a date of the history", "every column needs")]
+    if known:
+        needed.append(
+            (
+                rows,
+                len(dates),
+                "a date to forecast",
+                f"the known-ahead columns {list(known)} need",
+            )
+        )
+    for start, stop, what, needs in needed:
+        gaps = np.flatnonzero(~present[start:stop])
+        if len(gaps):
+            raise ValueError(
+                f"{where} has no row for {dates[start + gaps[0]:][:1].astype(str)[0]}, {what}; {needs} a value on "
+                f"every one ({len(gaps)} missing)"
+            )
+    values = np.full((len(dates), len(names)), np.nan)
+    table = inputs.reindex(dates[present])
+    for position, name in enumerate(names):
+        values[present, position] = table[name].to_numpy(dtype=float, na_value=np.nan)
+        stop = len(dates) if name in known else rows
+        empty = np.flatnonzero(~np.isfinite(values[:stop, position]))
+        if len(empty):
+            what = "a date of the history" if empty[0] < rows else "a date to forecast"
+            raise ValueError(
+                f"{where} column {name!r} is empty or infinite on {dates[empty[0]:][:1].astype(str)[0]}, {what}; "
+                "fill it using only "
+                "what was known by then, such as the last value measured"
+            )
+        if name not in known:
+            values[rows:, position] = np.nan  # not known at the origin
+    return (
+        pd.DataFrame(
+            values, index=dates, columns=inputs.columns.copy() if names else None
+        ),
+        tuple(name for name in names if name in known),
+    )
+
+
+def _moved_copy(column: np.ndarray, series: np.ndarray, shifts) -> int | None:
+    """The first of ``shifts`` by which ``column`` copies ``series``: ``column[i] == series[i - shift]`` on every
+    date where both are known, to within rounding to single precision. A shift is judged only on three or more
+    such dates over which the series is not constant, so a flag that is 0 while a series is 0 is not a copy.
+    """
+    n = len(column)
+    for shift in shifts:
+        if abs(shift) >= n:
+            continue
+        a, b = (
+            (column[shift:], series[: n - shift])
+            if shift >= 0
+            else (column[:shift], series[-shift:])
+        )
+        known = np.isfinite(a) & np.isfinite(b)
+        if known.sum() < 3:
+            continue
+        a, b = a[known], b[known]
+        if not np.isclose(a[0], b[0], rtol=1e-6, atol=0) or b.min() == b.max():
+            continue
+        if np.allclose(a, b, rtol=1e-6, atol=0):
+            return shift
+    return None
+
+
+def _leak_problem(
+    table: pd.DataFrame, known_ahead, targets: pd.DataFrame, horizon: int
+) -> str | None:
+    """Why an input column would show the model values from after the origin, or None.
+
+    ``targets`` holds the series being forecast on the table's dates, empty (NaN) where not given. A known-ahead
+    column is shown on the dates to forecast, so it must not copy a series moved by less than the horizon, nor
+    moved earlier; any column is shown on the history's dates, so none may copy a series moved earlier.
+    """
+    known = set(known_ahead)
+    series = targets.to_numpy(dtype=float)
+    for name in table.columns:
+        column = table[name].to_numpy(dtype=float)
+        shifts = sorted(
+            range(-horizon, horizon if name in known else 0),
+            key=lambda shift: (abs(shift), shift),
+        )
+        for position, target in enumerate(targets.columns):
+            shift = _moved_copy(column, series[:, position], shifts)
+            if shift is None:
+                continue
+            steps = f"{abs(shift)} step{'' if abs(shift) == 1 else 's'}"
+            if shift == 0:
+                return (
+                    f"inputs column {name!r} is a copy of the series {target!r}, so on the dates to forecast it "
+                    "would show the model the values it is scored on; take it out of inputs, since the history "
+                    "already holds it"
+                )
+            if shift > 0:
+                return (
+                    f"inputs column {name!r} is the series {target!r} moved {steps} later, so on the dates to "
+                    "forecast it shows values from after the origin; take it out of known_ahead, so it stops at "
+                    f"the origin, or move it by the horizon ({horizon} steps) or more"
+                )
+            return (
+                f"inputs column {name!r} is the series {target!r} moved {steps} earlier, so on the history's last "
+                "dates it shows values from after the origin; take it out of inputs"
+            )
+    return None
+
+
 @_context_was_history()
 @dataclass
 class ForecastTask:
@@ -157,6 +350,20 @@ class ForecastTask:
     It is empty when nothing is given. A model whose ``fit`` or ``predict`` has
     a parameter named ``context`` after its first receives it there.
 
+    ``inputs`` is a table of values that change from step to step but are not
+    forecast or scored, one column each, such as a promotion plan or whether a
+    store was open: numbers or True/False (kept as 1 and 0), on the history's
+    dates and the dates to forecast. ``known_ahead`` lists the columns known for
+    the dates to forecast before the forecast is made, such as a plan or a
+    weather forecast; any other column, such as a state you measure each day, is
+    known only up to the origin, so the task keeps it empty (NaN) after it. A
+    model whose ``fit`` has a parameter named ``inputs`` receives every column
+    on the history's dates, and one whose ``predict`` has one receives the
+    known-ahead columns on the dates to forecast. Missing dates, empty cells
+    and a column that copies a series being forecast where the model would see
+    values from after the origin are refused. With no inputs, the table has the
+    dates and no columns.
+
     ``context=`` given a DataFrame and no history is the history's old name; it
     still works and warns.
     """
@@ -164,6 +371,8 @@ class ForecastTask:
     history: pd.DataFrame
     future_index: pd.Index
     context: dict = field(default_factory=dict)
+    inputs: pd.DataFrame | None = None
+    known_ahead: tuple = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.history, pd.DataFrame):
@@ -201,11 +410,51 @@ class ForecastTask:
         if not follows_history:
             raise ValueError("future index must begin after the history ends")
         self.context = _checked_context(self.context)
+        self.inputs, self.known_ahead = _input_table(
+            self.inputs, self.known_ahead, self.history.index, self.future_index
+        )
+        if len(self.inputs.columns):
+            problem = _leak_problem(
+                self.inputs,
+                self.known_ahead,
+                self.history.reindex(self.inputs.index),
+                len(self.future_index),
+            )
+            if problem is not None:
+                raise ValueError(problem)
 
     @property
     def target_names(self) -> tuple:
         """The history's target column names, in order."""
         return tuple(self.history.columns)
+
+
+def _inputs_for_fit(task) -> pd.DataFrame:
+    """What a model's ``fit`` is handed as ``inputs``: every column on the history's dates."""
+    table = getattr(
+        task, "inputs", None
+    )  # a task pickled before inputs existed has none
+    rows = len(task.history)
+    if table is None:
+        return pd.DataFrame(index=task.history.index.copy())
+    return pd.DataFrame(
+        table.to_numpy()[:rows],
+        index=task.history.index.copy(),
+        columns=table.columns.copy(),
+    )
+
+
+def _inputs_for_predict(task) -> pd.DataFrame:
+    """What a model's ``predict`` is handed as ``inputs``: the known-ahead columns on the dates to forecast."""
+    table = getattr(task, "inputs", None)
+    if table is None:
+        return pd.DataFrame(index=task.future_index.copy())
+    known = table[list(task.known_ahead)]
+    return pd.DataFrame(
+        known.to_numpy()[len(task.history) :],
+        index=task.future_index.copy(),
+        columns=known.columns.copy(),
+    )
 
 
 # %% ../source/08_forecast_contracts.ipynb #08_forecast_contract-13
@@ -741,7 +990,15 @@ def _history_rows(origin, index: pd.Index) -> int:
 
 
 def cases_from_series(
-    series, origins, horizon, *, name="series", context=None, manifest=None
+    series,
+    origins,
+    horizon,
+    *,
+    name="series",
+    context=None,
+    inputs=None,
+    known_ahead=None,
+    manifest=None,
 ):
     """Cut one series, or a table of series, into cases that end their history at different times.
 
@@ -774,6 +1031,16 @@ def cases_from_series(
     same order, such as the market regime at each origin. A run records it with
     each case, so ``result.metrics`` shows it and ``compare(..., by=...)`` can
     split the results by one of its keys.
+
+    ``inputs`` is a table of values that change from step to step and are not
+    forecast, on the series' dates, as in ``ForecastTask``, and
+    ``known_ahead`` lists its columns known for the dates to forecast, such as
+    ``known_ahead=["promo"]`` for a promotion plan; the others stop at each
+    origin. Give one table for every case, or a list with one per origin, in the
+    same order, for values that depend on when the forecast was made, such as a
+    weather forecast issued at each origin. Besides the task's checks, a column
+    that copies a series moved so that it would show the values a case is scored
+    on is refused. A run records the input names with each case.
     """
     if isinstance(series, pd.Series):
         history = series.to_frame(name=name if series.name is None else series.name)
@@ -827,6 +1094,11 @@ def cases_from_series(
         raise ValueError(
             "manifest key 'context' is kept for what each case's model is told; pass context= instead"
         )
+    for key in ("inputs", "known_ahead"):
+        if key in extra:
+            raise ValueError(
+                f"manifest key {key!r} is kept for the names of what each case's model is handed; pass {key}= instead"
+            )
     if isinstance(context, (list, tuple)):
         if len(context) != len(origins):
             raise ValueError(
@@ -838,9 +1110,18 @@ def cases_from_series(
         ]
     else:
         contexts = [_checked_context(context)] * len(origins)
+    if isinstance(inputs, (list, tuple)):
+        if len(inputs) != len(origins):
+            raise ValueError(
+                f"inputs has {len(inputs)} tables for {len(origins)} origins; give one per "
+                "origin, in the same order, or one table for every case"
+            )
+        tables = [(entry, f"inputs[{i}]") for i, entry in enumerate(inputs)]
+    else:
+        tables = [(inputs, "inputs")] * len(origins)
     fingerprint = _series_fingerprint(history)
     cases = []
-    for origin, case_context in zip(origins, contexts):
+    for origin, case_context, (case_inputs, where) in zip(origins, contexts, tables):
         rows = _history_rows(origin, index)
         n_future = len(index) - rows if horizon == "rest" else horizon
         if rows + n_future > len(index):
@@ -876,8 +1157,26 @@ def cases_from_series(
             **extra,
         }
         observed = history.iloc[rows : rows + n_future].copy()
+        try:
+            table, known = _input_table(
+                case_inputs, known_ahead, index[:rows], observed.index, where
+            )
+            # The case's own future is known here, so a copy that shows it is caught on the dates to forecast too.
+            problem = (
+                _leak_problem(table, known, history.iloc[: rows + n_future], n_future)
+                if len(table.columns)
+                else None
+            )
+            if problem is not None:
+                raise ValueError(problem)
+        except (TypeError, ValueError) as error:
+            raise type(error)(f"origin {origin!r}: {error}") from None
         task = ForecastTask(
-            history.iloc[:rows].copy(), observed.index.copy(), case_context
+            history.iloc[:rows].copy(),
+            observed.index.copy(),
+            case_context,
+            table,
+            known,
         )
         cases.append(Case(task, observed, None, case_manifest))
     if _irregular_dates(index):

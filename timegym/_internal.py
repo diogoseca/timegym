@@ -325,11 +325,15 @@ def _call_model(method, first, offered: dict):
     )
 
 
-def _fit_model(model, history, context) -> None:
-    """Fit a model on the history, and give it a copy of the context too when its ``fit`` has a ``context`` parameter."""
-    _call_model(model.fit, history, {"context": context})
+def _fit_model(model, history, context, inputs) -> None:
+    """Fit a model on the history, and give it a copy of the context and of the inputs too when its ``fit`` has a
+    parameter named for them."""
+    _call_model(model.fit, history, {"context": context, "inputs": inputs})
 
 
-def _predict_model(model, future_index, context):
-    """A model's forecast of ``future_index``, giving it a copy of the context too when its ``predict`` has a ``context`` parameter."""
-    return _call_model(model.predict, future_index, {"context": context})
+def _predict_model(model, future_index, context, inputs):
+    """A model's forecast of ``future_index``, giving it a copy of the context and of the inputs too when its
+    ``predict`` has a parameter named for them."""
+    return _call_model(
+        model.predict, future_index, {"context": context, "inputs": inputs}
+    )

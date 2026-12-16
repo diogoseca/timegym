@@ -298,12 +298,18 @@ yours. The function returns a dict:
   `predict` has a parameter named `context` receives it, and so does
   `attainable_by`; see
   [What a model is told besides the history](tasks-and-forecasts.md#what-a-model-is-told-besides-the-history).
-  The ten built-in rows tell the model nothing.
+- `inputs` and `known_ahead` (optional): a dictionary of one array per input,
+  with a value for every step, such as `{"promo": promo}`, and the inputs known
+  for the steps to forecast, such as `["promo"]`. They reach the forecaster
+  and `attainable_by` as [inputs](tasks-and-forecasts.md#inputs) do, so a row
+  can test whether a model uses a plan it is handed.
+
+The ten built-in rows tell the model nothing and hand it no inputs.
 
 TimeGym cuts the history from the future and builds the case and its answer
 key. Before anything runs, the grid draws one series per cell and says what is
 missing or has the wrong length. A kind of series that needs more, such as
-dates or inputs known in advance, can give `build(noise, history_length,
+dates, can give `build(noise, history_length,
 horizon)` instead, returning an object with `generate(seed)`, `kind`,
 `history_length` and `horizon`, as `Scenario` has, whose cases carry an answer
 key. A Pattern takes `simulate` or `build`, not both.

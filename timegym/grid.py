@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 from ._internal import positive_int, _renamed_keywords, _warn_deprecated
-from .contracts import ForecastTask, Reference
+from .contracts import ForecastTask, Reference, _input_table, _leak_problem
 from .models import _fresh_from
 from .scenarios import Case, Scenario
 
@@ -48,7 +48,11 @@ class Pattern:
     ``context`` is a dictionary the forecaster is told besides the history,
     such as the season length of this series (see ``ForecastTask``): a model
     whose ``fit`` or ``predict`` has a parameter named ``context`` receives it, and so does
-    ``attainable_by``. The built-in rows tell the forecaster nothing. ``rng`` is a
+    ``attainable_by``. Optional ``inputs``, a dictionary of one array per input
+    with a value for every step, such as a promotion plan, and ``known_ahead``,
+    the inputs known for the steps to forecast, reach a model whose ``fit`` or
+    ``predict`` has a parameter named ``inputs`` in the same way. The built-in
+    rows tell the forecaster nothing. ``rng`` is a
     NumPy random generator seeded by the scorecard and ``noise`` the column's
     standard deviation, which a pattern may use or ignore. TimeGym builds the
     case and its answer key from these. ``build(noise, history_length,
@@ -58,7 +62,8 @@ class Pattern:
     function may name them as it likes.
 
     ``attainable_by`` is a model of the generator's own family with every
-    numeric parameter unknown, with ``fit(history)`` and ``predict(future_index)``, either of which may also take ``context``:
+    numeric parameter unknown, with ``fit(history)`` and ``predict(future_index)``, either of which may also take
+    ``context`` and ``inputs``:
     a model object, copied fresh for each series, or a class or function that
     returns a fresh one. Its score on the row is the row's attainable score; a
     pattern without one (``None``) has none. ``fitted`` is its old name and still
@@ -187,18 +192,17 @@ class _Simulated:
                 f"{where} must return a dict with values, mean and variance; got a {type(parts).__name__}"
             )
         missing = [name for name in ("values", "mean", "variance") if name not in parts]
+        optional = {"covariance", "context", "inputs", "known_ahead"}
         unknown = sorted(
-            str(name)
-            for name in set(parts)
-            - {"values", "mean", "variance", "covariance", "context"}
+            str(name) for name in set(parts) - {"values", "mean", "variance"} - optional
         )
         if missing or unknown:
             problems = ([f"no {', '.join(missing)}"] if missing else []) + (
                 [f"unknown {', '.join(unknown)}"] if unknown else []
             )
             raise ValueError(
-                f"{where} must return values, mean and variance (and optionally covariance and context); "
-                f"got {'; '.join(problems)}"
+                f"{where} must return values, mean and variance (and optionally covariance, context, inputs and "
+                f"known_ahead); got {'; '.join(problems)}"
             )
         values = np.asarray(parts["values"], dtype=float)
         if values.ndim == 1:
@@ -250,7 +254,31 @@ class _Simulated:
             "noise": self.noise,
         }
         try:
-            task = ForecastTask(history, future, parts.get("context"))
+            inputs = parts.get("inputs")
+            if isinstance(inputs, Mapping):
+                inputs = pd.DataFrame(
+                    {name: np.asarray(column) for name, column in inputs.items()}
+                )
+            if isinstance(inputs, pd.DataFrame):
+                if len(inputs) != length + horizon:
+                    raise ValueError(
+                        f"inputs must have {length + horizon} steps ({length} of history and {horizon} "
+                        f"to forecast), one column per input; got {len(inputs)}"
+                    )
+                inputs = inputs.set_axis(pd.RangeIndex(length + horizon))
+            table, known = _input_table(
+                inputs, parts.get("known_ahead"), history.index, future
+            )
+            # The series' future is known here, so a copy that shows it is caught on the steps to forecast too.
+            whole = pd.concat([history, observed])
+            problem = (
+                _leak_problem(table, known, whole, horizon)
+                if len(table.columns)
+                else None
+            )
+            if problem is not None:
+                raise ValueError(problem)
+            task = ForecastTask(history, future, parts.get("context"), table, known)
         except (TypeError, ValueError) as error:
             raise type(error)(f"{where}: {error}") from None
         return Case(task, observed, answer_key, manifest)

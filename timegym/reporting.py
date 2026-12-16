@@ -446,6 +446,13 @@ def _metrics_table(cases, metadata=None):
     for key in dict.fromkeys(key for context in contexts for key in context):
         column = f"context.{key}" if key in columns or key in names else key
         columns[column] = [context.get(key) for context in contexts]
+    # And the names of what it was handed step by step: its inputs, and those known ahead.
+    for key in ("inputs", "known_ahead"):
+        handed = [case.manifest.get(key) for case in cases]
+        if any(handed) and key not in columns and key not in names:
+            columns[key] = [
+                ", ".join(entry) if isinstance(entry, list) else "" for entry in handed
+            ]
     scored = [_is_scored(case) for case in cases]
     for name in names:
         columns[name] = [

@@ -791,7 +791,9 @@ def evaluate_forecast(
 
 
 def _recorded_manifest(case):
-    """The case's manifest as its result records it: with ``context``, what the model was told, when it was told anything."""
+    """The case's manifest as its result records it: with ``context``, what the model was told, when it was told
+    anything, and the names of its ``inputs`` and of those ``known_ahead``, when it was handed any.
+    """
     manifest = dict(case.manifest)
     context = getattr(
         case.task, "context", None
@@ -803,6 +805,19 @@ def _recorded_manifest(case):
                 "told; give your notes another name"
             )
         manifest["context"] = context
+    inputs = getattr(case.task, "inputs", None)  # nor inputs, before they existed
+    if inputs is not None and len(inputs.columns):
+        names = {
+            "inputs": [str(name) for name in inputs.columns],
+            "known_ahead": [str(name) for name in case.task.known_ahead],
+        }
+        for key, value in names.items():
+            if key in manifest and manifest[key] != value:
+                raise ValueError(
+                    f"the case manifest's key {key!r} is kept for the names of what the model is "
+                    "handed; give your notes another name"
+                )
+            manifest[key] = value
     return manifest
 
 
