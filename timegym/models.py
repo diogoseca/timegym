@@ -448,6 +448,14 @@ class SklearnForecaster(_ConfiguredForecaster):
     MultiOutputRegressor when it lacks native multioutput support.
     ``horizon`` is the longest forecast returned; direct and multioutput
     need it to build their labels.
+
+    Given ``inputs`` (see ``ForecastTask``), each window also holds the
+    known-ahead values at the step it forecasts: at the next step for
+    ``recursive``, at each step for ``direct``, and at every step of the
+    horizon for ``multioutput``. The known-ahead columns are those ``predict``
+    is handed, so the regressors are fitted on them at the first ``predict``;
+    a column measured only up to the origin is left out. Without inputs, the
+    windows and forecasts are as before.
     """
 
     def __init__(self, steps, window_length=12, reduction="recursive", horizon=None):
@@ -495,11 +503,13 @@ class SklearnForecaster(_ConfiguredForecaster):
         return SkPipeline([(f"step_{i}", step) for i, step in enumerate(steps)])
 
     @_renamed_keywords(context="history")
-    def fit(self, history):
+    def fit(self, history, inputs=None):
         """Fit fresh copies of the steps on lag windows of the history.
 
         ``recursive`` needs ``window_length + 1`` rows of history; ``direct`` and
-        ``multioutput`` need ``window_length + horizon``.
+        ``multioutput`` need ``window_length + horizon``. ``inputs`` is a table
+        with one row per row of the history; with columns, fitting waits for
+        ``predict`` to say which of them are known ahead.
         """
         y = history.to_numpy(dtype=float)
         steps = 1 if self.reduction == "recursive" else self.horizon
@@ -510,32 +520,71 @@ class SklearnForecaster(_ConfiguredForecaster):
             )
         self.names_, self.history_ = tuple(history.columns), y.copy()
         self.index_ = history.index.copy()
+        self.inputs_, self.input_names_ = None, None
+        if inputs is not None and len(inputs.columns):
+            if len(inputs) != len(y):
+                raise ValueError(
+                    f"inputs has {len(inputs)} rows for {len(y)} rows of history; give one per row"
+                )
+            self.inputs_ = pd.DataFrame(
+                inputs.to_numpy(dtype=float), columns=inputs.columns
+            )
+        else:
+            self._fit_regressors(())
+        return self
+
+    def _fit_regressors(self, known):
+        """Fit the regressors on the lag windows, each followed by the ``known`` inputs at the steps it forecasts."""
+        y, steps = self.history_, 1 if self.reduction == "recursive" else self.horizon
         windows, labels = _lag_windows(y, self.window_length, steps)
+        count = len(windows)
+        if known:
+            values = self.inputs_[list(known)].to_numpy()
+            ahead = np.stack(
+                [
+                    values[
+                        self.window_length + step : self.window_length + step + count
+                    ]
+                    for step in range(steps)
+                ],
+                axis=1,
+            )  # window i forecasts rows i + window_length + step
+        else:
+            ahead = np.empty((count, steps, 0))
         targets = range(y.shape[1])
         if self.reduction == "direct":
             self.models_ = [
                 [
-                    self._estimator().fit(windows, labels[:, step, d])
+                    self._estimator().fit(
+                        np.hstack([windows, ahead[:, step]]), labels[:, step, d]
+                    )
                     for step in range(steps)
                 ]
                 for d in targets
             ]
         elif self.reduction == "multioutput" and steps > 1:
             self.models_ = [
-                self._estimator(multioutput=True).fit(windows, labels[:, :, d])
+                self._estimator(multioutput=True).fit(
+                    np.hstack([windows, ahead.reshape(count, -1)]), labels[:, :, d]
+                )
                 for d in targets
             ]
         else:
             self.models_ = [
-                self._estimator().fit(windows, labels[:, 0, d]) for d in targets
+                self._estimator().fit(
+                    np.hstack([windows, ahead[:, 0]]), labels[:, 0, d]
+                )
+                for d in targets
             ]
-        return self
+        self.input_names_ = tuple(known)
 
-    def predict(self, future_index):
+    def predict(self, future_index, inputs=None):
         """Return a point forecast from the last window of history.
 
         The labels must continue the history's grid; with a ``horizon``, there
-        can be at most that many.
+        can be at most that many. ``inputs`` holds the known-ahead columns, one
+        row per label; the regressors use them at the step they forecast. With
+        inputs, ``multioutput`` forecasts exactly ``horizon`` labels.
         """
         _require_regular_future(self.index_, future_index)
         h = len(future_index)
@@ -543,23 +592,59 @@ class SklearnForecaster(_ConfiguredForecaster):
             raise ValueError(
                 f"future_index has {h} labels; this model forecasts at most {self.horizon}"
             )
+        known = () if inputs is None else tuple(inputs.columns)
+        if known != self.input_names_:
+            unknown = [
+                name
+                for name in known
+                if self.inputs_ is None or name not in self.inputs_.columns
+            ]
+            if unknown:
+                raise ValueError(
+                    f"predict was handed inputs {unknown} that fit was not; fit needs every input "
+                    "on the history's dates"
+                )
+            self._fit_regressors(known)
+        ahead = inputs.to_numpy(dtype=float) if known else np.empty((h, 0))
+        if len(ahead) != h:
+            raise ValueError(
+                f"inputs has {len(ahead)} rows for {h} labels to forecast; give one per label"
+            )
+        if known and self.reduction == "multioutput" and h != self.horizon:
+            raise ValueError(
+                f"the multioutput reduction forecasts all {self.horizon} steps at once, with the "
+                f"inputs of each; it was asked for {h}"
+            )
         window = self.history_[-self.window_length :].reshape(1, -1)
         if self.reduction == "direct":
             predictions = [
-                [models[step].predict(window).item() for models in self.models_]
+                [
+                    models[step]
+                    .predict(np.hstack([window, ahead[step : step + 1]]))
+                    .item()
+                    for models in self.models_
+                ]
                 for step in range(h)
             ]
         elif self.reduction == "multioutput":
+            x = np.hstack([window, ahead.reshape(1, -1)])
             predictions = np.column_stack(
-                [model.predict(window).reshape(-1)[:h] for model in self.models_]
+                [model.predict(x).reshape(-1)[:h] for model in self.models_]
             )
         else:
             history, predictions = list(self.history_.copy()), []
-            for _ in future_index:
-                x = np.asarray(history[-self.window_length :]).reshape(1, -1)
-                step = np.asarray([model.predict(x).item() for model in self.models_])
-                predictions.append(step)
-                history.append(step)
+            for step in range(h):
+                x = np.hstack(
+                    [
+                        np.asarray(history[-self.window_length :]).reshape(1, -1),
+                        ahead[step : step + 1],
+                    ]
+                )
+                forecast = np.asarray(
+                    [model.predict(x).item() for model in self.models_]
+                )
+                predictions.append(forecast)
+                history.append(forecast)
         return Forecast(
             index=future_index.copy(),
             point=np.asarray(predictions),
