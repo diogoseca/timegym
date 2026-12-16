@@ -149,8 +149,9 @@ Pipeline(MyForecast()).run(["trend"], instances=2).assert_passed()
 
 Something that is one value for a forecast rather than one per step, such as
 a product's category, a setting or the season, can be given to a model as its
-context: a dictionary beside the history. A model gets it when its `fit` has a
-parameter named `context`, `fit(self, history, context)`; the built-in models
+context: a dictionary beside the history. A model gets it when its `fit` or
+`predict` has a parameter named `context`, such as `fit(self, history,
+context)` or `predict(self, future_index, context)`; the built-in models
 ignore it, and TimeGym's own series give an empty one.
 [What a model is told besides the history](../api/tasks-and-forecasts.md#what-a-model-is-told-besides-the-history)
 shows how to give it, and

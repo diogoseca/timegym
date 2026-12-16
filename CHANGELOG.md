@@ -27,6 +27,13 @@
   forecasters, and that this result is not a clean final test; the numbers
   do not change. Cases TimeGym generated, with an answer key, are never held
   out.
+- A model's `predict` can ask for the case's context too, with a parameter
+  named `context` after the dates: `predict(self, future_index, context)`.
+  It gets the same dictionary as `fit`, so a model no longer needs to keep a
+  copy from `fit`. The rule is the one `fit` follows: only a parameter named
+  `context` receives it, and every other `predict` is called with the dates
+  alone, as before. This holds in `run`, `pipeline.predict`,
+  `check_shift_equivariance` and a pattern's `attainable_by` model.
 
 ## 1.18.3 — 2026-12-06
 

@@ -154,8 +154,8 @@ class ForecastTask:
     that changes from step to step belongs in the history. Its keys are text and
     its values text, numbers, True/False, None, or lists and dictionaries of
     those, so it can be saved with a report; NumPy numbers become plain numbers.
-    It is empty when nothing is given. A model whose ``fit`` takes a second
-    argument receives it there.
+    It is empty when nothing is given. A model whose ``fit`` or ``predict`` has
+    a parameter named ``context`` after its first receives it there.
 
     ``context=`` given a DataFrame and no history is the history's old name; it
     still works and warns.

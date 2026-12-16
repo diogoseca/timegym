@@ -286,37 +286,50 @@ def _checked_context(context: Any, where: str = "context") -> dict:
     return checked
 
 
-def _context_argument(fit) -> str | None:
-    """How a model's ``fit`` takes the context: ``"keyword"``, ``"position"``, or None when it does not.
+def _asked_for(method, offered) -> tuple[list[str], list[str]]:
+    """Which of the ``offered`` names a model's ``fit`` or ``predict`` asks for: those it takes by position, then by keyword.
 
-    Only a parameter named ``context``, after the first, receives it. A
-    ``fit(self, history, exog=None)`` written for something else is fitted on
-    the history alone, as before, and an older ``fit(self, context)``, where
-    ``context`` was the history's old name, still gets the history.
+    Only a parameter after the first, named like one of ``offered``, asks for
+    it: by keyword, or by position when it is positional-only and no
+    parameter before it was skipped. A ``fit(self, history, exog=None)``
+    written for something else is called with the history alone, as before,
+    and an older ``fit(self, context)``, where ``context`` was the history's
+    old name, still gets the history.
     """
     try:
-        parameters = list(inspect.signature(fit).parameters.values())
+        parameters = list(inspect.signature(method).parameters.values())[1:]
     except (TypeError, ValueError):
-        return None
-    for place, parameter in enumerate(parameters[1:], start=1):
-        if parameter.name != "context":
+        return [], []
+    positional, keywords = [], []
+    for place, parameter in enumerate(parameters):
+        if parameter.name not in offered:
             continue
         if parameter.kind is inspect.Parameter.POSITIONAL_ONLY:
-            return "position" if place == 1 else None
-        if parameter.kind in (
+            if place == len(positional):
+                positional.append(parameter.name)
+        elif parameter.kind in (
             inspect.Parameter.POSITIONAL_OR_KEYWORD,
             inspect.Parameter.KEYWORD_ONLY,
         ):
-            return "keyword"
-    return None
+            keywords.append(parameter.name)
+    return positional, keywords
+
+
+def _call_model(method, first, offered: dict):
+    """Call a model's ``fit`` or ``predict`` with ``first``, and a copy of each offered value it asks for by name."""
+    positional, keywords = _asked_for(method, offered)
+    return method(
+        first,
+        *(copy.deepcopy(offered[name]) for name in positional),
+        **{name: copy.deepcopy(offered[name]) for name in keywords},
+    )
 
 
 def _fit_model(model, history, context) -> None:
     """Fit a model on the history, and give it a copy of the context too when its ``fit`` has a ``context`` parameter."""
-    taken = _context_argument(model.fit)
-    if taken == "keyword":
-        model.fit(history, context=copy.deepcopy(context))
-    elif taken == "position":
-        model.fit(history, copy.deepcopy(context))
-    else:
-        model.fit(history)
+    _call_model(model.fit, history, {"context": context})
+
+
+def _predict_model(model, future_index, context):
+    """A model's forecast of ``future_index``, giving it a copy of the context too when its ``predict`` has a ``context`` parameter."""
+    return _call_model(model.predict, future_index, {"context": context})

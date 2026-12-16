@@ -47,7 +47,7 @@ class Pattern:
     that move together; without it they count as independent. An optional
     ``context`` is a dictionary the forecaster is told besides the history,
     such as the season length of this series (see ``ForecastTask``): a model
-    whose ``fit`` has a parameter named ``context`` receives it, and so does
+    whose ``fit`` or ``predict`` has a parameter named ``context`` receives it, and so does
     ``attainable_by``. The built-in rows tell the forecaster nothing. ``rng`` is a
     NumPy random generator seeded by the scorecard and ``noise`` the column's
     standard deviation, which a pattern may use or ignore. TimeGym builds the
@@ -58,7 +58,7 @@ class Pattern:
     function may name them as it likes.
 
     ``attainable_by`` is a model of the generator's own family with every
-    numeric parameter unknown, with ``fit(history)`` (or ``fit(history, context)``) and ``predict(future_index)``:
+    numeric parameter unknown, with ``fit(history)`` and ``predict(future_index)``, either of which may also take ``context``:
     a model object, copied fresh for each series, or a class or function that
     returns a fresh one. Its score on the row is the row's attainable score; a
     pattern without one (``None``) has none. ``fitted`` is its old name and still
