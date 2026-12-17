@@ -12,7 +12,7 @@ script.
 | StatsForecast model, such as ETS, ARIMA or Theta | `Pipeline(AutoETS(season_length=12))`; a short class for statsmodels, sktime or Darts | [Classic forecasting methods](../guides/classic-methods.md) |
 | Target transform | an object with `clone_unfitted()`, `fit_transform(history)` and `inverse_transform(forecast)` | [Data preparation](../api/data-preparation.md#reversible-target-transforms) |
 | Data | `cases_from_series(series, origins, horizon)` or `Case(...)`, then `pipeline.run(cases=...)` | [Your own data](../guides/your-own-data.md) |
-| Data with missing values or gaps | a fill that uses only earlier values, before `cases_from_series` | [Tasks and forecasts](../api/tasks-and-forecasts.md#missing-values-and-gaps) |
+| Data with missing values or gaps | a fill that uses only earlier values, before `cases_from_series`, or `missing="keep"` for a model that reads them | [Tasks and forecasts](../api/tasks-and-forecasts.md#missing-values-and-gaps) |
 | What a model is told besides the history | `fit(self, history, context)`, with `cases_from_series(..., context=...)` | [Tasks and forecasts](../api/tasks-and-forecasts.md#what-a-model-is-told-besides-the-history) |
 | Values that change from step to step, such as a promotion plan | `fit(self, history, inputs)` and `predict(self, future_index, inputs)`, with `cases_from_series(..., inputs=table, known_ahead=[...])` | [Tasks and forecasts](../api/tasks-and-forecasts.md#inputs) |
 | Forecasts made elsewhere | `ForecastRun.from_forecasts(cases, forecasts)` | [Pipeline and reports](../api/pipeline.md) |
@@ -114,7 +114,8 @@ result = Pipeline(LastValueForecaster()).run(cases=cases)
 ```
 
 A series with missing values or missing days needs filling first, using
-only earlier values ([Missing values and gaps](../api/tasks-and-forecasts.md#missing-values-and-gaps)).
+only earlier values, unless your model reads a history with gaps and you pass
+`missing="keep"` ([Missing values and gaps](../api/tasks-and-forecasts.md#missing-values-and-gaps)).
 To prepare readings taken at irregular times, see
 [Irregular readings](../api/data-preparation.md#irregular-readings).
 

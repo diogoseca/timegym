@@ -206,7 +206,7 @@ cause of a bug, repair a model, detect data leakage in general, or work out an
 answer key for data you bring yourself: real data is scored against what
 happened, and the checks that need a key say `UNSUPPORTED`. Panels and
 hierarchies are out of scope for now, and a history with missing values is
-refused ([Your own data](https://diogoseca.github.io/timegym/docs/guides/your-own-data/#missing-values-and-gaps)
+refused unless your model reads gaps and you keep them ([Your own data](https://diogoseca.github.io/timegym/docs/guides/your-own-data/#missing-values-and-gaps)
 says how to fill gaps without letting the future in).
 [What TimeGym tests, and what it does not](https://diogoseca.github.io/timegym/docs/concepts/scope/)
 draws the line in more detail.
@@ -224,7 +224,7 @@ still describe it. Today's package works differently:
 | `Pipeline()`, `.add(...)`, `.test()` | `Pipeline(model).run()`; `.add()` and `.test()` still work and warn |
 | `strategy=` | `reduction=` |
 | Three series per challenge | Ten series per kind of series and noise level; `instances=` sets how many |
-| Missing values and anomalies among the challenges | Not generated; a history with missing values is refused |
+| Missing values and anomalies among the challenges | Not generated; a history with missing values is refused, or kept with `missing="keep"` for a model that reads it |
 | A pattern learned on synthetic series will be learned on real data | A synthetic test speaks only about the patterns it contains; your backtest says whether a model suits your data |
 
 The [manuscript](https://github.com/diogoseca/timegym/releases/latest/download/timegym.pdf)

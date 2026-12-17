@@ -65,7 +65,9 @@ setting of `cases_from_series`: origins as dates or shares of the rows,
 TimeGym refuses a history or future with missing values, and the built-in
 models need one row for every step. Fill the gaps using only values from
 before them, never interpolation or a backward fill, and forecast only steps
-that were measured.
+that were measured. For a model of your own that reads a history with gaps,
+`cases_from_series(..., missing="keep")` keeps the history's empty cells
+instead; the steps to forecast must still be measured.
 [Missing values and gaps](../api/tasks-and-forecasts.md#missing-values-and-gaps)
 shows the code.
 

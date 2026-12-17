@@ -363,6 +363,12 @@ class ForecastTask:
     and a column that copies a series being forecast where the model would see
     values from after the origin are refused. With no inputs, the table has the
     dates and no columns.
+    ``missing`` says what to do with empty cells (NaN) in the history: refuse
+    them (``"raise"``, the default) or keep them (``"keep"``) for a model that
+    reads a history with gaps, as ``cases_from_series(..., missing="keep")``
+    does. Infinite values, and a series with no value at all, are refused
+    either way. The built-in models need a value at every step and refuse
+    empty cells.
 
     ``context=`` given a DataFrame and no history is the history's old name; it
     still works and warns.
@@ -373,6 +379,7 @@ class ForecastTask:
     context: dict = field(default_factory=dict)
     inputs: pd.DataFrame | None = None
     known_ahead: tuple = ()
+    missing: str = "raise"
 
     def __post_init__(self) -> None:
         if not isinstance(self.history, pd.DataFrame):
@@ -401,8 +408,22 @@ class ForecastTask:
             values = _real_array(self.history.to_numpy(), "history")
         except (TypeError, ValueError) as exc:
             raise ValueError("history values must be real numeric values") from exc
-        if not np.isfinite(values).all():
-            raise ValueError("history values must be finite")
+        if self.missing not in ("raise", "keep"):
+            raise ValueError(f'missing must be "raise" or "keep"; got {self.missing!r}')
+        if self.missing == "raise" and not np.isfinite(values).all():
+            raise ValueError(
+                'history values must be finite; missing="keep" keeps empty cells for a model '
+                "that reads them"
+            )
+        if np.isinf(values).any():
+            raise ValueError("history values must not be infinite")
+        empty = [
+            str(target)
+            for target, column in zip(self.history.columns, values.T)
+            if np.isnan(column).all()
+        ]
+        if empty:
+            raise ValueError(f"history has no value at all for {', '.join(empty)}")
         try:
             follows_history = self.future_index[0] > self.history.index[-1]
         except TypeError as exc:
@@ -999,6 +1020,7 @@ def cases_from_series(
     inputs=None,
     known_ahead=None,
     manifest=None,
+    missing="raise",
 ):
     """Cut one series, or a table of series, into cases that end their history at different times.
 
@@ -1017,13 +1039,21 @@ def cases_from_series(
     text), ``history_length``, ``horizon``, ``target_names`` and
     ``series_sha256``, a fingerprint of the whole series, then the keys of
     ``manifest``, which must not repeat those names. The manifest is for you:
-    the model never sees it. Missing values in a case's history or future are
-    refused, with the origin named, because TimeGym does not fill them in for
-    you: fill a history using only earlier values, and choose origins whose
-    steps to forecast were all measured. Dropping the rows instead leaves
-    gaps in the dates, and dates with no regular frequency, such as a
-    missing day, give a warning, because the built-in models need one row
-    for every step and fail on such cases.
+    the model never sees it.
+
+    Empty cells (NaN) in a case's history are refused, with the origin named,
+    because TimeGym does not fill them in for you: fill a history using only
+    earlier values, or pass ``missing="keep"`` to give each history its empty
+    cells as they are, for a model that reads a history with gaps (the
+    built-in models refuse it, and so do metrics, such as MASE, only where
+    they need the missing values). The steps to forecast must be measured
+    either way, since each forecast is scored against what happened: choose
+    origins whose next steps were all measured. Infinite values are always
+    refused. Dropping the rows instead leaves gaps in the dates, and dates
+    with no regular frequency, such as a missing day, give a warning, because
+    the built-in models need one row for every step and fail on such cases;
+    ``series.asfreq("D")`` gives a daily series one row per day, with the
+    missing days as empty cells.
 
     ``context`` is what each case's model is told besides its history, as in
     ``ForecastTask``: one dictionary for every case, such as
@@ -1042,6 +1072,10 @@ def cases_from_series(
     that copies a series moved so that it would show the values a case is scored
     on is refused. A run records the input names with each case.
     """
+    if missing not in ("raise", "keep"):
+        raise ValueError(
+            f'missing must be "raise" (refuse empty cells) or "keep"; got {missing!r}'
+        )
     if isinstance(series, pd.Series):
         history = series.to_frame(name=name if series.name is None else series.name)
     elif isinstance(series, pd.DataFrame):
@@ -1133,13 +1167,30 @@ def cases_from_series(
             ("history", values[:rows]),
             ("future", values[rows : rows + n_future]),
         ):
-            if not np.isfinite(rows_of_part).all():
+            if part == "history" and missing == "keep":
+                if np.isinf(rows_of_part).any():
+                    raise ValueError(
+                        f'origin {origin!r}: the history has infinite values, which missing="keep" '
+                        "does not keep: only empty cells (NaN)"
+                    )
+                empty = [
+                    str(target)
+                    for target, column in zip(target_names, rows_of_part.T)
+                    if np.isnan(column).all()
+                ]
+                if empty:
+                    raise ValueError(
+                        f"origin {origin!r}: the history has no value at all for {', '.join(empty)}; "
+                        "choose a later origin"
+                    )
+            elif not np.isfinite(rows_of_part).all():
                 if part == "history":
                     raise ValueError(
                         f"origin {origin!r}: the history has missing or infinite values; fill them before "
-                        "cutting cases, using only earlier values, such as the last one measured. Dropping "
-                        "those rows instead leaves the dates without a regular frequency, which the built-in "
-                        "models refuse."
+                        "cutting cases, using only earlier values, such as the last one measured, or pass "
+                        'missing="keep" to give each history its empty cells, for a model that reads them. '
+                        "Dropping those rows instead leaves the dates without a regular frequency, which the "
+                        "built-in models refuse."
                     )
                 raise ValueError(
                     f"origin {origin!r}: the steps to forecast have missing or infinite values; choose an "
@@ -1177,6 +1228,7 @@ def cases_from_series(
             case_context,
             table,
             known,
+            missing=missing,
         )
         cases.append(Case(task, observed, None, case_manifest))
     if _irregular_dates(index):
@@ -1184,8 +1236,8 @@ def cases_from_series(
             "cases_from_series: the series' dates have no regular frequency, as when a day is missing, so "
             "the built-in models will fail on these cases: they need one row for every step. Give the series "
             "a regular frequency, such as series.asfreq('D') for daily data, and fill the gaps that leaves in "
-            "each history using only earlier values. A model of your own that reads the dates may not need "
-            "this.",
+            'each history using only earlier values, or keep them as empty cells with missing="keep" for a '
+            "model that reads them. A model of your own that reads the dates may not need this.",
             UserWarning,
             stacklevel=2,
         )

@@ -285,7 +285,7 @@ on the same data, so that the best of many is not called better by luck
 | 10: dynamic regression | The straight-line trend and the random walk with drift test the book's question of a deterministic against a stochastic trend |
 | 11: hierarchical series | A check of your own can demand that totals add up ([Metrics and diagnostics](../api/diagnostics.md#your-own-output-checks)); TimeGym generates no hierarchy |
 | 12: advanced methods | `MSTL` for several seasons; a neural network on lagged values with `Pipeline(MLPRegressor(), window_length=12)`; several series at once ([Multivariate forecasting](../../tutorials/06_multivariate_forecasting.ipynb)); Prophet and bagged models through a short class |
-| 13: practical issues | Forecasts within limits: `checks=[within(0, None)]` and `LogTransform`. Averages: the class above. Short series: `history_length=`. Intervals for totals: sample paths and the energy score. A history with empty cells is refused, and no row has outliers |
+| 13: practical issues | Forecasts within limits: `checks=[within(0, None)]` and `LogTransform`. Averages: the class above. Short series: `history_length=`. Intervals for totals: sample paths and the energy score. A history with empty cells is refused, or kept with `cases_from_series(..., missing="keep")` for a model that reads it, such as statsmodels' `SARIMAX`; no row has outliers |
 | Python edition: conformal intervals, neural networks, foundation models | `coverage` checks any interval; a neural network goes in as a scikit-learn regressor or a class of your own; a pretrained model is tested in the [ready-made model example](../../examples/ready-made-model.ipynb) |
 
 What TimeGym leaves out on purpose: plots and features that describe a
