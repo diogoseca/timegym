@@ -208,12 +208,14 @@ def test_last_baseline_supports_one_observation(model, index, future):
 def test_only_the_seasonal_baselines_take_a_period():
     import inspect
 
+    # The textbook benchmarks also take intervals; it is among their settings only when it is set.
     for model in (LastValueForecaster, MeanForecaster, DriftForecaster):
-        assert list(inspect.signature(model).parameters) == [] and model().params() == {}
+        assert list(inspect.signature(model).parameters) == ["intervals"] and model().params() == {}
         with pytest.raises(TypeError):
             model(period=12)
     for model in (SeasonalLastValueForecaster, SeasonalMeanForecaster):
-        assert list(inspect.signature(model).parameters) == ["period"]
+        expected = ["period", "intervals"] if model is SeasonalLastValueForecaster else ["period"]
+        assert list(inspect.signature(model).parameters) == expected
         assert model(12).params() == model(period=12).params() == {"period": 12}
         with pytest.raises(TypeError):
             model()

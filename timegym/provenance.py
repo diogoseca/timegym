@@ -204,6 +204,13 @@ def pipeline_from_config(config):
         and "levels" not in parameters
     ):
         parameters = {**parameters, "levels": GaussianAR1Forecaster().levels}
+    # A benchmark names its prediction intervals only when it has them.
+    if (
+        isinstance(parameters, dict)
+        and "intervals" not in parameters
+        and "intervals" in inspect.signature(_BUILTINS[name]).parameters
+    ):
+        parameters = {**parameters, "intervals": None}
     if not isinstance(parameters, dict) or set(parameters) != set(
         inspect.signature(_BUILTINS[name]).parameters
     ):

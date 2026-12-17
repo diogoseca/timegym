@@ -25,7 +25,10 @@ SeasonalMeanForecaster(period=12)        # the average at each point of a 12-ste
 GaussianAR1Forecaster()                  # mean reversion, with a range
 ```
 
-Each goes into a `Pipeline`, which runs it on TimeGym's series:
+The four that are textbook benchmarks (the last value, the mean, the seasonal
+last value and drift) also give prediction intervals, with
+`intervals=(80, 95)`. Each goes into a `Pipeline`, which runs it on TimeGym's
+series:
 
 ```python
 result = Pipeline(DriftForecaster()).run()
