@@ -9,7 +9,8 @@ target_transform=None, name=None)` takes the model to test first, as one of:
 
 - a model: anything with `fit(history)` and `predict(future_index)`, copied
   fresh before every case (through `clone_unfitted()` when it has one), even if
-  it can also be called; with `fit(history, context)` it also receives
+  it can also be called; with `fit(history, context)` or
+  `predict(future_index, context)` it also receives
   [what is known besides the history](tasks-and-forecasts.md#what-a-model-is-told-besides-the-history);
 - a list of scikit-learn steps ending in a regressor, such as
   `Pipeline([StandardScaler(), Ridge()], window_length=24)`, which becomes one

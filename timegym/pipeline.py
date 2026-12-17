@@ -8,7 +8,12 @@ from ._internal import (
     _renamed_keywords,
     _warn_deprecated,
 )
-from ._internal import _current_manifest, _context_was_history, _fit_model
+from ._internal import (
+    _current_manifest,
+    _context_was_history,
+    _fit_model,
+    _predict_model,
+)
 import dataclasses
 import inspect
 import secrets
@@ -403,13 +408,13 @@ class Pipeline:
     is refitted on each history before the model and inverted on the
     forecast it returns.
 
-    A model whose ``fit`` has a parameter named ``context`` after the
-    history, ``fit(self, history, context)``, also receives each case's
-    context: a dictionary of what is known besides the history, such as a
-    product's category, a setting or the market regime when the forecast is
-    made (see ``ForecastTask``). Any other model is fitted on the history
-    alone, as before, even when its ``fit`` takes a second argument for
-    something else; the built-in models are, and ignore it.
+    A model whose ``fit`` or ``predict`` has a parameter named ``context``
+    after its first, such as ``fit(self, history, context)``, also receives
+    each case's context: a dictionary of what is known besides the history,
+    such as a product's category, a setting or the market regime when the
+    forecast is made (see ``ForecastTask``). Any other model is called as
+    before, even with a second argument for something else; the built-in
+    models are, and ignore it.
 
     ``name`` names the model wherever a run shows it: ``Pipeline(model,
     name="Forest")`` titles the scorecard "Forest", heads the run's plots,
@@ -568,7 +573,7 @@ class Pipeline:
         list of 120 values the next 12 steps are ``range(120, 132)``.
         ``context`` is what is known besides the history, a dictionary such as
         ``{"regime": "calm"}`` (see ``ForecastTask``); a model whose ``fit``
-        has a parameter named ``context`` receives it there.
+        or ``predict`` has a parameter named ``context`` receives it there.
 
         A target transform is refitted on this history alone and the model sees
         only the transformed history. A forecast that meets its contract is
@@ -597,7 +602,9 @@ class Pipeline:
             )
         model = self._model(len(future_index))
         _fit_model(model, task.history.copy(deep=True), task.context)
-        forecast = _as_forecast(model.predict(future_index.copy()), task)
+        forecast = _as_forecast(
+            _predict_model(model, future_index.copy(), task.context), task
+        )
         if transform is not None and not forecast.validate(task):
             forecast = transform.inverse_transform(forecast)
         return forecast

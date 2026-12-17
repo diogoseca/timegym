@@ -112,8 +112,8 @@ beside the history. A value that changes from step to step, such as a
 promotion plan or a weather forecast, is not context: see
 [Inputs known in advance](#inputs-known-in-advance).
 
-A model receives the context when its `fit` has a parameter named `context`
-after the history:
+A model receives the context when its `fit` or `predict` has a parameter
+named `context` after its first:
 
 ```python
 class RegimeModel:
@@ -126,13 +126,14 @@ class RegimeModel:
         return [self.level] * len(future_index)
 ```
 
-The name matters: TimeGym looks for `context` and passes it by that name, so
-`fit(self, history, context=None)` and `fit(self, history, *, context)` work
-too. Each case gets its own copy, so a model may change it. Any other model is
-fitted on the history alone, as before, and so are the built-in models, which
-ignore the context. That includes a model whose `fit` takes a second argument
-for something else, such as `fit(self, history, exog=None)`: it never receives
-the context there.
+A model that needs it when it forecasts can ask in `predict(self,
+future_index, context)` instead of keeping a copy from `fit`: both get the
+same dictionary. The name matters: TimeGym passes it by that name, so
+`context=None` and `*, context` work too. Each call gets its own copy, so a
+model may change it. Any other model is called as before, and so are the
+built-in models, which ignore the context. That includes a model whose `fit`
+takes a second argument for something else, such as `fit(self, history,
+exog=None)`: it never receives the context there.
 
 Give each case its context when you cut your series: one dictionary for every
 case, or a list with one per origin, in the same order.

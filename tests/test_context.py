@@ -1,4 +1,4 @@
-"""What a forecaster is told besides the history: a dictionary on each case, given to a fit parameter named context."""
+"""What a forecaster is told besides the history: a dictionary on each case, given to a fit or predict parameter named context."""
 
 import warnings
 
@@ -173,6 +173,85 @@ def test_fit_gets_the_context_only_in_a_parameter_named_context(calls):
     assert calls == [("context", {})]
 
 
+def _predicts(function):
+    """A model whose predict is ``function``, with its own signature, so TimeGym reads that signature."""
+    return type("Predicts", (TakesHistoryOnly,), {"predict": function})()
+
+
+def _record(*call):
+    CALLS.append(call)
+
+
+def test_predict_gets_the_context_only_in_a_parameter_named_context(calls):
+    history, future = pd.DataFrame({"y": np.arange(10.0)}), range(10, 12)
+    told = {"region": "north"}
+
+    def dates_only(self, future_index):
+        _record("dates only")
+        return [0.0] * len(future_index)
+
+    def named(self, future_index, context):
+        _record("context", context)
+        return [0.0] * len(future_index)
+
+    def optional(self, future_index, context=None):
+        _record("context", context)
+        return [0.0] * len(future_index)
+
+    def keyword_only(self, future_index, *, context):
+        _record("context", context)
+        return [0.0] * len(future_index)
+
+    def position_only(self, future_index, context, /):
+        _record("context", context)
+        return [0.0] * len(future_index)
+
+    def something_else(self, future_index, exog=None):
+        _record("exog", exog)
+        return [0.0] * len(future_index)
+
+    def first_named_context(self, context):
+        _record("dates", len(context))
+        return [0.0] * len(context)
+
+    for function, expected in [
+        (dates_only, ("dates only",)),
+        (named, ("context", told)),
+        (optional, ("context", told)),
+        (keyword_only, ("context", told)),
+        (position_only, ("context", told)),
+        (something_else, ("exog", None)),
+        (first_named_context, ("dates", 2)),
+    ]:
+        calls.clear()
+        Pipeline(_predicts(function)).predict(history, future, context=told)
+        assert calls == [("history only",), expected], function.__name__
+
+
+class SeesTheContextTwice:
+    def fit(self, history, context):
+        CALLS.append(("fit", dict(context)))
+        context["changed in fit"] = True
+
+    def predict(self, future_index, context):
+        CALLS.append(("predict", dict(context)))
+        context["changed in predict"] = True
+        return [0.0] * len(future_index)
+
+
+def test_fit_and_predict_get_the_same_context_each_in_its_own_copy(calls):
+    cases = cases_from_series(prices(), ["2020-03-31", "2021-06-30"], horizon=5, context={"exchange": "NYSE"})
+    Pipeline(SeesTheContextTwice()).run(cases=cases)
+    assert calls == [("fit", {"exchange": "NYSE"}), ("predict", {"exchange": "NYSE"})] * 2
+    assert [case.task.context for case in cases] == [{"exchange": "NYSE"}] * 2
+
+
+def test_the_shift_check_tells_predict_the_context_too(calls):
+    history = pd.DataFrame({"y": np.arange(30.0)})
+    check_shift_equivariance(Pipeline(SeesTheContextTwice()), history, pd.RangeIndex(30, 34), context={"period": 7})
+    assert calls == [("fit", {"period": 7}), ("predict", {"period": 7})] * 2
+
+
 def test_a_second_argument_for_something_else_keeps_its_default(calls):
     """A model with fit(self, history, exog=None) is fitted as it was before contexts existed."""
     cases = cases_from_series(prices(), ["2020-03-31", "2021-06-30"], horizon=5)
@@ -319,6 +398,35 @@ def test_your_own_pattern_can_tell_the_forecaster_and_its_attainable_model():
     assert told.scorecard.table["noise"].iloc[0] == "Low noise"
     assert scores.iloc[0] > guessed_scores.iloc[0] + 20  # told the length, against always guessing 12
     assert np.isfinite(told.scorecard.table["attainable"]).all()
+
+
+class SeasonalMeanToldWhenForecasting:
+    """The same forecasts as SeasonalMeanOfGivenLength, told the length in predict instead of fit."""
+
+    def fit(self, history):
+        self.history = history
+
+    def predict(self, future_index, context):
+        model = SeasonalMeanForecaster(period=context["period"])
+        model.fit(self.history)
+        return model.predict(future_index)
+
+
+def test_your_own_pattern_tells_predict_too():
+    in_fit = Pipeline(SeasonalMeanOfGivenLength()).run([KNOWN_SEASON], instances=3, simulate_attainable=True)
+    at_predict = Pattern(
+        key="known_season",
+        title="A season of known length",
+        aka="a cycle of 7, 12 or 24 steps; the forecaster is told which",
+        predictable="The cycle, once its length is known.",
+        unpredictable="The noise around it.",
+        simulate=simulate_known_season,
+        attainable_by=SeasonalMeanToldWhenForecasting(),
+    )
+    in_predict = Pipeline(SeasonalMeanToldWhenForecasting()).run([at_predict], instances=3, simulate_attainable=True)
+    pd.testing.assert_frame_equal(in_fit.metrics, in_predict.metrics)
+    for column in ("score", "attainable"):
+        np.testing.assert_allclose(in_fit.scorecard.table[column], in_predict.scorecard.table[column])
 
 
 def test_the_built_in_rows_tell_the_forecaster_nothing(calls):

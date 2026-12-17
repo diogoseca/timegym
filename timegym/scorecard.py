@@ -14,7 +14,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy import special, stats
-from ._internal import positive_int, _deprecated, _renamed_keywords, _fit_model
+from ._internal import (
+    positive_int,
+    _deprecated,
+    _renamed_keywords,
+    _fit_model,
+    _predict_model,
+)
 from .contracts import _describe_shift, _index_shift
 from .diagnostics import _holm, _sign_flip_pvalue
 from .evaluation import ForecastRun
@@ -203,7 +209,7 @@ def _attainable_score(
         _fit_model(model, case.task.history, case.task.context)
         truth = np.asarray(case.reference.mean, dtype=float)
         point = _point_forecast(
-            model.predict(case.task.future_index), case.task
+            _predict_model(model, case.task.future_index, case.task.context), case.task
         ).reshape(truth.shape)
         unavoidable.append(float(np.mean(case.reference.variance)))
         avoidable.append(float(np.mean((point - truth) ** 2)))
