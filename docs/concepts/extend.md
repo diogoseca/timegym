@@ -13,7 +13,7 @@ script.
 | Data | `cases_from_series(series, origins, horizon)` or `Case(...)`, then `pipeline.run(cases=...)` | [Your own data](../guides/your-own-data.md) |
 | Data with missing values or gaps | a fill that uses only earlier values, before `cases_from_series` | [Tasks and forecasts](../api/tasks-and-forecasts.md#missing-values-and-gaps) |
 | What a model is told besides the history | `fit(self, history, context)`, with `cases_from_series(..., context=...)` | [Tasks and forecasts](../api/tasks-and-forecasts.md#what-a-model-is-told-besides-the-history) |
-| Inputs known in advance, such as a promotion plan | a model that holds the table and looks up the dates it forecasts | [Tasks and forecasts](../api/tasks-and-forecasts.md#inputs-known-in-advance) |
+| Values that change from step to step, such as a promotion plan | `fit(self, history, inputs)` and `predict(self, future_index, inputs)`, with `cases_from_series(..., inputs=table, known_ahead=[...])` | [Tasks and forecasts](../api/tasks-and-forecasts.md#inputs) |
 | Forecasts made elsewhere | `ForecastRun.from_forecasts(cases, forecasts)` | [Pipeline and reports](../api/pipeline.md) |
 | Metric | a function whose argument names say what it needs, passed with `metrics=` | [Metrics and diagnostics](../api/diagnostics.md#your-own-metrics) |
 | Output check | `within(lower, upper)`, or a function that returns True or a message, passed with `checks=` | [Metrics and diagnostics](../api/diagnostics.md#your-own-output-checks) |
@@ -149,16 +149,38 @@ by_season.metrics.groupby("season")["mae"].mean()
 [What a model is told besides the history](../api/tasks-and-forecasts.md#what-a-model-is-told-besides-the-history)
 says what a context may hold and which models it can help.
 
-## Inputs known in advance
+## Inputs
 
-A value known for each future step, such as a promotion plan, a holiday
-calendar or a weather forecast, is not context, and TimeGym does not yet hand
-it to a model: every column of the history is forecast and scored. A model
-can hold such a table itself and look up the dates it is asked to forecast.
-The table must hold only what was known when each forecast was made, because
-TimeGym cannot check it.
-[Inputs known in advance](../api/tasks-and-forecasts.md#inputs-known-in-advance)
-shows the pattern.
+A value for each step that is not forecast, such as a promotion plan, a
+weather forecast or a state you measure each day, goes in an inputs table on
+the series' dates. A model gets every column on the history's dates in `fit`,
+and the columns listed as `known_ahead` on the dates to forecast in `predict`;
+the others stop at the origin.
+
+```python
+class LevelWithBoost:
+    def fit(self, history, inputs):
+        boosted = inputs["boost"] == 1
+        self.level = history.iloc[:, 0][~boosted].mean()
+        self.lift = history.iloc[:, 0][boosted].mean() - self.level
+        return self
+
+    def predict(self, future_index, inputs):
+        return self.level + self.lift * inputs["boost"].to_numpy()
+
+
+boost = (np.arange(len(rain)) % 10 == 0)  # planned: every tenth day
+boosted = cases_from_series(rain + 5 * boost, origins=[60, 80, 100], horizon=7, name="rain",
+                            inputs=pd.DataFrame({"boost": boost}, index=rain.index),
+                            known_ahead=["boost"])
+Pipeline(LevelWithBoost()).run(cases=boosted).metrics[["inputs", "mae"]]
+```
+
+The table must hold only what was known when each forecast was made: TimeGym
+refuses what it can see is wrong, such as a copy of the series, but cannot
+tell a weather forecast from the weather that happened.
+[Inputs](../api/tasks-and-forecasts.md#inputs) says what it checks and how to
+give one table per origin.
 
 ## Forecasts made elsewhere
 

@@ -109,8 +109,7 @@ Some of what you know is one value for a forecast, not one value per step: a
 product's category, a store's size, a setting such as a capacity, or the market
 regime when the forecast is made. It goes in the case's context, a dictionary
 beside the history. A value that changes from step to step, such as a
-promotion plan or a weather forecast, is not context: see
-[Inputs known in advance](#inputs-known-in-advance).
+promotion plan or a weather forecast, is not context: see [Inputs](#inputs).
 
 A model receives the context when its `fit` or `predict` has a parameter
 named `context` after its first:
@@ -183,59 +182,80 @@ given as `context=` with no history, in `ForecastTask`, `pipeline.predict` and
 `check_shift_equivariance`, is still read as the history, with a warning, and
 `task.context` is now the dictionary ([Upgrading](../guides/upgrading.md)).
 
-## Inputs known in advance
+## Inputs
 
-Some inputs are known for each future step before the forecast is made: a
-promotion plan, a holiday calendar, a weather forecast. TimeGym does not yet
-hand these to a model. The two places it has do not fit them: every column of
-the history is a series the model must forecast and is scored on, and the
-context is one value for each case, not one per step. Do not add such an input
-as a column of the history: its forecast errors would be averaged into every
-metric.
-
-What works today is a model that holds the table itself and looks up the dates
-it is asked to forecast. This one learns the sales level without promotions
-and the lift a promotion gave in the history, then adds the lift on the
-promoted days of the plan:
+Some values change from step to step but are not what you forecast: a
+promotion plan, a holiday calendar, a weather forecast, or a state you measure
+each day, such as whether it rained. They go in an inputs table beside the
+history, one column each, on the series' dates; its columns are never forecast
+or scored. List in `known_ahead` the columns known for the dates to forecast
+before the forecast is made. Every other column stops at the origin, so a
+state you only measure cannot show its future by mistake.
 
 ```python
 days = pd.date_range("2024-01-01", periods=180, freq="D")
 rng = np.random.default_rng(2)
-promo = pd.Series(rng.random(180) < 0.2, index=days).astype(int)   # the promotion plan, made in advance
+promo = pd.Series(rng.random(180) < 0.2, index=days)   # the promotion plan, made in advance
 sales = pd.Series(20 + 15 * promo + rng.normal(0, 3, 180), index=days, name="sales")
+table = pd.DataFrame({"promo": promo, "raining": rng.random(180) < 0.3})   # raining: measured
 
 
 class LevelPlusPromotion:
     """The recent level without promotions, plus the lift that promotions gave in the history."""
 
-    def __init__(self, plan):
-        self.plan = plan                    # one value per date, known before each forecast
-
-    def fit(self, history):
-        sold, on_promo = history["sales"], self.plan.loc[history.index] == 1
+    def fit(self, history, inputs):            # every column, on the history's dates
+        sold, on_promo = history["sales"], inputs["promo"] == 1
         self.level = sold[~on_promo].iloc[-28:].mean()
         self.lift = sold[on_promo].mean() - sold[~on_promo].mean()
         return self
 
-    def predict(self, future_index):
-        return self.level + self.lift * self.plan.loc[future_index].to_numpy()
+    def predict(self, future_index, inputs):   # the known-ahead columns, on the dates to forecast
+        return self.level + self.lift * inputs["promo"].to_numpy()
 
 
-promo_cases = cases_from_series(sales, origins=[90, 120, 150], horizon=14, name="sales")
-with_plan = Pipeline(LevelPlusPromotion(promo)).run(cases=promo_cases)
+promo_cases = cases_from_series(
+    sales,
+    origins=[90, 120, 150],
+    horizon=14,
+    name="sales",
+    inputs=table,
+    known_ahead=["promo"],  # raining stops at each origin
+)
+with_plan = Pipeline(LevelPlusPromotion()).run(cases=promo_cases)
 without_plan = Pipeline(LastValueForecaster()).run(cases=promo_cases)
 with_plan.metrics["mae"].mean(), without_plan.metrics["mae"].mean()   # 2.4 and 6.9
 ```
 
-TimeGym cannot check this table: it is the model's own data, so the promise
-that a model never sees the future it is scored on no longer covers it. The
-table must hold only what was known when each forecast was made: the
-promotion plan as it was planned, or the weather forecast issued before the
-origin, not the weather that happened. A table of what happened hands the
-model the answers. The examples
-[Train station riders](../../examples/station-riders.ipynb) (a weather table)
-and [Tomorrow's electricity demand](../../examples/electricity-demand.ipynb)
-(a holiday calendar) use this pattern on real data.
+A model asks for the inputs by name, as for the context, in any order with
+it: a `fit` with a parameter named `inputs` gets every column on the history's
+dates, and a `predict` with one gets the known-ahead columns on the dates to
+forecast. A case with no inputs hands a table with the dates and no columns.
+Any other model is called as before, and the built-in models ignore inputs.
+Values are numbers or True/False, kept as 1 and 0; text goes in as one column
+per category, `pd.get_dummies(table, columns=["weather"], dtype=int)`.
+
+Some values depend on when the forecast was made: Friday's weather forecast
+issued on Monday is not the one issued on Wednesday. Give one table per
+origin, in the same order, each with what was measured up to its origin and
+what was forecast from it. For a single forecast, `pipeline.predict(history,
+future_index, inputs=table, known_ahead=["promo"])`; for a case you build,
+`ForecastTask(history, future_index, inputs=table, known_ahead=[...])`; on the
+scorecard, `simulate` may return `inputs` and `known_ahead`
+([Scorecards](scorecard.md#your-own-kind-of-series)).
+
+**What TimeGym checks, and what it cannot.** It refuses a missing date, an
+empty cell, and a column that copies a series being forecast where the model
+would see values from after the origin: the series itself, a known-ahead
+column moved by less than the horizon (yesterday's sales), or any column
+moved earlier. Each error names the column, the case and the fix. A run
+records each case's input names, not their values: `result.metrics` has
+`inputs` and `known_ahead` columns, and a saved report keeps them. It cannot
+tell whether a known-ahead column holds what was known at each origin: the
+plan as it was planned, the weather forecast issued before the origin, not
+the weather that happened, which would hand the model the answers. The
+examples [Train station riders](../../examples/station-riders.ipynb) (a
+weather table) and [Tomorrow's electricity demand](../../examples/electricity-demand.ipynb)
+(a holiday calendar) use inputs on real data.
 
 ## Missing values and gaps
 

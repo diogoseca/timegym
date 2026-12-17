@@ -21,7 +21,12 @@ from ._internal import (
     _fit_model,
     _predict_model,
 )
-from .contracts import _describe_shift, _index_shift
+from .contracts import (
+    _describe_shift,
+    _index_shift,
+    _inputs_for_fit,
+    _inputs_for_predict,
+)
 from .diagnostics import _holm, _sign_flip_pvalue
 from .evaluation import ForecastRun
 from .grid import PATTERNS, GridCell, Pattern, _history_length_of, scenario_grid
@@ -206,11 +211,17 @@ def _attainable_score(
     for index in range(series):
         case = scenario.generate(seed=seed + index)
         model = _fresh_from(pattern.attainable_by)
-        _fit_model(model, case.task.history, case.task.context)
+        _fit_model(
+            model, case.task.history, case.task.context, _inputs_for_fit(case.task)
+        )
         truth = np.asarray(case.reference.mean, dtype=float)
-        point = _point_forecast(
-            _predict_model(model, case.task.future_index, case.task.context), case.task
-        ).reshape(truth.shape)
+        forecast = _predict_model(
+            model,
+            case.task.future_index,
+            case.task.context,
+            _inputs_for_predict(case.task),
+        )
+        point = _point_forecast(forecast, case.task).reshape(truth.shape)
         unavoidable.append(float(np.mean(case.reference.variance)))
         avoidable.append(float(np.mean((point - truth) ** 2)))
     return _score(float(np.mean(unavoidable)), float(np.mean(avoidable)))
