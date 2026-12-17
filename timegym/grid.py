@@ -18,6 +18,7 @@ __all__ = [
     "NOISE_HIGH",
     "Pattern",
     "PATTERNS",
+    "MORE_PATTERNS",
     "GridCell",
     "noise_levels",
     "scenario_grid",
@@ -70,8 +71,9 @@ class Pattern:
     works, with a warning.
 
     You can make your own Pattern and pass it to ``scenario_grid`` or
-    ``Pipeline.scorecard`` beside the keys of ``PATTERNS``: a kind of series you
-    can simulate, with its own answer key.
+    ``Pipeline.scorecard`` beside the keys of ``PATTERNS`` and
+    ``MORE_PATTERNS``: a kind of series you can simulate, with its own answer
+    key.
     """
 
     key: str
@@ -131,7 +133,7 @@ class Pattern:
     def __reduce__(self):
         # A built-in row pickles by its key, so a run that holds its scorecard pickles too; the
         # rows' build functions are lambdas. Your own pattern pickles if its functions do.
-        if PATTERNS.get(self.key) is self:
+        if _built_in(self.key) is self:
             return (_built_in_pattern, (self.key,))
         return (
             _pattern_from_fields,
@@ -149,8 +151,8 @@ class Pattern:
 
 
 def _built_in_pattern(key):
-    """One of ``PATTERNS`` by its key: what a pickled built-in row reads back as."""
-    return PATTERNS[key]
+    """One of ``PATTERNS`` or ``MORE_PATTERNS`` by its key: what a pickled built-in row reads back as."""
+    return _built_in(key)
 
 
 def _pattern_from_fields(
@@ -759,13 +761,351 @@ PATTERNS = {
 }
 
 
+# %% ../source/13_scorecard.ipynb #grid-more-fitted
+def _damped_holt(y, alpha, beta, phi):
+    """Run damped Holt over ``y`` from the best start: the squared error, the last level and the last slope.
+
+    The smoother is linear in its starting level and slope, so it runs on the data from a zero start
+    and, on zeros, from a unit level and from a unit slope; the start that fits best then solves a
+    2 x 2 least-squares problem. ``beta`` weighs the error into the slope (the textbook's
+    ``alpha * beta*``). Works on floats or, elementwise, on arrays of parameters.
+    """
+    zero = 0.0 * alpha
+    level, level_l, level_b = (
+        zero,
+        zero + 1.0,
+        zero,
+    )  # from the data, a unit starting level, a unit slope
+    slope, slope_l, slope_b = zero, zero, zero + 1.0
+    sdd = sdl = sdb = sll = slb = sbb = zero
+    for obs in y:
+        e, el, eb = (
+            obs - level - phi * slope,
+            -level_l - phi * slope_l,
+            -level_b - phi * slope_b,
+        )
+        sdd, sdl, sdb = sdd + e * e, sdl + e * el, sdb + e * eb
+        sll, slb, sbb = sll + el * el, slb + el * eb, sbb + eb * eb
+        level, slope = level + phi * slope + alpha * e, phi * slope + beta * e
+        level_l, slope_l = (
+            level_l + phi * slope_l + alpha * el,
+            phi * slope_l + beta * el,
+        )
+        level_b, slope_b = (
+            level_b + phi * slope_b + alpha * eb,
+            phi * slope_b + beta * eb,
+        )
+    det = sll * sbb - slb * slb
+    start_level, start_slope = (slb * sdb - sbb * sdl) / det, (
+        slb * sdl - sll * sdb
+    ) / det
+    error = sdd + start_level * sdl + start_slope * sdb
+    return (
+        error,
+        level + start_level * level_l + start_slope * level_b,
+        slope + start_level * slope_l + start_slope * slope_b,
+    )
+
+
+class _DampedHolt:
+    """Damped Holt's method by least squares: the family of the damped trend.
+
+    The level weight ``alpha``, the slope weight ``beta`` (as a share of ``alpha``) and the damping
+    ``phi`` are searched, ``phi`` between 0.8 and 0.98 as in the textbook; for each, the starting level
+    and slope are solved exactly. The forecast is the last level plus the last slope, damped by ``phi``
+    at every step, so it flattens out.
+    """
+
+    def fit(self, history):
+        """Estimate the three weights and run the smoother over the history."""
+        y = _first_series(history)
+        if len(y) < 4:
+            self.level_, self.slope_, self.phi_ = float(y[-1]), 0.0, 0.8
+            return self
+        values, count = y.tolist(), len(y)
+
+        def deviance(alpha, share, phi):
+            error = _damped_holt(values, alpha, alpha * share, phi)[0]
+            return count * _log_for(error)(np.maximum(error, 1e-300) / count)
+
+        grid = [
+            column.ravel()
+            for column in np.meshgrid(
+                np.linspace(0.05, 0.95, 7),
+                np.linspace(0.05, 0.95, 5),
+                np.linspace(0.8, 0.98, 4),
+            )
+        ]
+        alpha, share, self.phi_ = _maximize(
+            deviance, grid, [(1e-4, 1 - 1e-4), (1e-4, 1 - 1e-4), (0.8, 0.98)]
+        )
+        self.weights_ = (alpha, alpha * share)
+        _, level, slope = _damped_holt(values, alpha, alpha * share, self.phi_)
+        self.level_, self.slope_ = float(level), float(slope)
+        return self
+
+    def predict(self, future_index):
+        """The last level plus the slope, damped by ``phi`` at every step."""
+        steps, phi = np.arange(1, len(future_index) + 1), self.phi_
+        return self.level_ + self.slope_ * phi * (1 - phi**steps) / (1 - phi)
+
+
+class _GrowingSinusoid:
+    """A line times a sine wave of known ``period``, by least squares: the family of the season that grows.
+
+    The forecast is ``(a + b t)(1 + c sin + d cos)``. For each shape ``(c, d)`` the line ``(a, b)`` is
+    solved exactly; the shape starts from a fit with every product term free and is refined by BFGS.
+    """
+
+    def __init__(self, period):
+        self.period = float(period)
+
+    def params(self):
+        """The settings, for the scorecard title."""
+        return {"period": self.period}
+
+    def fit(self, history):
+        """Fit the line and the shape of the cycle."""
+        y = _first_series(history)
+        steps = np.arange(len(y), dtype=float)
+        self.length_ = len(y)
+        angle = 2 * np.pi * steps / self.period
+        sin, cos = np.sin(angle), np.cos(angle)
+        free = np.linalg.lstsq(
+            np.column_stack(
+                [np.ones_like(steps), steps, sin, cos, steps * sin, steps * cos]
+            ),
+            y,
+            rcond=None,
+        )[0]
+        start = free[2:4] / free[0] if abs(free[0]) > 1e-12 else np.zeros(2)
+
+        def line(shape):
+            factor = 1 + shape[0] * sin + shape[1] * cos
+            design = np.column_stack([factor, steps * factor])
+            coef = np.linalg.lstsq(design, y, rcond=None)[0]
+            return coef, float(np.sum((y - design @ coef) ** 2))
+
+        shape = start
+        try:
+            result = minimize(lambda guess: line(guess)[1], start, method="BFGS")
+            if np.all(np.isfinite(result.x)) and result.fun <= line(start)[1]:
+                shape = result.x
+        except (ArithmeticError, ValueError, np.linalg.LinAlgError):
+            pass
+        self.shape_ = (float(shape[0]), float(shape[1]))
+        self.coef_ = line(shape)[0]
+        return self
+
+    def predict(self, future_index):
+        """Extend the line and the cycle over the steps after the history."""
+        steps = np.arange(self.length_, self.length_ + len(future_index), dtype=float)
+        angle = 2 * np.pi * steps / self.period
+        c, d = self.shape_
+        return (self.coef_[0] + self.coef_[1] * steps) * (
+            1 + c * np.sin(angle) + d * np.cos(angle)
+        )
+
+
+class _SeasonalLocalLevel:
+    """Seasonal ARIMA(0,1,1) of ``period`` steps by maximum likelihood: the family of the drifting season.
+
+    Differencing a cycle apart leaves a moving average one cycle back, which is the same model as a
+    random walk plus measurement noise at each step of the cycle, all sharing one ratio of the two
+    variances. Each step of the cycle is filtered on its own from its first value; the forecast is
+    each step's filtered level.
+    """
+
+    def __init__(self, period):
+        self.period = int(period)
+
+    def params(self):
+        """The settings, for the scorecard title."""
+        return {"period": self.period}
+
+    def fit(self, history):
+        """Estimate the shared variance ratio and filter every step of the cycle."""
+        y = _first_series(history)
+        self.length_ = len(y)
+        cycles = [
+            y[position :: self.period].tolist() for position in range(self.period)
+        ]
+        count = sum(max(len(values) - 1, 0) for values in cycles)
+        self.share_ = 0.5
+        if count >= 2:
+
+            def deviance(share):
+                syy = logf = 0.0 * share
+                for values in cycles:
+                    if values:
+                        (part, _, _, log_part), _ = _level_filter(values, share)
+                        syy, logf = syy + part, logf + log_part
+                return _concentrated(count, (syy, 0.0 * syy, 1.0 + 0.0 * syy, logf))
+
+            grid = [1.0 / (1.0 + np.exp(-np.linspace(-4.6, 4.6, 9)))]
+            (self.share_,) = _maximize(deviance, grid, [(0.0, 1.0)])
+        # A step of the cycle the history never reached is forecast by the history's mean.
+        self.levels_ = [
+            (
+                float(_level_filter(values, self.share_)[1][0])
+                if values
+                else float(np.mean(y))
+            )
+            for values in cycles
+        ]
+        return self
+
+    def predict(self, future_index):
+        """Each step of the cycle at its filtered level."""
+        return np.array(
+            [
+                self.levels_[(self.length_ + step) % self.period]
+                for step in range(len(future_index))
+            ]
+        )
+
+
+def _ma1_filter(y, theta):
+    """The exact one-step errors of an MA(1) with weight ``theta`` and unit shocks; the second series is a constant, for the mean.
+
+    The innovations recursion: each one-step error's variance starts at ``1 + theta**2`` and settles
+    toward 1, and the next prediction is ``theta`` times the last error over its variance. Works on
+    floats or, elementwise, on arrays of weights. Returns the sums the likelihood needs and the
+    predicted next value for the series and for the constant.
+    """
+    variance = 1.0 + theta * theta
+    a = b = syy = syu = suu = logf = 0.0 * theta
+    log = _log_for(theta)
+    for obs in y:
+        v, u = obs - a, 1.0 - b
+        vf, uf = v / variance, u / variance
+        syy, syu, suu, logf = (
+            syy + v * vf,
+            syu + v * uf,
+            suu + u * uf,
+            logf + log(variance),
+        )
+        a, b = theta * vf, theta * uf
+        variance = 1.0 + theta * theta - theta * theta / variance
+    return (syy, syu, suu, logf), (a, b)
+
+
+class _MA1:
+    """MA(1) by exact maximum likelihood: the family of short-memory shocks.
+
+    Measurement noise on an MA(1) leaves an MA(1) with a smaller weight, so the mean, the weight and
+    the variance are all there is to estimate. The forecast is the mean plus, at the next step only,
+    the weight times the latest shock.
+    """
+
+    def fit(self, history):
+        """Estimate the mean and the weight and find the latest shock."""
+        y = _first_series(history)
+        if len(y) < 3:
+            self.mean_, self.next_ = float(np.mean(y)), 0.0
+            return self
+        values = y.tolist()
+
+        def deviance(theta):
+            return _concentrated(len(values), _ma1_filter(values, theta)[0])
+
+        (self.theta_,) = _maximize(
+            deviance, [np.linspace(-0.95, 0.95, 41)], [(-_EDGE, _EDGE)]
+        )
+        (_, syu, suu, _), (a, b) = _ma1_filter(values, self.theta_)
+        self.mean_ = syu / suu
+        self.next_ = a - self.mean_ * b  # what the latest shock adds to the next step
+        return self
+
+    def predict(self, future_index):
+        """The mean, plus the latest shock's share at the next step."""
+        out = np.full(len(future_index), self.mean_)
+        out[:1] += self.next_
+        return out
+
+
+# %% ../source/13_scorecard.ipynb #grid-more-rows
+MORE_PATTERNS = {
+    pattern.key: pattern
+    for pattern in (
+        Pattern(
+            "damped_trend",
+            "Damped trend: the trend fades",
+            "a level moved by a slope that keeps 0.95 of itself per step",
+            "Where the series is heading now, and that the push fades: the best forecast bends to a flat line.",
+            "New pushes. Uncertainty grows with the horizon; noise hides the current slope.",
+            lambda s, n, h: Scenario(
+                "damped_trend", n, h, {"phi": 0.95, "sigma": 0.1, "noise": s}
+            ),
+            _DampedHolt(),
+        ),
+        Pattern(
+            "growing_season",
+            "Season that grows with the level",
+            "a line times a seasonal cycle of period 12 (multiplicative seasonality)",
+            "The line and the cycle, whose swing grows with the level.",
+            "The noise around them.",
+            lambda s, n, h: Scenario(
+                "multiplicative_seasonal",
+                n,
+                h,
+                {
+                    "intercept": 5.0,
+                    "slope": 0.1,
+                    "amplitude": 0.3,
+                    "period": _SEASON,
+                    "sigma": s,
+                },
+            ),
+            _GrowingSinusoid(_SEASON),
+        ),
+        Pattern(
+            "drifting_season",
+            "Season that drifts",
+            "every step of a 12-step cycle wanders on its own (seasonal random walk)",
+            "The cycle's current shape, read mostly from the latest cycles.",
+            "How each step of the cycle moves next. Uncertainty grows with every cycle ahead.",
+            lambda s, n, h: Scenario(
+                "seasonal_random_walk",
+                n,
+                h,
+                {
+                    "mean": 10.0,
+                    "amplitude": 3.0,
+                    "period": _SEASON,
+                    "sigma": 0.5,
+                    "noise": s,
+                },
+            ),
+            _SeasonalLocalLevel(_SEASON),
+        ),
+        Pattern(
+            "short_memory",
+            "Short-memory shocks (MA(1))",
+            "moving average of order 1: each shock counts at its own step and at the next",
+            "The level, and at the next step a part of the latest shock.",
+            "Every step after the next beyond the level; noise hides the latest shock.",
+            lambda s, n, h: Scenario(
+                "ma1", n, h, {"mean": 10.0, "theta": 0.8, "sigma": 1.0, "noise": s}
+            ),
+            _MA1(),
+        ),
+    )
+}
+
+
+def _built_in(key):
+    """The built-in pattern with this key, from ``PATTERNS`` or ``MORE_PATTERNS``; None if there is none."""
+    return PATTERNS[key] if key in PATTERNS else MORE_PATTERNS.get(key)
+
+
 # %% ../source/13_scorecard.ipynb #grid-cells
 @dataclass(frozen=True)
 class GridCell:
     """One pattern at one noise level: its labels and its Scenario.
 
-    ``definition`` is the Pattern the row comes from: one of ``PATTERNS``, or
-    your own.
+    ``definition`` is the Pattern the row comes from: one of ``PATTERNS`` or
+    ``MORE_PATTERNS``, or your own.
     """
 
     pattern: str
@@ -812,18 +1152,18 @@ def noise_levels(levels=2):
 
 
 def _grid_patterns(patterns):
-    """``patterns=`` as Pattern objects: keys of ``PATTERNS`` become theirs, and your own are checked."""
+    """``patterns=`` as Pattern objects: keys of ``PATTERNS`` and ``MORE_PATTERNS`` become theirs, and your own are checked."""
     entries = list(PATTERNS.values()) if patterns is None else list(patterns)
     found = []
     for entry in entries:
-        if isinstance(entry, str) and entry in PATTERNS:
-            found.append(PATTERNS[entry])
+        if isinstance(entry, str) and _built_in(entry) is not None:
+            found.append(_built_in(entry))
         elif isinstance(entry, Pattern):
             if not isinstance(entry.key, str) or not entry.key:
                 raise ValueError(
                     f"a pattern's key must be a nonempty string; got {entry.key!r}"
                 )
-            if entry.key in PATTERNS and PATTERNS[entry.key] is not entry:
+            if _built_in(entry.key) not in (None, entry):
                 raise ValueError(
                     f"the key {entry.key!r} belongs to a built-in pattern; give yours another key"
                 )
@@ -869,8 +1209,8 @@ def _grid_patterns(patterns):
             found.append(entry)
         else:
             raise ValueError(
-                f"patterns must be keys from {tuple(PATTERNS)} or Pattern objects of your own; "
-                f"got {entry!r}"
+                f"patterns must be keys from PATTERNS {tuple(PATTERNS)} or MORE_PATTERNS "
+                f"{tuple(MORE_PATTERNS)}, or Pattern objects of your own; got {entry!r}"
             )
     keys = [pattern.key for pattern in found]
     if not keys or len(set(keys)) != len(keys):
@@ -891,7 +1231,7 @@ def _checked_scenario(pattern, noise_sd, history_length, horizon):
         scenario = _Simulated(pattern, noise_sd, history_length, horizon)
     else:
         scenario = pattern.build(noise_sd, history_length, horizon)
-    if PATTERNS.get(pattern.key) is pattern:
+    if _built_in(pattern.key) is pattern:
         return scenario
     where = f"pattern {pattern.key!r}"
     missing = (
@@ -951,7 +1291,7 @@ def scenario_grid(patterns=None, noise_levels=2, *, history_length=120, horizon=
     """Return one GridCell per pattern and noise level, rows first.
 
     ``patterns`` lists keys of ``PATTERNS`` (all ten by default, in their
-    order) and ``Pattern`` objects of your own. ``noise_levels`` is as in
+    order), keys of ``MORE_PATTERNS``, and ``Pattern`` objects of your own. ``noise_levels`` is as in
     ``noise_levels()``: two by default, low and high. Scenarios carry no seed
     of their own; the run supplies it.
 

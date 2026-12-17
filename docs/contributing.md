@@ -96,7 +96,7 @@ source notebook and listed in one registry:
 |---|---|---|---|
 | A scenario kind whose answer key has a closed form, such as `ar1` | [01 · Synthetic data](../source/01_synthetic_data.ipynb), for `timegym/scenarios.py` | `_DEFAULTS`, its parameters and their defaults; its series is drawn in `Scenario.generate` and named in `scenario_label` | `test_conditional_mean_and_full_covariance_against_independent_simulation` in `tests/test_references.py` |
 | A composed or financial process, such as `garch` | [14 · Controlled processes](../source/14_controlled_processes.ipynb), for `timegym/_process_common.py` and `timegym/processes.py`, and [15 · Joint controlled processes](../source/15_joint_processes.ipynb) for several linked series | `_PROCESS_REGISTRY`: its defaults, the builders for one series and for several, and a label | `test_analytic_moments_match_conditional_simulation` in `tests/test_controlled_processes.py` |
-| A row of the scorecard | [13 · Scorecard](../source/13_scorecard.ipynb), for `timegym/grid.py` and `timegym/scorecard.py` | `PATTERNS`, with the row's own model family as `attainable_by`, and its attainable scores in `_ATTAINABLE` | the scorecard tests in `tests/test_scorecard.py` |
+| A row of the scorecard | [13 · Scorecard](../source/13_scorecard.ipynb), for `timegym/grid.py` and `timegym/scorecard.py` | `PATTERNS` (or `MORE_PATTERNS` for a row asked for by name), with the row's own model family as `attainable_by`, and its attainable scores in `_ATTAINABLE` | the scorecard tests in `tests/test_scorecard.py` |
 
 1. Write the generator and its answer key in the owning notebook's `#| export`
    cells, register it, and export. The answer key is the distribution of the

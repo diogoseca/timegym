@@ -1,13 +1,14 @@
 """Print or check the scorecard's stored attainable scores: python tools/attainable_table.py [--check]
 
 For each of the 20 cells of the default scorecard grid (ten patterns at noise sd 0.5 and
-2.0, 120 steps of history, 24 ahead), fits the pattern's own model family
+2.0, 120 steps of history, 24 ahead), and for the rows of ``MORE_PATTERNS`` at the same
+noise levels and lengths, fits the pattern's own model family
 (``Pattern.attainable_by``) to 200 fresh series and scores it as a cell is scored. Without
 arguments it prints every value with the seconds it took, then the table as the dict
 literal that source/13_scorecard.ipynb stores in ``_ATTAINABLE``.
 
-``--check`` recomputes the 20 values and exits with status 1 when any differs from the
-stored one by more than 0.3 points. The four maximum-likelihood fits stop at slightly
+``--check`` recomputes the values and exits with status 1 when any differs from the
+stored one by more than 0.3 points. The maximum-likelihood fits stop at slightly
 different points on other SciPy versions and platforms, so the values are not expected to
 repeat to the last decimal.
 """
@@ -15,17 +16,17 @@ import argparse
 import sys
 import time
 
-from timegym.grid import PATTERNS, scenario_grid
+from timegym.grid import MORE_PATTERNS, PATTERNS, _built_in, scenario_grid
 from timegym.scorecard import _ATTAINABLE, _attainable_score
 
 TOLERANCE = 0.3
 
 
 def compute():
-    """Yield ``(pattern, noise_sd, attainable score, seconds)`` for every default cell."""
-    for cell in scenario_grid():
+    """Yield ``(pattern, noise_sd, attainable score, seconds)`` for every stored cell."""
+    for cell in scenario_grid([*PATTERNS, *MORE_PATTERNS]):
         started = time.perf_counter()
-        value = _attainable_score(PATTERNS[cell.pattern], cell.scenario)
+        value = _attainable_score(_built_in(cell.pattern), cell.scenario)
         yield cell.pattern, cell.noise_sd, value, time.perf_counter() - started
 
 

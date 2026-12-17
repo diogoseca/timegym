@@ -105,6 +105,18 @@
   fifth larger: 578 KB instead of 476 KB for a default run, with each list
   of numbers now written on one line. Reports saved before still load,
   compare and replay.
+- `timegym.MORE_PATTERNS`: four scorecard rows asked for by name, for what
+  exponential smoothing and ARIMA models are built to tell apart: a damped
+  trend (`damped_trend`), a season that grows with the level
+  (`growing_season`), a season that drifts (`drifting_season`) and
+  short-memory shocks, an MA(1) (`short_memory`). Run them with
+  `Pipeline(model).run(MORE_PATTERNS)` or a few of their keys, alone or
+  beside the ten. Each has an answer key and stored attainable marks from its
+  own model family: damped Holt's method, a line times a sine wave, seasonal
+  ARIMA(0,1,1) and an MA(1). The default card, its scores and saved
+  baselines do not change. The kinds behind them are new `Scenario` kinds:
+  `damped_trend`, `multiplicative_seasonal`, `seasonal_random_walk` and
+  `ma1`, three of them with optional measurement `noise`.
 
 ## 1.18.3 — 2026-12-06
 

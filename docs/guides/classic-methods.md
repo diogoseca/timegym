@@ -97,6 +97,43 @@ four of its models scored:
 | `MSTL(season_length=12)` | 74 | 6 s | Irregular cycles (34, 40). Trend and seasonal cycle (66, 66). Sudden level shift (54, 74) |
 | `AutoARIMA(season_length=12)` | 87 | 10 min | Sudden level shift (66, 87): at low noise it misreads the current level. Trend and seasonal cycle (83, 68): at high noise its forecast is too wiggly |
 
+## Rows for what ETS and ARIMA tell apart
+
+The ten rows of the default card cover the book's simplest cases.
+`MORE_PATTERNS` adds four rows, asked for by name, for the distinctions
+chapters 8 and 9 are built on: a damped trend (section 8.2), a season that
+grows with the level (8.3), short-memory shocks, an MA(1) (9.4), and a season
+that drifts, a seasonal random walk (9.9)
+([More rows by name](../api/scorecard.md#more-rows-by-name)):
+
+```python
+from timegym import MORE_PATTERNS
+
+ets.run(MORE_PATTERNS, instances=2).assert_passed()
+```
+
+With 30 series per cell (StatsForecast 2.1.1, one thread), the scores at low
+and high noise were:
+
+| Model | Damped trend | Season that grows | Season that drifts | Short-memory shocks |
+| --- | --- | --- | --- | --- |
+| `AutoETS(season_length=12)` | 78, 69 | 69, 60 | 60, 96 | 87, 98 |
+| `AutoETS(model="AAN", damped=True)` | 94, 91 | 1, 11 | 6, 31 | 86, 97 |
+| `AutoTheta(season_length=12)` | 53, 63 | 67, 66 | 53, 87 | 81, 94 |
+| `AutoARIMA(season_length=12)` | 63, 67 | 39, 58 | 98, 91 | 98, 98 |
+| `LastValueForecaster()` | 67, 74 | 1, 11 | 6, 25 | 59, 61 |
+| Attainable mark | 90, 86 | 91, 91 | 99, 98 | 98, 99 |
+
+On the damped trend, AutoETS, which chooses between damped and undamped
+trends, scores 78 and 69, while damped Holt's method alone scores 94 and 91:
+above the attainable mark on these 30 series, which is an average over 200.
+AutoARIMA finds the drifting season (98 at low noise), where AutoETS scores 60.
+No model reaches the mark of 91 on the season that grows with the level.
+Holt-Winters' multiplicative method has twelve seasonal factors to estimate
+from ten cycles; a version written for this check scored about 67 at both
+noise levels, so the row's mark comes from its own family, a line times a sine
+wave.
+
 ## Check the prediction intervals, not only the forecast
 
 A model's intervals are part of what it claims. `coverage` counts how often
@@ -280,8 +317,8 @@ on the same data, so that the best of many is not called better by luck
 | 5: the forecaster's toolbox | The four benchmarks; MAE, RMSE, MASE, RMSSE, the quantile score (`pinball`), the Winkler score (`interval_score`) and CRPS; time series cross-validation with `cases_from_series`, each origin fitted on its own history ([Your own data](your-own-data.md)). MAPE is left out ([Metrics and diagnostics](../api/diagnostics.md)). The error at each step ahead, with intervals: `result.errors_by_step()` ([Metrics and diagnostics](../api/diagnostics.md#how-does-the-error-grow-with-the-steps-ahead)) |
 | 6: judgmental forecasts | `ForecastRun.from_forecasts` scores forecasts made elsewhere, as the [rain example](../../examples/rain.ipynb) scores a weather service's |
 | 7: regression | Trend and season: the class above. Predictors known in advance, such as a promotion plan: an inputs table with `known_ahead=`, handed to a model whose `fit` and `predict` ask for `inputs` ([Inputs](../api/tasks-and-forecasts.md#inputs)) |
-| 8: exponential smoothing | `AutoETS` as it is. Rows where simple, Holt's and Holt-Winters' methods are right: noise around a level, random walk, trend, trend and seasonal cycle. No row has a damped trend or a season that grows with the level |
-| 9: ARIMA | `AutoARIMA` as it is. Rows for random walks with and without drift, mean reversion (AR(1)) and irregular cycles (AR(2)). No row has shocks that last a few steps (MA) or a season that drifts from year to year |
+| 8: exponential smoothing | `AutoETS` as it is. Rows where simple, Holt's and Holt-Winters' methods are right: noise around a level, random walk, trend, trend and seasonal cycle; by name, a damped trend and a season that grows with the level (`MORE_PATTERNS`, above) |
+| 9: ARIMA | `AutoARIMA` as it is. Rows for random walks with and without drift, mean reversion (AR(1)) and irregular cycles (AR(2)); by name, short-memory shocks (MA(1)) and a season that drifts from year to year (`MORE_PATTERNS`, above) |
 | 10: dynamic regression | The straight-line trend and the random walk with drift test the book's question of a deterministic against a stochastic trend |
 | 11: hierarchical series | A check of your own can demand that totals add up ([Metrics and diagnostics](../api/diagnostics.md#your-own-output-checks)); TimeGym generates no hierarchy |
 | 12: advanced methods | `MSTL` for several seasons; a neural network on lagged values with `Pipeline(MLPRegressor(), window_length=12)`; several series at once ([Multivariate forecasting](../../tutorials/06_multivariate_forecasting.ipynb)); Prophet and bagged models through a short class |

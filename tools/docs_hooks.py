@@ -314,6 +314,11 @@ LLMS_FULL_LEAVE_OUT += ("docs/guides/classic-methods.md",)
 LLMS_FULL_LEAVE_OUT += ("docs/api/processes.md",)
 # The API reference is a table of names pointing to the API pages, which llms-full.txt holds in full.
 LLMS_FULL_LEAVE_OUT += ("docs/reference.md",)
+# The fault fixtures are a table of eight test faults, looked up by name when one is used.
+LLMS_FULL_LEAVE_OUT += ("docs/api/fault-fixtures.md",)
+# The data preparation page documents differencing, the reversible target transforms and readings taken at
+# irregular times, looked up when one is used; the API overview still names each of them.
+LLMS_FULL_LEAVE_OUT += ("docs/api/data-preparation.md",)
 
 
 # ---------------------------------------------------------------------------
