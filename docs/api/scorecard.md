@@ -61,18 +61,18 @@ ordinary `Scenario` that can also be passed to `pipeline.run`, and `definition` 
 ## More rows by name
 
 `MORE_PATTERNS` holds rows for what exponential smoothing and ARIMA models are
-built to tell apart, and for messier series (Hyndman and Athanasopoulos,
-*Forecasting: Principles and Practice*, 3rd ed., sections 8.2, 8.3, 9.4, 9.9,
-12.1, 13.2 and 13.9). They are not on the
+built to tell apart, for messier series, and for an input a model should
+leave out (Hyndman and Athanasopoulos, *Forecasting: Principles and
+Practice*, 3rd ed., sections 7.3, 8.2, 8.3, 9.4, 9.9, 12.1, 13.2 and 13.9). They are not on the
 default card, so no score, total or saved baseline moves; ask for them by key,
 alone or beside the ten:
 
 ```python
 from timegym import MORE_PATTERNS, PATTERNS, Pipeline
 
-Pipeline(model).run(MORE_PATTERNS)                       # the seven rows
+Pipeline(model).run(MORE_PATTERNS)                       # the eight rows
 Pipeline(model).run(["damped_trend", "short_memory"])    # two of them
-Pipeline(model).run([*PATTERNS, *MORE_PATTERNS])         # seventeen rows
+Pipeline(model).run([*PATTERNS, *MORE_PATTERNS])         # eighteen rows
 ```
 
 | Key | Title | What can be predicted | What cannot, by design |
@@ -84,10 +84,16 @@ Pipeline(model).run([*PATTERNS, *MORE_PATTERNS])         # seventeen rows
 | `two_seasons` | Two seasonal cycles | Both cycles, any number of steps ahead. | The noise around them. |
 | `outliers` | Outliers in the history | The level, read past the spikes. | The noise. The spikes pull an average up, and the steps to forecast have none. |
 | `mostly_zeros` | Mostly zeros (intermittent counts) | The average per step: how much comes, not when. | Which steps are nonzero and how big they are; the noise is the spread of the sizes. |
+| `unrelated_input` | An input that does not help (spurious regression) | Where it is now, as on the random walk row: the input adds nothing. | The direction of the next move. A model that leans on the input adds the input's moves to its forecast. |
 
 On the damped trend, drifting season and short-memory rows the noise is
 measurement noise on top of the process; on the mostly-zero counts it is the
-spread of the nonzero sizes. The kinds behind the rows are in
+spread of the nonzero sizes. The `unrelated_input` row draws the random walk
+row's own series, seed for seed, and hands each case an input named
+`indicator`: another random walk, known for the steps to forecast too. Its
+answer key leaves the input out, so a model that ignores the input scores
+exactly as on the random walk row, and the gap for a model that reads it is
+what the input cost. The kinds behind the rows are in
 [Scenarios and references](scenarios.md).
 
 ## The score
@@ -266,7 +272,7 @@ still works with a warning: `Pattern(fitted=...)` as an argument, and
 far below it, gray at about half, blue close to it, glowing from 80% of it. A
 row without one is written out of 100, the answer key.
 
-The 20 values of the default grid and the 14 of `MORE_PATTERNS` are stored;
+The 20 values of the default grid and the 16 of `MORE_PATTERNS` are stored;
 `tools/attainable_table.py` recomputes them. Any other noise level, history length or horizon gets NaN, and
 the image scores those cells out of 100, unless you ask for it:
 
@@ -345,7 +351,9 @@ yours. The function returns a dict:
   and `attainable_by` as [inputs](tasks-and-forecasts.md#inputs) do, so a row
   can test whether a model uses a plan it is handed.
 
-The ten built-in rows tell the model nothing and hand it no inputs.
+The ten built-in rows tell the model nothing and hand it no inputs; the
+`unrelated_input` row of `MORE_PATTERNS` hands one that is there to be left
+out.
 
 TimeGym cuts the history from the future and builds the case and its answer
 key. Before anything runs, the grid draws one series per cell and says what is

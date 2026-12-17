@@ -209,6 +209,7 @@ _ATTAINABLE = {
     "two_seasons": {0.5: 95.8, 2.0: 95.8},
     "outliers": {0.5: 98.3, 2.0: 98.3},
     "mostly_zeros": {0.5: 99.2, 2.0: 99.2},
+    "unrelated_input": {0.5: 99.8, 2.0: 98.9},
 }
 
 

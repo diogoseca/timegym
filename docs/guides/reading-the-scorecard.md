@@ -210,7 +210,7 @@ with what can and cannot be predicted in each. The
 composed and financial ones beyond the scorecard: price jumps, volatility
 clusters (GARCH) and hidden regime switches.
 
-Seven more rows are asked for by name, `run(MORE_PATTERNS)` or a few of their
+Eight more rows are asked for by name, `run(MORE_PATTERNS)` or a few of their
 keys ([More rows by name](../api/scorecard.md#more-rows-by-name)):
 
 - **Damped trend**: the push fades; a straight line runs on too far, the last
@@ -226,6 +226,9 @@ keys ([More rows by name](../api/scorecard.md#more-rows-by-name)):
   none.
 - **Mostly zeros**: the best forecast is the average per step, a value the
   series never takes.
+- **An input that does not help**: the random walk row's series, with another
+  random walk handed to the model as an input; a model that leans on it
+  scores below the same model on the random walk row.
 
 Every row uses the same seeds, so pure noise and noise around a fixed level
 are the same noise, 10 apart. A forecaster that moves with the level, such as
