@@ -90,12 +90,15 @@
 
 ### Changed
 
-- The scorecard picture writes each score's interval and attainable score as
-  numbers instead of drawing them: `this model: likely 27–77` over
-  `correct model: 99` beside each badge (`likely 27–77 · correct model 99` on
-  the compact picture), in place of the short 0 to 100 line with a dot and a
-  triangle. The legend says how many series each number comes from. The
-  compact picture is a little wider to fit the words.
+- The scorecard picture writes each score as a number out of its attainable
+  score, `56 out of 99 · fitted true model`, with its interval under it as
+  `likely 27 to 77` and the band in small capitals on the right, in place of
+  the colored badge and the short 0 to 100 line with a dot and a triangle.
+  The score's color says how close it comes to what it is out of, from red
+  through gray to blue, and it glows from 80%. A row without an attainable
+  score is written out of 100, the answer key. The legend says how many series
+  each number comes from. The compact picture is a little wider and taller to
+  fit the words.
 
 ## 1.18.3 — 2026-12-06
 

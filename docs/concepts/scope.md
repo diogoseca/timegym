@@ -116,8 +116,8 @@ Read a score in four ways:
 
 - **Against 100.** 100 is the answer key itself: the forecast of someone who
   knows exactly how the series was made.
-- **Against the attainable score.** The `attainable` column, written beside
-  each score on the picture, is what the right kind of model scores when it has
+- **Against the attainable score.** The `attainable` column, which each
+  score on the picture is written out of (`56 out of 99`), is what the right kind of model scores when it has
   to estimate its parameters from the same history. It is an estimate from 200
   series, not a ceiling: a model can land above it on a given card
   ([What a fitted model could score](../api/scorecard.md#what-a-fitted-model-could-score)).
