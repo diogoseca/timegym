@@ -211,6 +211,7 @@ the last value, scores exactly the same on both rows.
 | `result.plot_errors()` | How the errors spread, row by row | See whether a score comes from a few bad cases |
 | `result.plot_forecasts()` | Every series, with the answer key and the forecast | See the forecasts behind a score |
 | `result.coverage()` | The share of what happened inside, below and above each band, with a verdict | Check that the prediction intervals hold what they promise |
+| `result.errors_by_step()` | The MAE, RMSE, mean error and error against the answer key at each step ahead | See how fast the error grows, and whether the forecasts drift too high or too low |
 
 The series and forecasts are dropped once they are scored. Pass
 `keep_data=True` to keep them, as `plot_forecasts()` and `coverage()` need.

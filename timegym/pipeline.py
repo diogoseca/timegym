@@ -46,6 +46,7 @@ from .diagnostics import (
     _rebuild_checks,
     _rebuild_metrics,
     _recorded_manifest,
+    _STEP_ERROR_KEYS,
 )
 from .reporting import CaseResult, DiagnosticResult, TestReport
 from .evaluation import EvaluatedCase, ForecastRun, _checked_name
@@ -1171,6 +1172,35 @@ def _tracebacks(value, path=()):
     return found
 
 
+def _as_saved_then(actual, original):
+    """``actual``'s findings without the errors at each step when ``original`` was saved before TimeGym kept them."""
+    saved = next(
+        (
+            item.get("evidence")
+            for item in original
+            if item.get("name") == "point_accuracy"
+        ),
+        None,
+    )
+    if not isinstance(saved, dict) or _STEP_ERROR_KEYS[0] in saved:
+        return actual
+    return [
+        (
+            {
+                **item,
+                "evidence": {
+                    key: value
+                    for key, value in item["evidence"].items()
+                    if key not in _STEP_ERROR_KEYS
+                },
+            }
+            if item.get("name") == "point_accuracy"
+            else item
+        )
+        for item in actual
+    ]
+
+
 def _replay_case(report: TestReport, case_index=0):
     """Replay one report case and compare regenerated metrics and diagnostics.
 
@@ -1258,6 +1288,9 @@ def _replay_case(report: TestReport, case_index=0):
         **settings,
     ).report
     actual = regenerated.cases[0].to_dict()
+    actual["diagnostics"] = _as_saved_then(
+        actual["diagnostics"], original["diagnostics"]
+    )
     left_out = {"metric_" + name for name in not_recomputed} | {
         "check_" + name for name in not_rerun
     }

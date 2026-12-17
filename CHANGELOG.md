@@ -87,6 +87,16 @@
   ETS, ARIMA, Theta, decomposition, regression on trend and season, averages
   of models, MASE scaled by the seasonal naive forecast, and the book chapter
   by chapter.
+- `result.errors_by_step()` shows how a run's error grows with the steps
+  ahead: for each step, the MAE, the RMSE, the mean error (what happened
+  minus the forecast) and the error against the answer key, each with a
+  bootstrap interval, and `.plot()` draws them. Each case now keeps its error
+  at each step in its report, to six significant digits, so this needs no
+  `keep_data=True` and works on a saved report too
+  (`TestReport.load(path).errors_by_step()`). A saved report is about a
+  fifth larger: 578 KB instead of 476 KB for a default run, with each list
+  of numbers now written on one line. Reports saved before still load,
+  compare and replay.
 
 ## 1.18.3 — 2026-12-06
 
