@@ -88,6 +88,15 @@
   of models, MASE scaled by the seasonal naive forecast, and the book chapter
   by chapter.
 
+### Changed
+
+- The scorecard picture writes each score's interval and attainable score as
+  numbers instead of drawing them: `this model: likely 27–77` over
+  `correct model: 99` beside each badge (`likely 27–77 · correct model 99` on
+  the compact picture), in place of the short 0 to 100 line with a dot and a
+  triangle. The legend says how many series each number comes from. The
+  compact picture is a little wider to fit the words.
+
 ## 1.18.3 — 2026-12-06
 
 ### Added

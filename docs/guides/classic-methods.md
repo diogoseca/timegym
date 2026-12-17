@@ -196,8 +196,8 @@ Pipeline(TrendSeasonRegression()).run(["trend_seasonal"], instances=2).assert_pa
 
 On the full scorecard it scored 89 on the trend and seasonal cycle, the
 series it describes, where the
-[attainable mark](reading-the-scorecard.md#the-attainable-mark) is 94. On the
-straight-line trend it scored 88 against a mark of 95: the twelve seasonal
+[attainable score](reading-the-scorecard.md#the-attainable-score) is 94. On the
+straight-line trend it scored 88 against an attainable score of 95: the twelve seasonal
 levels it estimates cost it a few points on a series that has no season. On the random
 walk it scored 40 at low noise: a line fitted to the whole history is the
 wrong bet for a series that wanders.

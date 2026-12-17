@@ -1423,9 +1423,6 @@ def _error(value):
 # %% ../source/13_scorecard.ipynb #scorecard-plot
 # The palette and band colors come from timegym.plotting, shared by every figure.
 
-# The attainable mark: a solid downward triangle, its center this many points above the score's line.
-_TRIANGLE_SIZE, _TRIANGLE_LIFT = 4.2, 2.9
-
 
 def _count(number, one, many):
     """``1 kind of series``, ``10 kinds of series``."""
@@ -1470,61 +1467,27 @@ def _has_interval(row):
     )
 
 
-def _whisker(ax, row, left, right, y, color, track, transform=None):
-    """Draw a cell's score on a 0-100 line from ``left`` to ``right`` (axes x), ticked at 40, 70 and 90.
+def _numbers(row, *, compact=False):
+    """The words beside a cell's badge: its score's interval and its attainable score, or ``""`` for neither.
 
-    A dot marks the score, a thicker line its interval when there is one, and a small downward
-    triangle just above the line the row's attainable score.
+    The full picture gives each its own line, ``this model: likely 27–77`` over ``correct model: 99``; the
+    compact one puts both on one line, ``likely 27–77 · correct model 99``. Rounded as the badge rounds the
+    score; an interval whose ends round to the same whole number keeps one decimal (``likely 1.8–2.3``).
     """
-    from matplotlib.transforms import offset_copy
-
     if not _scored(row):
-        return
-    transform = transform or ax.transAxes
-
-    def at(value):
-        return left + (right - left) * value / 100
-
-    style = {"transform": transform, "clip_on": False, "solid_capstyle": "butt"}
-    ax.plot([left, right], [y, y], color=track, linewidth=0.6, **style)
-    ax.plot(
-        [at(floor) for floor, _ in VERDICTS[:-1]],
-        [y] * 3,
-        "|",
-        color=track,
-        markersize=5,
-        markeredgewidth=0.6,
-        **style,
-    )
+        return ""
+    parts = []
     if _has_interval(row):
-        ax.plot(
-            [at(row.score_low), at(row.score_high)],
-            [y, y],
-            color=color,
-            linewidth=1.4,
-            **style,
-        )
-    ax.plot(
-        [at(row.score)],
-        [y],
-        "o",
-        color=color,
-        markersize=3.2,
-        markeredgewidth=0,
-        **style,
-    )
+        digits = 0 if f"{row.score_low:.0f}" != f"{row.score_high:.0f}" else 1
+        span = f"{row.score_low:.{digits}f}–{row.score_high:.{digits}f}"
+        parts.append(f"likely {span}" if compact else f"this model: likely {span}")
     if np.isfinite(row.attainable):
-        above = offset_copy(transform, fig=ax.figure, y=_TRIANGLE_LIFT, units="points")
-        ax.plot(
-            [at(row.attainable)],
-            [y],
-            "v",
-            color=color,
-            markersize=_TRIANGLE_SIZE,
-            markeredgewidth=0,
-            gid="attainable",
-            **{**style, "transform": above},
+        parts.append(
+            f"correct model {row.attainable:.0f}"
+            if compact
+            else f"correct model: {row.attainable:.0f}"
         )
+    return (" · " if compact else "\n").join(parts)
 
 
 def _example(ax, entry, row):
@@ -1588,7 +1551,6 @@ def _example(ax, entry, row):
 
 def _plot_scorecard(card, *, compact=False):
     import matplotlib.pyplot as plt
-    from matplotlib.transforms import offset_copy
 
     table = card.table
     keys = list(dict.fromkeys(table["pattern"]))
@@ -1638,7 +1600,7 @@ def _plot_scorecard(card, *, compact=False):
     }
     with plt.rc_context(style):
         if compact:
-            width = 3.1 + 1.45 * len(levels) + 3.6
+            width = 3.1 + 1.9 * len(levels) + 3.6
             figure = plt.figure(figsize=(width, 1.45 + 0.42 * len(keys)))
             top = 1 - 0.95 / figure.get_figheight()
             grid = figure.add_gridspec(
@@ -1650,7 +1612,7 @@ def _plot_scorecard(card, *, compact=False):
                 bottom=0.02,
                 hspace=0.12,
                 wspace=0.05,
-                width_ratios=[3.1] + [1.45] * len(levels) + [3.6],
+                width_ratios=[3.1] + [1.9] * len(levels) + [3.6],
                 height_ratios=[0.8] + [1] * len(keys),
             )
             figure.text(
@@ -1677,10 +1639,11 @@ def _plot_scorecard(card, *, compact=False):
             checks_at = 0.95 + 0.24 * (verdict_text.count("\n") + 1) + 0.1
             legend = _wrap(
                 _LEGEND
-                + f" The line beside each score is its {_percent(card.interval_level)} interval on a 0 to 100 scale, "
-                "ticked at 40, 70 and 90; a question mark means it reaches into another band. The small "
-                "triangle above it is what a correctly specified model, fitted to the same history, "
-                "would score. "
+                + f' Beside each score, "this model: likely" is its {_percent(card.interval_level)} '
+                f"interval over the card's {_count(card.instances, 'series', 'series')} per cell; a question "
+                'mark means it reaches into another band. "Correct model" is the score of a correctly '
+                f"specified model fitted to {_ATTAINABLE_SERIES} histories of the same kind (the attainable "
+                "column). "
                 "Panels show instance 1: gray dots are observations, the black line is the "
                 "answer key, blue crosses are the forecast.",
                 int(width * 15),
@@ -1805,14 +1768,16 @@ def _plot_scorecard(card, *, compact=False):
                         fontsize=9,
                         weight="bold",
                     )
-                    _whisker(
-                        ax,
-                        row,
-                        0.1,
-                        0.9,
-                        0.24,
-                        ink,
-                        _pale(ink, 0.5) if ink != _MUTED else _HAIRLINE,
+                    ax.text(
+                        0.5,
+                        0.26,
+                        _numbers(row, compact=True),
+                        transform=ax.transAxes,
+                        ha="center",
+                        va="center",
+                        color=ink,
+                        fontsize=6.8,
+                        gid="numbers",
                     )
                 else:
                     _example(ax, first[index], row)
@@ -1832,12 +1797,17 @@ def _plot_scorecard(card, *, compact=False):
                             "boxstyle": "round,pad=0.25",
                         },
                     )
-                    # On the badge's line, right of it: the score and its interval on a 0-100 scale.
-                    beside = offset_copy(
-                        ax.transAxes, fig=figure, y=4.5, units="points"
-                    )
-                    _whisker(
-                        ax, row, 0.55, 1.0, 1.03, _INK, _HAIRLINE, transform=beside
+                    # Ending on the badge's line, at the panel's right edge: the score's interval and attainable score.
+                    ax.text(
+                        1.0,
+                        1.03,
+                        _numbers(row),
+                        transform=ax.transAxes,
+                        va="bottom",
+                        ha="right",
+                        fontsize=8.5,
+                        color=_INK,
+                        gid="numbers",
                     )
             ax = figure.add_subplot(grid[row_number, len(levels) + 1])
             ax.set_axis_off()

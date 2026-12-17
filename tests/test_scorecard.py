@@ -699,8 +699,8 @@ def test_the_level_is_written_as_a_percent(level, words):
 def test_the_printed_card_and_the_image_name_the_card_s_level(last_value_card):
     default = "the score's 95% interval reaches into another band."
     figure = last_value_card.plot()
-    assert "The line beside each score is its 95% interval on a 0 to 100 scale, ticked at 40, 70 and 90" in (
-        _caption(figure))
+    assert ('Beside each score, "this model: likely" is its 95% interval over the card\'s 10 series per cell; a '
+            "question mark means it reaches into another band") in _caption(figure)
     plt.close(figure)
     assert default in str(last_value_card)
     wide = Pipeline(LastValueForecaster()).scorecard(["trend"], instances=3, interval_level=0.99)
@@ -709,7 +709,7 @@ def test_the_printed_card_and_the_image_name_the_card_s_level(last_value_card):
             "another band.") in text and "95%" not in text
     figure = wide.plot()
     caption = _caption(figure)
-    assert "The line beside each score is its 99% interval on a 0 to 100 scale" in caption
+    assert '"this model: likely" is its 99% interval over the card\'s 3 series per cell' in caption
     assert "95%" not in caption
     plt.close(figure)
 
@@ -833,8 +833,13 @@ def test_card_titles_drop_leading_underscores_from_class_names():
         "Sinusoid(period=12.0, trend=False)"
 
 
+def _numbers(figure):
+    """The words beside (full picture) or under (compact) each score: its interval and attainable score."""
+    return [text.get_text() for ax in figure.axes for text in ax.texts if text.get_gid() == "numbers"]
+
+
 def _attainable_marks(figure):
-    return [line for ax in figure.axes for line in ax.get_lines() if line.get_gid() == "attainable"]
+    return [words for words in _numbers(figure) if "correct model" in words]
 
 
 def test_a_pattern_without_a_fitted_estimator_has_no_attainable_score_or_mark(monkeypatch):
@@ -853,9 +858,33 @@ def test_the_picture_marks_the_attainable_score_in_both_modes():
     card = Pipeline(LastValueForecaster()).scorecard(["noise", "trend"], instances=1)
     for compact in (False, True):
         figure = card.plot(compact=compact)
-        marks = _attainable_marks(figure)
-        assert len(marks) == 4 and all(mark.get_marker() == "v" for mark in marks)
+        separator = " " if compact else ": "
+        assert _attainable_marks(figure) == [f"correct model{separator}{value:.0f}" for value in card.table["attainable"]]
         plt.close(figure)
+
+
+def test_the_picture_writes_each_score_s_interval_and_attainable_score_as_numbers(last_value_card):
+    rows = list(last_value_card.table.itertuples())
+    full = [f"this model: likely {row.score_low:.0f}–{row.score_high:.0f}\ncorrect model: {row.attainable:.0f}"
+            for row in rows]
+    compact = [f"likely {row.score_low:.0f}–{row.score_high:.0f} · correct model {row.attainable:.0f}" for row in rows]
+    for is_compact, expected in ((False, full), (True, compact)):
+        figure = last_value_card.plot(compact=is_compact)
+        assert _numbers(figure) == expected
+        plt.close(figure)
+
+
+@pytest.mark.parametrize("low, high, words", [(26.52, 77.29, "likely 27–77"), (2.81, 4.01, "likely 3–4"),
+                                              (1.77, 2.29, "likely 1.8–2.3"), (93.56, 99.63, "likely 94–100")])
+def test_an_interval_whose_ends_round_alike_keeps_one_decimal(low, high, words):
+    from types import SimpleNamespace
+
+    from timegym.scorecard import _numbers as numbers
+
+    row = SimpleNamespace(score=(low + high) / 2, score_low=low, score_high=high, attainable=float("nan"),
+                          failed_checks=0, instances=10)
+    assert numbers(row, compact=True) == words
+    assert numbers(row) == f"this model: {words}"
 
 
 # --- Compare with a saved baseline -----------------------------------------------------------

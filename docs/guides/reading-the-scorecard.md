@@ -38,12 +38,13 @@ gives the formula in full.
   key; 50 means the avoidable error is as large as the noise nobody could
   avoid.
 - **The word on the badge is the band**: Nails it, Good, Struggles or Fails.
-- **The short line beside the badge is the score's 95% interval**, drawn on a
-  0 to 100 scale with ticks at 40, 70 and 90.
+- **"this model: likely 27–77" beside the badge is the score's 95%
+  interval**: on other series of the same kind the score would most likely
+  land between 27 and 77.
 - **A question mark and a paler badge** mean the interval reaches into another
   band, so the cell's ten series do not settle the band.
-- **The small triangle is the attainable mark**: the score of the right kind
-  of model for that row, fitted to the same history.
+- **"correct model: 99" under it is the attainable score**: what the right
+  kind of model for that row scores, fitted to histories of the same kind.
 - **The right column names the mistakes** the model made in cells scoring
   below 70.
 - **The lines at the top** give the overall score, the rows the model is good
@@ -136,31 +137,40 @@ noise), because repeating the last value cannot follow a line or a cycle.
 
 ## How sure each score is
 
-The short line beside each score is its 95% interval: with other series of the
-same kind the score would come out a little different, and the line shows by
-how much. A question mark after the band means the line reaches into another
-band, so ten series were not enough to settle it.
+"this model: likely 27–77" beside a score is its 95% interval: with other
+series of the same kind the score would come out a little different, and the
+interval shows by how much. Pure noise at low noise reads `56 Struggles?`, likely
+27 to 77, so ten series place it anywhere from Fails to Good; with 30 series per
+cell the same row reads 58, likely 45 to 68. The interval reaches further below
+the score than above it on purpose: a cell whose few series happen to miss the
+hardest cases scores too high and still looks consistent. A question mark after
+the band means the interval reaches into another band, so ten series were not
+enough to settle it.
 
-Draw more series per cell for a shorter line, or ask for a more cautious one:
+Draw more series per cell for a narrower interval, or ask for a more cautious one:
 
 ```python
 pipeline.run(instances=30).scorecard          # 30 series per cell, not 10
-pipeline.run(interval_level=0.99).scorecard   # a 99% interval: a longer line
+pipeline.run(interval_level=0.99).scorecard   # a 99% interval: a wider one
 ```
 
 [Scorecards and the scenario grid](../api/scorecard.md#how-sure-a-score-is)
 says how the interval is computed.
 
-<a id="the-triangle"></a>
+<a id="the-triangle"></a><a id="the-attainable-mark"></a>
 
-## The attainable mark
+## The attainable score
 
-The small triangle above the line is the attainable mark: what the right kind
-of model for that row scores when it is fitted to the same history, such as a
-straight line for the trend and a repeating cycle for the seasons. Even that
-model loses a few points to estimating its settings from a short history, so
-the triangle sits a little below 100. The distance from your score up to the
-triangle is what your model loses on top of that. The table holds it in the
+"correct model: 99" under the interval is the attainable score: what the right
+kind of model for that row scores when it is fitted to histories of the same
+kind, such as a straight line for the trend and a repeating cycle for the
+seasons. Even that model loses a few points to estimating its settings from a
+short history, so the attainable score sits a little below 100. The distance
+from your score up to it is what your model loses on top of that. It is another
+model's score, not a ceiling your model reaches with more series: the last
+value stays near 50 on pure noise however many series it gets. It is estimated
+once from 200 series per cell, so it moves by about a point at most and shows
+no interval. The table holds it in the
 `attainable` column, and
 [What a fitted model could score](../api/scorecard.md#what-a-fitted-model-could-score)
 lists the model behind each row.
@@ -262,7 +272,7 @@ TimeGym scorecard: 10 kinds of series x 2 noise levels, 10 instances each, seed 
 ## Take the numbers as a table
 
 `card.table` is a pandas DataFrame with one row per kind of series and noise
-level: the score, the two ends of its interval, the band, the attainable mark,
+level: the score, the two ends of its interval, the band, the attainable score,
 the mistakes and the errors behind the score.
 
 ```python

@@ -24,7 +24,7 @@ card.save("scorecard.png") # or .svg / .pdf
 forecaster that knew the process could get right, and `unpredictable`, what no
 forecaster can get right by design. `build(noise, history_length, horizon)`
 returns the row's `Scenario`, and `attainable_by` holds the right kind of
-model for the row, whose score is the attainable mark (see
+model for the row, whose score is the attainable score (see
 [What a fitted model could score](#what-a-fitted-model-could-score)).
 
 | Key | Title | What can be predicted | What cannot, by design |
@@ -107,9 +107,10 @@ card.unsettled        # the rows whose interval crosses 90, 70 or 40
 The printed card adds a question mark to a verdict that is not settled
 (`56 Struggles?`) and ends with a line such as `12 of 20 verdicts are not
 settled at 10 instances. Run pipeline.run(instances=30) to narrow them.` On the
-image, a short line beside each score draws its interval on a 0 to 100 scale,
-ticked at 40, 70 and 90; a verdict that is not settled gets a question mark
-and a paler badge.
+image, the interval is written beside each score as `this model: likely 27–77`
+(`likely 27–77` on the compact image; one decimal when both ends round to the
+same whole number); a verdict that is not settled gets a question mark and a
+paler badge.
 
 A higher confidence level gives a wider, more cautious interval. Pass
 `interval_level` for another level, for example
@@ -222,12 +223,12 @@ The four maximum-likelihood fits run a Kalman filter with the scale and the
 mean (or the drift) solved for in closed form. A `Pattern` without
 `attainable_by` (`None`) has no attainable score (NaN). `fitted`, its old name,
 still works with a warning: `Pattern(fitted=...)` as an argument, and
-`Pattern.fitted()` returning a fresh model. On the image the attainable score is the attainable mark, a
-small triangle above each score's line.
+`Pattern.fitted()` returning a fresh model. On the image it is written under each score's interval as `correct model: 99`
+(`correct model 99` on the compact image).
 
 The 20 values of the default grid are stored; `tools/attainable_table.py`
 recomputes them. Any other noise level, history length or horizon gets NaN and
-no triangle, unless you ask for it:
+no attainable score on the image, unless you ask for it:
 
 ```python
 card = pipeline.run(noise_levels=3, simulate_attainable=True).scorecard
