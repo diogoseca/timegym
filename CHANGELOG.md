@@ -34,6 +34,28 @@
   `context` receives it, and every other `predict` is called with the dates
   alone, as before. This holds in `run`, `pipeline.predict`,
   `check_shift_equivariance` and a pattern's `attainable_by` model.
+- Values that change from step to step but are not forecast, such as a
+  promotion plan, a holiday calendar, a weather forecast or a state measured
+  each day, can be handed to a model as inputs: a table beside the history,
+  `cases_from_series(series, origins, horizon, inputs=table,
+  known_ahead=["promo"])`, never forecast or scored. `known_ahead` lists the
+  columns known for the dates to forecast; every other column stops at the
+  origin, and with none listed nothing of the future is shown. A model whose
+  `fit` has a parameter named `inputs` gets every column on the history's
+  dates, and one whose `predict` has one gets the known-ahead columns on the
+  dates to forecast; every other model, the built-in ones included, is
+  called as before. Give one table for every case, or one per origin for
+  values that depend on when the forecast was made. Values are numbers or
+  True/False, kept as 1 and 0. A missing date, an empty cell, and a column
+  that copies a series being forecast where the model would see values from
+  after the origin are refused, with the column, the case and the fix named.
+  A run records each case's input names, not their values, in its manifest,
+  in `inputs` and `known_ahead` columns of `result.metrics`, and in a saved
+  report. `ForecastTask`, `pipeline.predict` and `check_shift_equivariance`
+  take `inputs=` and `known_ahead=` too, and a pattern's `simulate` may
+  return them, for the forecaster and its `attainable_by` model. The
+  examples on station riders and electricity demand now hand the model the
+  weather and the holidays this way.
 - A StatsForecast model, such as `AutoETS(season_length=12)`, `AutoARIMA`
   or `AutoTheta`, goes into `Pipeline` as it is. Its mean is the point
   forecast and its 80% and 95% prediction intervals become quantiles, so a

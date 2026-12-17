@@ -19,7 +19,13 @@ import inspect
 import secrets
 import numpy as np
 import pandas as pd
-from .contracts import Case, Forecast, ForecastTask
+from .contracts import (
+    Case,
+    Forecast,
+    ForecastTask,
+    _inputs_for_fit,
+    _inputs_for_predict,
+)
 from .models import REDUCTIONS, SklearnForecaster, fresh_model, is_sklearn_regressor
 from .models import (
     NaiveForecaster,
@@ -189,6 +195,16 @@ def _ready_made(cases):
                 f"cases[{position}].manifest['context'] is kept for case.task.context, what the model "
                 "is told; give your notes another name"
             )
+        inputs = getattr(
+            case.task, "inputs", None
+        )  # a task pickled before inputs existed has none
+        if inputs is not None and len(inputs.columns):
+            for key in ("inputs", "known_ahead"):
+                if key in case.manifest:
+                    raise ValueError(
+                        f"cases[{position}].manifest[{key!r}] is kept for the names of what the model "
+                        "is handed; give your notes another name"
+                    )
         seed = case.manifest.get("seed")
         if seed is not None:
             seed = nonnegative_int(seed, f"cases[{position}].manifest['seed']")
@@ -447,9 +463,12 @@ class Pipeline:
     after its first, such as ``fit(self, history, context)``, also receives
     each case's context: a dictionary of what is known besides the history,
     such as a product's category, a setting or the market regime when the
-    forecast is made (see ``ForecastTask``). Any other model is called as
+    forecast is made (see ``ForecastTask``). One with a parameter named
+    ``inputs`` receives each case's inputs, values that change from step to
+    step: ``fit`` every column on the history's dates, ``predict`` the
+    known-ahead ones on the dates to forecast. Any other model is called as
     before, even with a second argument for something else; the built-in
-    models are, and ignore it.
+    models are, and ignore both.
 
     ``name`` names the model wherever a run shows it: ``Pipeline(model,
     name="Forest")`` titles the scorecard "Forest", heads the run's plots,
@@ -600,7 +619,9 @@ class Pipeline:
         return cls(**pipeline_from_config(config))
 
     @_context_was_history()
-    def predict(self, history, future_index, context=None):
+    def predict(
+        self, history, future_index, context=None, *, inputs=None, known_ahead=None
+    ):
         """Fit on the history and predict the supplied index, without future targets.
 
         ``history`` is the past: a DataFrame with one column per series, a
@@ -610,6 +631,11 @@ class Pipeline:
         ``context`` is what is known besides the history, a dictionary such as
         ``{"regime": "calm"}`` (see ``ForecastTask``); a model whose ``fit``
         or ``predict`` has a parameter named ``context`` receives it there.
+        ``inputs`` is a table of values that change from step to step and are
+        not forecast, on the dates of the history and of ``future_index``, and
+        ``known_ahead`` the columns known for the dates to forecast, such as
+        ``known_ahead=["promo"]``; a model whose ``fit`` or ``predict`` has a
+        parameter named ``inputs`` receives them there (see ``ForecastTask``).
 
         A target transform is refitted on this history alone and the model sees
         only the transformed history. A forecast that meets its contract is
@@ -623,7 +649,13 @@ class Pipeline:
         if not isinstance(future_index, pd.Index):
             future_index = pd.Index(future_index)
         # Share the public task contract, including unique target names.
-        task = ForecastTask(history=history, future_index=future_index, context=context)
+        task = ForecastTask(
+            history=history,
+            future_index=future_index,
+            context=context,
+            inputs=inputs,
+            known_ahead=known_ahead,
+        )
         transform = None
         if self.target_transform is not None:
             transform = self.target_transform.clone_unfitted()
@@ -635,11 +667,18 @@ class Pipeline:
                 history=transform.fit_transform(history.copy(deep=True)),
                 future_index=future_index,
                 context=task.context,
+                inputs=task.inputs,
+                known_ahead=task.known_ahead,
             )
         model = self._model(len(future_index))
-        _fit_model(model, task.history.copy(deep=True), task.context)
+        _fit_model(
+            model, task.history.copy(deep=True), task.context, _inputs_for_fit(task)
+        )
         forecast = _as_forecast(
-            _predict_model(model, future_index.copy(), task.context), task
+            _predict_model(
+                model, future_index.copy(), task.context, _inputs_for_predict(task)
+            ),
+            task,
         )
         if transform is not None and not forecast.validate(task):
             forecast = transform.inverse_transform(forecast)
@@ -861,7 +900,11 @@ class Pipeline:
             results = _evaluate_ready_made(
                 cases,
                 lambda position, case: self.predict(
-                    case.task.history, case.task.future_index, case.task.context
+                    case.task.history,
+                    case.task.future_index,
+                    case.task.context,
+                    inputs=case.task.inputs,
+                    known_ahead=case.task.known_ahead,
                 ),
                 settings,
                 metrics,
@@ -886,7 +929,11 @@ class Pipeline:
                 forecast, result = _evaluate_case(
                     case,
                     lambda c: self.predict(
-                        c.task.history, c.task.future_index, c.task.context
+                        c.task.history,
+                        c.task.future_index,
+                        c.task.context,
+                        inputs=c.task.inputs,
+                        known_ahead=c.task.known_ahead,
                     ),
                     scenario.kind,
                     int(case_seed),

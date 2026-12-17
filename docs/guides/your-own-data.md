@@ -69,12 +69,15 @@ that were measured.
 [Missing values and gaps](../api/tasks-and-forecasts.md#missing-values-and-gaps)
 shows the code.
 
-## Inputs known in advance
+## Inputs known in advance, and measured ones
 
 A promotion plan, a holiday calendar or a weather forecast is known for each
-future step. TimeGym does not yet hand these to a model, so the model holds
-the table itself, and the table must hold only what was known at each origin:
-[Inputs known in advance](../api/tasks-and-forecasts.md#inputs-known-in-advance).
+future step; a state you measure each day, such as whether a store was open,
+only up to the origin. Pass them as a table, `cases_from_series(series,
+origins, horizon, inputs=table, known_ahead=["promo"])`: they are never
+forecast or scored, and a model asks for them with a parameter named
+`inputs`. The table must hold only what was known at each origin:
+[Inputs](../api/tasks-and-forecasts.md#inputs).
 
 Something that is one value for each forecast, such as a store's size or the
 season, can go in each case's context:

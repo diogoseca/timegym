@@ -162,9 +162,10 @@ context: a dictionary beside the history. A model gets it when its `fit` or
 context)` or `predict(self, future_index, context)`; the built-in models
 ignore it, and TimeGym's own series give an empty one.
 [What a model is told besides the history](../api/tasks-and-forecasts.md#what-a-model-is-told-besides-the-history)
-shows how to give it, and
-[Inputs known in advance](../api/tasks-and-forecasts.md#inputs-known-in-advance)
-covers values known for each future step, such as a promotion plan.
+shows how to give it. Values that change from step to step, such as a
+promotion plan, come the same way in a parameter named `inputs`: `fit` gets
+every column on the history's dates, `predict` the ones known ahead on the
+dates to forecast ([Inputs](../api/tasks-and-forecasts.md#inputs)).
 
 ## Next
 
