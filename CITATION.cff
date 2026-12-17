@@ -4,8 +4,8 @@ message: >-
   or the source fingerprint in your report. The DOI is the Zenodo concept DOI,
   which resolves to the latest release; Zenodo lists each version's own DOI. The
   manuscript in paper/ is a working paper and has not been published in a journal.
-version: 1.18.3
-date-released: 2026-12-06
+version: 1.26.3
+date-released: 2026-12-17
 type: software
 title: "TimeGym: verification and diagnosis for forecasting pipelines"
 authors:
