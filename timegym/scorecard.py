@@ -1521,8 +1521,18 @@ def _interval_words(row):
 
 
 def _band_words(row):
-    """The band in spaced capitals, ``S T R U G G L E S ?``, with a question mark when it is not settled."""
-    return "\u200a".join((row.verdict + ("" if row.settled else "?")).upper())
+    """The band in spaced capitals: ``S T R U G G L E S``."""
+    return "\u200a".join(row.verdict.upper())
+
+
+def _reach_words(row):
+    """``could be fails to good``: the bands at the two ends of an interval that leaves the score's band.
+
+    ``""`` when the band is settled or there is no interval.
+    """
+    if row.settled or not _has_interval(row):
+        return ""
+    return f"could be {verdict(row.score_low).lower()} to {verdict(row.score_high).lower()}"
 
 
 def _unscored_words(row):
@@ -1593,7 +1603,8 @@ def _score_line(ax, row, xy, offset, *, size, named):
 
 def _score_header(ax, row):
     """Above a cell's panel: ``56 out of 99`` and the model's name on the left, ``likely 27 to 77`` under the
-    score, the band in small capitals on the right."""
+    score, the band in small capitals on the right and, when the interval leaves it, ``could be fails to good``
+    under the band."""
     from matplotlib.transforms import offset_copy
 
     def raised(points):
@@ -1636,11 +1647,22 @@ def _score_header(ax, row):
         color=_MUTED,
         gid="band",
     )
+    ax.text(
+        1,
+        1,
+        _reach_words(row),
+        transform=raised(2),
+        ha="right",
+        va="baseline",
+        fontsize=6.4,
+        color=_MUTED,
+        gid="reach",
+    )
 
 
 def _score_tile(ax, row):
     """A cell of the compact picture: a tile tinted by the score's color, ``56 out of 99`` and the band on one
-    line, ``likely 27 to 77`` under them."""
+    line, ``likely 27 to 77`` and ``could be fails to good`` under them."""
     import matplotlib.pyplot as plt
 
     scored = _scored(row)
@@ -1694,6 +1716,17 @@ def _score_tile(ax, row):
         fontsize=6.3,
         color=_MUTED,
         gid="interval",
+    )
+    ax.text(
+        0.93,
+        0.17,
+        _reach_words(row),
+        transform=ax.transAxes,
+        ha="right",
+        va="baseline",
+        fontsize=5.6,
+        color=_MUTED,
+        gid="reach",
     )
 
 
@@ -1807,7 +1840,7 @@ def _plot_scorecard(card, *, compact=False):
     }
     with plt.rc_context(style):
         if compact:
-            width = 3.1 + 1.9 * len(levels) + 3.6
+            width = 3.1 + 2.25 * len(levels) + 3.6
             figure = plt.figure(figsize=(width, 1.45 + 0.55 * len(keys)))
             top = 1 - 0.95 / figure.get_figheight()
             grid = figure.add_gridspec(
@@ -1819,7 +1852,7 @@ def _plot_scorecard(card, *, compact=False):
                 bottom=0.02,
                 hspace=0.12,
                 wspace=0.05,
-                width_ratios=[3.1] + [1.9] * len(levels) + [3.6],
+                width_ratios=[3.1] + [2.25] * len(levels) + [3.6],
                 height_ratios=[0.8] + [1] * len(keys),
             )
             figure.text(
@@ -1851,8 +1884,8 @@ def _plot_scorecard(card, *, compact=False):
                 "or out of 100, the answer key, where a row has none. Its color runs from red, far below "
                 'that, through gray to blue, close to it, and glows from 80% of it. "Likely" gives the '
                 f"score's {_percent(card.interval_level)} interval over the card's "
-                f"{_count(card.instances, 'series', 'series')} per cell; a question mark after the band "
-                "means it reaches into another band. "
+                f"{_count(card.instances, 'series', 'series')} per cell; where it reaches past the score's band, "
+                '"could be" names the bands at its two ends. '
                 "Panels show instance 1: gray dots are observations, the black line is the "
                 "answer key, blue crosses are the forecast.",
                 int(width * 15),

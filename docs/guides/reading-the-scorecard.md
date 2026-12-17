@@ -46,8 +46,9 @@ gives the formula in full.
   the same kind the score would most likely land between 27 and 77.
 - **The small capitals on the right are the band**: Nails it, Good, Struggles
   or Fails.
-- **A question mark after the band** means the interval reaches into another
-  band, so the cell's ten series do not settle the band.
+- **"could be fails to good" under the band** means the interval reaches into
+  other bands, from Fails to Good, so the cell's ten series do not settle the
+  band. A settled band has nothing under it.
 - **The right column names the mistakes** the model made in cells scoring
   below 70.
 - **The lines at the top** give the overall score, the rows the model is good
@@ -142,13 +143,14 @@ noise), because repeating the last value cannot follow a line or a cycle.
 
 "likely 27 to 77" under a score is its 95% interval: with other series of the
 same kind the score would come out a little different, and the interval shows
-by how much. Pure noise at low noise reads 56, likely 27 to 77, with the band
-`STRUGGLES?`, so ten series place it anywhere from Fails to Good; with 30 series
-per cell the same row reads 58, likely 45 to 68. The interval reaches further below
+by how much. Pure noise at low noise reads 56, likely 27 to 77, under the band
+Struggles it reads "could be fails to good": ten series place it anywhere from
+Fails to Good. With 30 series per cell the same row reads 58, likely 45 to 68. The interval reaches further below
 the score than above it on purpose: a cell whose few series happen to miss the
-hardest cases scores too high and still looks consistent. A question mark after
-the band means the interval reaches into another band, so ten series were not
-enough to settle it.
+hardest cases scores too high and still looks consistent. When the interval
+reaches into another band, "could be" names the bands at its two ends: ten
+series were not enough to settle the band. The printed card marks the same
+cells with a question mark, as in `56 Struggles?`.
 
 Draw more series per cell for a narrower interval, or ask for a more cautious one:
 

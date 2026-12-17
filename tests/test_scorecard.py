@@ -640,13 +640,18 @@ def test_the_printed_card_marks_unsettled_verdicts_and_says_how_many(last_value_
     assert _unsettled_line(0, 20, 10) == ""
 
 
-def test_the_picture_marks_unsettled_verdicts_in_both_modes(last_value_card):
-    row = last_value_card.unsettled.iloc[0]
-    settled = last_value_card.table[last_value_card.table["settled"]].iloc[0]
+def test_the_picture_names_the_bands_an_unsettled_verdict_could_be_in_both_modes(last_value_card):
+    table = last_value_card.table
+    assert table["settled"].any() and not table["settled"].all()
+    reach = [
+        "" if row.settled else f"could be {verdict(row.score_low).lower()} to {verdict(row.score_high).lower()}"
+        for row in table.itertuples()
+    ]
+    assert all(words.count(" to ") == 1 for words in reach if words)
     for compact in (False, True):
         figure = last_value_card.plot(compact=compact)
-        bands = _texts(figure, "band")
-        assert _spaced(f"{row['verdict']}?") in bands and _spaced(settled["verdict"]) in bands
+        assert _texts(figure, "band") == [_spaced(name) for name in table["verdict"]]  # no question mark
+        assert _texts(figure, "reach") == reach
         plt.close(figure)
 
 
@@ -710,8 +715,8 @@ def test_the_level_is_written_as_a_percent(level, words):
 def test_the_printed_card_and_the_image_name_the_card_s_level(last_value_card):
     default = "the score's 95% interval reaches into another band."
     figure = last_value_card.plot()
-    assert ('"Likely" gives the score\'s 95% interval over the card\'s 10 series per cell; a question mark after '
-            "the band means it reaches into another band") in _caption(figure)
+    assert ('"Likely" gives the score\'s 95% interval over the card\'s 10 series per cell; where it reaches past '
+            'the score\'s band, "could be" names the bands at its two ends.') in _caption(figure)
     plt.close(figure)
     assert default in str(last_value_card)
     wide = Pipeline(LastValueForecaster()).scorecard(["trend"], instances=3, interval_level=0.99)

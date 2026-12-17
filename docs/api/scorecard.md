@@ -109,7 +109,8 @@ The printed card adds a question mark to a verdict that is not settled
 settled at 10 instances. Run pipeline.run(instances=30) to narrow them.` On the
 image, the interval is written under each score as `likely 27 to 77` (one
 decimal when both ends round to the same whole number), and a verdict that is
-not settled gets a question mark after the band.
+not settled gets the bands at the interval's two ends under it, as in
+`could be fails to good`.
 
 A higher confidence level gives a wider, more cautious interval. Pass
 `interval_level` for another level, for example

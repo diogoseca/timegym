@@ -94,10 +94,13 @@
   score, `56 out of 99 · fitted true model`, with its interval under it as
   `likely 27 to 77` and the band in small capitals on the right, in place of
   the colored badge and the short 0 to 100 line with a dot and a triangle.
+  A band the interval does not settle has the bands at the interval's two
+  ends under it, `could be fails to good`, instead of a question mark; the
+  printed card keeps its question mark.
   The score's color says how close it comes to what it is out of, from red
   through gray to blue, and it glows from 80%. A row without an attainable
   score is written out of 100, the answer key. The legend says how many series
-  each number comes from. The compact picture is a little wider and taller to
+  each number comes from. The compact picture is wider and a little taller to
   fit the words.
 
 ## 1.18.3 — 2026-12-06
