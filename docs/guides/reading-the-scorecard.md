@@ -210,7 +210,7 @@ with what can and cannot be predicted in each. The
 composed and financial ones beyond the scorecard: price jumps, volatility
 clusters (GARCH) and hidden regime switches.
 
-Four more rows are asked for by name, `run(MORE_PATTERNS)` or a few of their
+Seven more rows are asked for by name, `run(MORE_PATTERNS)` or a few of their
 keys ([More rows by name](../api/scorecard.md#more-rows-by-name)):
 
 - **Damped trend**: the push fades; a straight line runs on too far, the last
@@ -220,6 +220,12 @@ keys ([More rows by name](../api/scorecard.md#more-rows-by-name)):
 - **Season that drifts**: the latest cycles say more than the old ones.
 - **Short-memory shocks (MA(1))**: after the next step the best forecast is the
   level.
+- **Two seasonal cycles**: a model with one season length gets one cycle at
+  best.
+- **Outliers in the history**: the spikes pull an average up; the future has
+  none.
+- **Mostly zeros**: the best forecast is the average per step, a value the
+  series never takes.
 
 Every row uses the same seeds, so pure noise and noise around a fixed level
 are the same noise, 10 apart. A forecaster that moves with the level, such as

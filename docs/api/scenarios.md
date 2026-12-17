@@ -74,20 +74,31 @@ and fade, giving irregular cycles with no fixed period. It is a known-parameter
 kind but not one of `CORE_KINDS`, so the default suite is unchanged.
 
 The rows of `MORE_PATTERNS` ([More rows by name](scorecard.md#more-rows-by-name))
-use four more kinds:
+use seven more kinds:
 
 ```text
 damped_trend:             b[t] = phi*b[t-1] + e[t],  level[t] = level[t-1] + b[t],  Y[t] = level[t]
 multiplicative_seasonal:  Y[t] = (intercept + slope*t) * (1 + amplitude*sin(2*pi*t/period)) + e[t]
 seasonal_random_walk:     Y[t] = Y[t-period] + e[t]
 ma1:                      Y[t] = mean + e[t] + theta*e[t-1]
+double_seasonal:          Y[t] = mean + amplitude*sin(2*pi*t/period) + amplitude2*sin(2*pi*t/period2) + e[t]
+outliers:                 Y[t] = mean + e[t] + outlier_size*J[t],  J[t] = 1 with chance outlier_rate, history only
+intermittent:             Y[t] = O[t] * max(1, round(size + e[t])),  O[t] = 1 with chance rate
 ```
 
 Defaults: `damped_trend` `phi=0.95, sigma=0.1`; `multiplicative_seasonal`
 `intercept=5, slope=0.1, amplitude=0.3, period=12, sigma=1`;
 `seasonal_random_walk` `amplitude=1, period=12, sigma=1`; `ma1` `theta=0.8,
-sigma=1`; every other `mean` and `intercept` is 0. The `Scenario` docstring
+sigma=1`; `double_seasonal` `amplitude=1, period=7, amplitude2=1, period2=30,
+sigma=1`; `outliers` `sigma=1, outlier_rate=0.05, outlier_size=8`; `intermittent`
+`rate=0.2, size=5, sigma=1`; every other `mean` and `intercept` is 0. The `Scenario` docstring
 below says how each one starts.
+
+The steps to forecast of `outliers` have no spikes, so its answer key is the
+plain level. `intermittent` makes whole numbers, so its answer key is not
+Gaussian: a `SimulationReference` with the exact mean and variance that
+draws futures from the counts' own law; its targets are independent, and
+`correlation` other than 0 is refused.
 
 `ar1`, `ar2`, `random_walk`, `damped_trend`, `seasonal_random_walk` and `ma1`
 accept an optional `noise` parameter: the

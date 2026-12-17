@@ -61,17 +61,18 @@ ordinary `Scenario` that can also be passed to `pipeline.run`, and `definition` 
 ## More rows by name
 
 `MORE_PATTERNS` holds rows for what exponential smoothing and ARIMA models are
-built to tell apart (Hyndman and Athanasopoulos, *Forecasting: Principles and
-Practice*, 3rd ed., sections 8.2, 8.3, 9.4 and 9.9). They are not on the
+built to tell apart, and for messier series (Hyndman and Athanasopoulos,
+*Forecasting: Principles and Practice*, 3rd ed., sections 8.2, 8.3, 9.4, 9.9,
+12.1, 13.2 and 13.9). They are not on the
 default card, so no score, total or saved baseline moves; ask for them by key,
 alone or beside the ten:
 
 ```python
 from timegym import MORE_PATTERNS, PATTERNS, Pipeline
 
-Pipeline(model).run(MORE_PATTERNS)                       # the four rows
+Pipeline(model).run(MORE_PATTERNS)                       # the seven rows
 Pipeline(model).run(["damped_trend", "short_memory"])    # two of them
-Pipeline(model).run([*PATTERNS, *MORE_PATTERNS])         # fourteen rows
+Pipeline(model).run([*PATTERNS, *MORE_PATTERNS])         # seventeen rows
 ```
 
 | Key | Title | What can be predicted | What cannot, by design |
@@ -80,9 +81,13 @@ Pipeline(model).run([*PATTERNS, *MORE_PATTERNS])         # fourteen rows
 | `growing_season` | Season that grows with the level | The line and the cycle, whose swing grows with the level. | The noise around them. |
 | `drifting_season` | Season that drifts | The cycle's current shape, read mostly from the latest cycles. | How each step of the cycle moves next. Uncertainty grows with every cycle ahead. |
 | `short_memory` | Short-memory shocks (MA(1)) | The level, and at the next step a part of the latest shock. | Every step after the next beyond the level; noise hides the latest shock. |
+| `two_seasons` | Two seasonal cycles | Both cycles, any number of steps ahead. | The noise around them. |
+| `outliers` | Outliers in the history | The level, read past the spikes. | The noise. The spikes pull an average up, and the steps to forecast have none. |
+| `mostly_zeros` | Mostly zeros (intermittent counts) | The average per step: how much comes, not when. | Which steps are nonzero and how big they are; the noise is the spread of the sizes. |
 
 On the damped trend, drifting season and short-memory rows the noise is
-measurement noise on top of the process; the kinds behind the rows are in
+measurement noise on top of the process; on the mostly-zero counts it is the
+spread of the nonzero sizes. The kinds behind the rows are in
 [Scenarios and references](scenarios.md).
 
 ## The score
@@ -227,6 +232,9 @@ to 0.7 points on most rows and 1.1 on the random walk with drift at low noise.
 | `growing_season` | line times a sine wave of period 12, least squares | 91.3 | 91.3 |
 | `drifting_season` | seasonal ARIMA(0,1,1) of period 12, maximum likelihood | 99.0 | 97.5 |
 | `short_memory` | MA(1), exact maximum likelihood | 98.4 | 98.8 |
+| `two_seasons` | constant + sine waves of periods 7 and 30, least squares | 95.8 | 95.8 |
+| `outliers` | median of the history | 98.3 | 98.3 |
+| `mostly_zeros` | mean of the history | 99.2 | 99.2 |
 
 Read it beside the score. 100 minus the attainable score is what the row's own
 model family loses to estimating its parameters from the history. The
@@ -258,7 +266,7 @@ still works with a warning: `Pattern(fitted=...)` as an argument, and
 far below it, gray at about half, blue close to it, glowing from 80% of it. A
 row without one is written out of 100, the answer key.
 
-The 20 values of the default grid and the 8 of `MORE_PATTERNS` are stored;
+The 20 values of the default grid and the 14 of `MORE_PATTERNS` are stored;
 `tools/attainable_table.py` recomputes them. Any other noise level, history length or horizon gets NaN, and
 the image scores those cells out of 100, unless you ask for it:
 
