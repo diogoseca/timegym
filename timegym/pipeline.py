@@ -623,7 +623,14 @@ class Pipeline:
 
     @_context_was_history()
     def predict(
-        self, history, future_index, context=None, *, inputs=None, known_ahead=None
+        self,
+        history,
+        future_index,
+        context=None,
+        *,
+        inputs=None,
+        known_ahead=None,
+        missing="raise",
     ):
         """Fit on the history and predict the supplied index, without future targets.
 
@@ -639,6 +646,9 @@ class Pipeline:
         ``known_ahead`` the columns known for the dates to forecast, such as
         ``known_ahead=["promo"]``; a model whose ``fit`` or ``predict`` has a
         parameter named ``inputs`` receives them there (see ``ForecastTask``).
+        ``missing="keep"`` lets the history keep empty cells (NaN), for a model
+        that reads them, as a case cut with ``cases_from_series(...,
+        missing="keep")`` does; by default they are refused.
 
         A target transform is refitted on this history alone and the model sees
         only the transformed history. A forecast that meets its contract is
@@ -658,6 +668,7 @@ class Pipeline:
             context=context,
             inputs=inputs,
             known_ahead=known_ahead,
+            missing=missing,
         )
         transform = None
         if self.target_transform is not None:
@@ -672,6 +683,7 @@ class Pipeline:
                 context=task.context,
                 inputs=task.inputs,
                 known_ahead=task.known_ahead,
+                missing=missing,
             )
         model = self._model(len(future_index))
         _fit_model(
@@ -908,6 +920,7 @@ class Pipeline:
                     case.task.context,
                     inputs=case.task.inputs,
                     known_ahead=case.task.known_ahead,
+                    missing=case.task.missing,
                 ),
                 settings,
                 metrics,
@@ -937,6 +950,7 @@ class Pipeline:
                         c.task.context,
                         inputs=c.task.inputs,
                         known_ahead=c.task.known_ahead,
+                        missing=c.task.missing,
                     ),
                     scenario.kind,
                     int(case_seed),

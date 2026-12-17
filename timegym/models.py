@@ -40,6 +40,18 @@ class _ConfiguredForecaster:
 
 
 # %% ../source/06_forecasting_models.ipynb #06_forecasting_model-07
+def _refuse_empty_cells(name, history):
+    """Raise, naming ``missing="keep"``, when a built-in model is given a history with empty cells."""
+    empty = int(history.isna().to_numpy().sum())
+    if empty:
+        raise ValueError(
+            f"{name} needs a value at every step of the history, and this one has {empty} empty "
+            f"{'cell' if empty == 1 else 'cells'}, as cases_from_series(..., missing=\"keep\") leaves them. Fill "
+            "them in a model of your own before fitting, using only earlier values (history.ffill()), or cut "
+            'the cases without missing="keep"'
+        )
+
+
 def _require_regular_future(history_index, future_index):
     """Step-based models require the next H observations on a regular grid."""
     if not isinstance(future_index, pd.Index) or len(future_index) == 0:
@@ -156,7 +168,8 @@ class _Baseline(_ConfiguredForecaster):
 
     @_renamed_keywords(context="history", shown_as="fit")
     def fit(self, history):
-        """Keep a copy of the history; raise when it is too short for the forecast."""
+        """Keep a copy of the history; raise when it is too short for the forecast or has empty cells."""
+        _refuse_empty_cells(type(self).__name__, history)
         self.history_ = history.copy(deep=True)
         if len(history) < self._rows_needed():
             raise ValueError("Insufficient history")
@@ -453,8 +466,9 @@ class GaussianAR1Forecaster(_ConfiguredForecaster):
     def fit(self, history):
         """Fit each target's intercept and AR(1) coefficient, and the shared innovation covariance.
 
-        Needs at least five rows of history.
+        Needs at least five rows of history, with no empty cells.
         """
+        _refuse_empty_cells(type(self).__name__, history)
         y = history.to_numpy(dtype=float)
         if len(y) < 5:
             raise ValueError("AR(1) requires at least five observations of history")
@@ -602,8 +616,9 @@ class SklearnForecaster(_ConfiguredForecaster):
         ``recursive`` needs ``window_length + 1`` rows of history; ``direct`` and
         ``multioutput`` need ``window_length + horizon``. ``inputs`` is a table
         with one row per row of the history; with columns, fitting waits for
-        ``predict`` to say which of them are known ahead.
+        ``predict`` to say which of them are known ahead. Empty cells are refused.
         """
+        _refuse_empty_cells(type(self).__name__, history)
         y = history.to_numpy(dtype=float)
         steps = 1 if self.reduction == "recursive" else self.horizon
         if len(y) < self.window_length + steps:
@@ -805,7 +820,8 @@ class _StatsForecastModel(_ConfiguredForecaster):
         return type(self)(deepcopy(self.model), self.intervals)
 
     def fit(self, history):
-        """Keep a copy of the history; the model is fitted when it forecasts."""
+        """Keep a copy of the history; the model is fitted when it forecasts. Empty cells are refused."""
+        _refuse_empty_cells(type(self.model).__name__, history)
         self.history_ = history.copy(deep=True)
         return self
 

@@ -87,6 +87,14 @@
   ETS, ARIMA, Theta, decomposition, regression on trend and season, averages
   of models, MASE scaled by the seasonal naive forecast, and the book chapter
   by chapter.
+- `cases_from_series(..., missing="keep")` keeps the empty cells (NaN) of
+  each case's history, for a model that reads a history with gaps, such as
+  a state-space ARIMA; the steps to forecast must still be measured. The
+  built-in models refuse such a history with a message that names the
+  option, and MASE and RMSSE skip the empty cells when they scale by the
+  history. `ForecastTask(..., missing="keep")` and
+  `pipeline.predict(..., missing="keep")` do the same for a task you build.
+  Without the option nothing changes.
 - `result.errors_by_step()` shows how a run's error grows with the steps
   ahead: for each step, the MAE, the RMSE, the mean error (what happened
   minus the forecast) and the error against the answer key, each with a
