@@ -652,6 +652,117 @@ class SklearnForecaster(_ConfiguredForecaster):
         )
 
 
+# %% ../source/06_forecasting_models.ipynb #models-statsforecast
+def _interval_widths(intervals):
+    """Check ``intervals``, the widths in percent of the central ranges to forecast, such as ``(80, 95)``."""
+    if isinstance(intervals, (str, bytes)) or not isinstance(intervals, Sequence):
+        raise TypeError(
+            "intervals must be a sequence of widths in percent, such as (80, 95)"
+        )
+    widths = tuple(intervals)
+    if not all(
+        isinstance(width, (int, float, np.integer, np.floating))
+        and not isinstance(width, bool)
+        and 0 < width < 100
+        for width in widths
+    ) or len(set(widths)) != len(widths):
+        raise ValueError(
+            "intervals must be different widths in percent, each between 0 and 100, such as (80, 95)"
+        )
+    return tuple(sorted(widths))
+
+
+def _range_levels(widths):
+    """The quantile levels of central ranges of ``widths`` percent, lowest first: (80, 95) gives 0.025, 0.1, 0.9, 0.975."""
+    lower = [(100 - width) / 200 for width in sorted(widths, reverse=True)]
+    return tuple(lower + [1 - level for level in reversed(lower)])
+
+
+def _is_statsforecast_model(model):
+    """Whether ``model`` is a model object from the StatsForecast library, such as ``AutoETS(season_length=12)``.
+
+    Read from the module its class comes from, so StatsForecast is never imported here.
+    """
+    module = getattr(type(model), "__module__", None) or ""
+    return (
+        not inspect.isclass(model)
+        and module.split(".")[0] == "statsforecast"
+        and callable(getattr(model, "forecast", None))
+    )
+
+
+class _StatsForecastModel(_ConfiguredForecaster):
+    """A StatsForecast model, such as ``AutoETS(season_length=12)``, with TimeGym's ``fit`` and ``predict``.
+
+    ``fit`` keeps the history. ``predict`` calls the model's ``forecast(y, h, level)`` on a copy of the
+    model, once per series, which fits and forecasts in one call. The mean is the point forecast and the
+    central ranges at ``intervals`` (80% and 95%) are its quantiles. A model that gives no ranges unless it
+    is built for them, such as ``CrostonClassic``, returns its mean alone.
+    """
+
+    def __init__(self, model, intervals=(80, 95)):
+        self.model, self.intervals = model, _interval_widths(intervals)
+
+    def params(self) -> dict:
+        """Return the constructor arguments that ``clone_unfitted`` rebuilds from."""
+        return {"model": self.model, "intervals": self.intervals}
+
+    def clone_unfitted(self):
+        """Return an unfitted wrapper around a copy of the model."""
+        return type(self)(deepcopy(self.model), self.intervals)
+
+    def fit(self, history):
+        """Keep a copy of the history; the model is fitted when it forecasts."""
+        self.history_ = history.copy(deep=True)
+        return self
+
+    def _forecast(self, y, h):
+        if not self.intervals:
+            return deepcopy(self.model).forecast(y=y, h=h)
+        try:
+            return deepcopy(self.model).forecast(y=y, h=h, level=list(self.intervals))
+        except Exception:
+            # Built without prediction_intervals, some models refuse to give ranges: forecast the mean alone.
+            return deepcopy(self.model).forecast(y=y, h=h)
+
+    def predict(self, future_index):
+        """Return the mean of each series, and its central ranges when the model gives them."""
+        _require_regular_future(self.history_.index, future_index)
+        h = len(future_index)
+        outputs = [
+            self._forecast(self.history_[name].to_numpy(dtype=float), h)
+            for name in self.history_.columns
+        ]
+        point = np.column_stack(
+            [np.asarray(output["mean"], dtype=float) for output in outputs]
+        )
+        keys = [f"lo-{width}" for width in reversed(self.intervals)] + [
+            f"hi-{width}" for width in self.intervals
+        ]
+        if not self.intervals or not all(
+            key in output for output in outputs for key in keys
+        ):
+            return Forecast(
+                index=future_index.copy(),
+                point=point,
+                target_names=tuple(self.history_.columns),
+            )
+        quantiles = np.stack(
+            [
+                np.column_stack([np.asarray(output[key], dtype=float) for key in keys])
+                for output in outputs
+            ],
+            axis=1,
+        )
+        return Forecast(
+            index=future_index.copy(),
+            point=point,
+            quantiles=quantiles,
+            levels=_range_levels(self.intervals),
+            target_names=tuple(self.history_.columns),
+        )
+
+
 # %% ../source/06_forecasting_models.ipynb #06_forecasting_model-15
 def fresh_model(model):
     """Return a fresh copy of a model for one case, never the caller's object.
@@ -688,8 +799,13 @@ def _is_maker(model):
 
 
 def _fresh_from(model):
-    """A fresh, unfitted model for one case: a copy of a model, or a new one from a class or a function."""
-    return model() if _is_maker(model) else fresh_model(model)
+    """A fresh, unfitted model for one case: a copy of a model, or a new one from a class or a function.
+
+    A StatsForecast model, such as ``AutoETS(season_length=12)``, comes back wrapped so that it takes
+    ``fit(history)`` and ``predict(future_index)`` like any other model.
+    """
+    fresh = model() if _is_maker(model) else fresh_model(model)
+    return _StatsForecastModel(fresh) if _is_statsforecast_model(fresh) else fresh
 
 
 def _steps_name(model):

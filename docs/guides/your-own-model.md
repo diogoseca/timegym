@@ -56,6 +56,14 @@ and `reduction="multioutput"` one regressor for all steps;
 [Reductions tutorial](../../tutorials/05_reductions.ipynb) shows when it
 matters.
 
+## A model from StatsForecast, statsmodels or sktime
+
+A StatsForecast model, such as `AutoETS(season_length=12)`, `AutoARIMA` or
+`AutoTheta`, goes into `Pipeline` as it is, with its 80% and 95% prediction
+intervals. A model from statsmodels, sktime or Darts takes a short class
+around it. [Classic forecasting methods](classic-methods.md) shows each, and
+how the methods of Hyndman and Athanasopoulos' textbook are tested.
+
 ## A class of your own
 
 A model is any object with two methods. `fit(history)` gets the series so far:

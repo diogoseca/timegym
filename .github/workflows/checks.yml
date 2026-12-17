@@ -70,6 +70,22 @@ jobs:
             requirements-study.txt
       - run: python -m pip install -e '.[dev]' 'numpy==1.26.4' 'pandas==2.2.3' 'scipy==1.11.4' 'scikit-learn==1.4.2' 'matplotlib==3.8.4'
       - run: python -m pytest
+  other-libraries:
+    # Models from forecasting libraries TimeGym does not install, and the guide that uses them.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements-study.txt
+      - run: python -m pip install -e '.[dev]' 'statsforecast>=2,<3' 'statsmodels>=0.14' 'sktime>=1'
+      - run: python -m pytest -q tests/test_other_libraries.py tests/test_guides_examples.py
   installed-wheel:
     runs-on: ${{ matrix.os }}
     strategy:

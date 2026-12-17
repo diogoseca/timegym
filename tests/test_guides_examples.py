@@ -6,6 +6,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = sorted((ROOT / "docs" / "guides").glob("*.md"))
+# Pages whose examples use libraries TimeGym does not install: the other-libraries job in CI installs them.
+NEEDS = {"classic-methods": ("statsforecast", "statsmodels", "sktime")}
 
 
 def python_blocks(page):
@@ -15,6 +17,8 @@ def python_blocks(page):
 @pytest.mark.parametrize("page", GUIDES, ids=lambda page: page.stem)
 def test_guide_examples_run(page, tmp_path, monkeypatch):
     pytest.importorskip("sklearn")
+    for module in NEEDS.get(page.stem, ()):
+        pytest.importorskip(module)
     monkeypatch.chdir(tmp_path)  # examples that save a file write it here
     import matplotlib
 

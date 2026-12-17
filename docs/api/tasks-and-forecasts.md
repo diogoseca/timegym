@@ -230,7 +230,7 @@ A model asks for the inputs by name, as for the context, in any order with
 it: a `fit` with a parameter named `inputs` gets every column on the history's
 dates, and a `predict` with one gets the known-ahead columns on the dates to
 forecast. A case with no inputs hands a table with the dates and no columns.
-Any other model is called as before. The baselines ignore inputs; the
+Any other model is called as before. The baselines and StatsForecast models ignore inputs; the
 scikit-learn route adds the known-ahead values at the step it forecasts, so
 `Pipeline(Ridge(), window_length=7)` misses these cases by 2.3 on average,
 against 5.0 without the plan.
