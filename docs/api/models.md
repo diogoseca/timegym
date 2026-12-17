@@ -55,7 +55,11 @@ whole horizon vector, wrapping the final step in `MultiOutputRegressor` when it
 lacks native multioutput support. `direct` and `multioutput` need a positive
 integer `horizon`, forecast at most that many steps, and need at least
 `window_length + horizon` rows of history; `recursive` needs `window_length + 1`.
-All three return point outputs only. `steps` must end in an sklearn regressor. Before each case a pipeline copies
+All three return point outputs only. Given a case's
+[inputs](tasks-and-forecasts.md#inputs), each window also holds the known-ahead
+values at the step it forecasts (every step of the horizon for `multioutput`);
+columns known only up to the origin are left out, and the baselines ignore
+inputs. `steps` must end in an sklearn regressor. Before each case a pipeline copies
 the model with `clone_unfitted()` for native instances, sklearn's configuration clone for
 estimators, and otherwise a deep copy, so a plain class with `fit` and
 `predict` can be passed as an instance; the original is never fitted. A

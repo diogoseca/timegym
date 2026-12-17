@@ -309,6 +309,8 @@ LLMS_FULL_LIMIT = 400_000
 # The classic methods guide maps a textbook's chapters to TimeGym: a page to look things up in.
 # How to pass a StatsForecast model is in "Your own model" and "Models and reductions".
 LLMS_FULL_LEAVE_OUT += ("docs/guides/classic-methods.md",)
+# The API reference is a table of names pointing to the API pages, which llms-full.txt holds in full.
+LLMS_FULL_LEAVE_OUT += ("docs/reference.md",)
 
 
 # ---------------------------------------------------------------------------
