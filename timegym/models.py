@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from copy import deepcopy
 import inspect
+from statistics import NormalDist
 from ._internal import (
     positive_int,
     nonnegative_int,
@@ -122,8 +123,19 @@ class _Baseline(_ConfiguredForecaster):
 
     A single observation permits any increasing future index after the
     history; its spacing cannot be verified. Longer histories require a
-    regular grid.
+    regular grid. A baseline with ``intervals`` also returns the central
+    prediction intervals of those widths, in percent, as quantiles.
     """
+
+    intervals = None  # points only, unless a benchmark is asked for intervals
+
+    def _set_intervals(self, intervals):
+        widths = None if intervals is None else _interval_widths(intervals)
+        self.intervals = widths or None  # () asks for none
+
+    def _interval_params(self):
+        """``intervals`` among the settings only when it is set, so a model without it is named as before."""
+        return {} if self.intervals is None else {"intervals": self.intervals}
 
     def params(self) -> dict:
         """Return the constructor arguments that ``clone_unfitted`` rebuilds from: none."""
@@ -133,12 +145,26 @@ class _Baseline(_ConfiguredForecaster):
         """The fewest rows of history the rule can forecast from."""
         return 1
 
+    def _rows_for_intervals(self):
+        """The fewest rows of history that leave one error to estimate the intervals' spread from."""
+        return self._rows_needed() + 1
+
+    @staticmethod
+    def _residual_sd(errors, parameters=0):
+        """The book's equation 5.1: the root of the summed squared errors over their count less ``parameters``."""
+        return np.sqrt(np.sum(errors**2, axis=0) / (len(errors) - parameters))
+
     @_renamed_keywords(context="history", shown_as="fit")
     def fit(self, history):
         """Keep a copy of the history; raise when it is too short for the forecast."""
         self.history_ = history.copy(deep=True)
         if len(history) < self._rows_needed():
             raise ValueError("Insufficient history")
+        if self.intervals is not None and len(history) < self._rows_for_intervals():
+            raise ValueError(
+                f"{type(self).__name__} needs at least {self._rows_for_intervals()} rows of history "
+                f"to estimate its intervals; it has {len(history)}"
+            )
         return self
 
     @property
@@ -152,12 +178,24 @@ class _Baseline(_ConfiguredForecaster):
         return self.history_
 
     def predict(self, future_index):
-        """Return a point forecast for labels that continue the history's grid."""
+        """Return a point forecast for labels that continue the history's grid, and the intervals if asked for."""
         _require_regular_future(self.history_.index, future_index)
-        point = self._point(self.history_.to_numpy(dtype=float), len(future_index))
+        y, h = self.history_.to_numpy(dtype=float), len(future_index)
+        point = self._point(y, h)
+        if self.intervals is None:
+            return Forecast(
+                index=future_index.copy(),
+                point=point,
+                target_names=tuple(self.history_.columns),
+            )
+        levels = _range_levels(self.intervals)
+        normal = np.array([NormalDist().inv_cdf(level) for level in levels])
+        quantiles = point[:, :, None] + self._spread(y, h)[:, :, None] * normal
         return Forecast(
             index=future_index.copy(),
             point=point,
+            quantiles=quantiles,
+            levels=levels,
             target_names=tuple(self.history_.columns),
         )
 
@@ -167,11 +205,26 @@ class MeanForecaster(_Baseline):
 
     The best of the baselines on noise around a constant level, since the
     average cancels most of the noise, and far off on a series that trends or
-    wanders.
+    wanders. ``intervals=(80, 95)`` adds those prediction intervals: the
+    standard deviation of the history around its mean, times
+    ``sqrt(1 + 1/T)`` for ``T`` rows, at every step.
     """
+
+    def __init__(self, intervals=None):
+        self._set_intervals(intervals)
+
+    def params(self) -> dict:
+        """Return the constructor arguments that ``clone_unfitted`` rebuilds from: ``intervals``, when set."""
+        return self._interval_params()
 
     def _point(self, y, h):
         return np.tile(y.mean(axis=0), (h, 1))
+
+    def _spread(self, y, h):
+        sd = self._residual_sd(y - y.mean(axis=0), parameters=1) * np.sqrt(
+            1 + 1 / len(y)
+        )
+        return np.tile(sd, (h, 1))
 
 
 class _Seasonal(_Baseline):
@@ -193,11 +246,27 @@ class SeasonalLastValueForecaster(_Seasonal):
 
     The textbook seasonal naive forecast. ``period`` is the length of the
     cycle in steps, such as 12 for monthly data with a yearly cycle; the
-    history must hold at least one whole cycle.
+    history must hold at least one whole cycle. ``intervals=(80, 95)`` adds
+    those prediction intervals: the standard deviation of the changes from
+    one cycle to the next, times ``sqrt(k + 1)`` at a step with ``k`` whole
+    cycles before it. Then the history needs one row more than a cycle.
     """
+
+    def __init__(self, period, intervals=None):
+        super().__init__(period)
+        self._set_intervals(intervals)
+
+    def params(self) -> dict:
+        """Return the constructor arguments that ``clone_unfitted`` rebuilds from: the period, and ``intervals`` when set."""
+        return {"period": self.period, **self._interval_params()}
 
     def _point(self, y, h):
         return y[-self.period :][np.arange(h) % self.period]
+
+    def _spread(self, y, h):
+        sd = self._residual_sd(y[self.period :] - y[: -self.period])
+        cycles = np.arange(h) // self.period  # whole cycles before each step
+        return np.sqrt(cycles + 1)[:, None] * sd
 
 
 class SeasonalMeanForecaster(_Seasonal):
@@ -220,14 +289,30 @@ class DriftForecaster(_Baseline):
 
     Each step ahead adds the average change per step over the history to the
     last value, as a random walk with drift would on average. Needs at least
-    two rows of history.
+    two rows of history. ``intervals=(80, 95)`` adds those prediction
+    intervals: the standard deviation of the changes around their average,
+    times ``sqrt(h * (1 + h / (T - 1)))`` at ``h`` steps ahead of ``T`` rows.
+    Then the history needs three rows.
     """
+
+    def __init__(self, intervals=None):
+        self._set_intervals(intervals)
+
+    def params(self) -> dict:
+        """Return the constructor arguments that ``clone_unfitted`` rebuilds from: ``intervals``, when set."""
+        return self._interval_params()
 
     def _rows_needed(self):
         return 2
 
     def _point(self, y, h):
         return y[-1] + np.arange(1, h + 1)[:, None] * (y[-1] - y[0]) / (len(y) - 1)
+
+    def _spread(self, y, h):
+        changes = np.diff(y, axis=0)
+        sd = self._residual_sd(changes - changes.mean(axis=0), parameters=1)
+        steps = np.arange(1, h + 1)
+        return np.sqrt(steps * (1 + steps / (len(y) - 1)))[:, None] * sd
 
 
 # %% ../source/06_forecasting_models.ipynb #models-naive
@@ -314,22 +399,30 @@ def _naive_without_warning(strategy="last", period=1, cls=NaiveForecaster):
 class LastValueForecaster(NaiveForecaster):
     """Repeat each series' last observed value at every future step: the naive forecast.
 
-    The best forecast of a random walk. It has no settings, so reports and
-    scorecards name it ``LastValueForecaster``.
+    The best forecast of a random walk. Without settings, reports and
+    scorecards name it ``LastValueForecaster``. ``intervals=(80, 95)`` adds
+    those prediction intervals: the standard deviation of the one-step
+    changes over the history, times the square root of the steps ahead.
     """
 
-    def __init__(self):
+    def __init__(self, intervals=None):
         self._configure("last", 1)
+        self._set_intervals(intervals)
 
     def params(self) -> dict:
-        """No settings: ``clone_unfitted`` rebuilds a plain ``LastValueForecaster()``."""
-        return {}
+        """Return the constructor arguments that ``clone_unfitted`` rebuilds from: ``intervals``, when set."""
+        return self._interval_params()
 
     def _rows_needed(self):
         return 1
 
     def _point(self, y, h):
         return np.tile(y[-1], (h, 1))
+
+    def _spread(self, y, h):
+        return np.sqrt(np.arange(1, h + 1))[:, None] * self._residual_sd(
+            np.diff(y, axis=0)
+        )
 
 
 # %% ../source/06_forecasting_models.ipynb #06_forecasting_model-11

@@ -30,9 +30,36 @@ from timegym import DriftForecaster, Pipeline
 Pipeline(DriftForecaster()).run(["trend"], instances=2).assert_passed()
 ```
 
-They give point forecasts only. For their prediction intervals, use the same
-four methods from StatsForecast (`HistoricAverage`, `Naive`, `SeasonalNaive`
-and `RandomWalkWithDrift`), as the next section shows.
+Add `intervals=(80, 95)` to any of the four for the book's prediction
+intervals (section 5.5, Table 5.2), returned as quantiles:
+
+```python
+from timegym import LastValueForecaster
+
+book = Pipeline(LastValueForecaster(intervals=(80, 95)))
+run = book.run(["random_walk"], instances=4, keep_data=True)
+print(run.coverage(by=["pattern", "noise"]))
+```
+
+Each formula assumes the benchmark's own model: noise around a fixed mean for
+the mean, a random walk for the last value and drift, and a season that
+wanders like a random walk for the seasonal last value. Where that holds, the
+80% interval holds about 80% of what happens. TimeGym's rows are another
+matter, and the difference is worth knowing. With 30 series per cell, the 80%
+interval held:
+
+| Benchmark | Row | Low noise | High noise |
+| --- | --- | --- | --- |
+| `MeanForecaster(intervals=(80,))` | Pure noise | 81% | 81% |
+| `LastValueForecaster(intervals=(80,))` | Random walk | 92% | 99% |
+| `DriftForecaster(intervals=(80,))` | Random walk with drift | 92% | 99% |
+| `SeasonalLastValueForecaster(12, intervals=(80,))` | Repeating seasonal cycle | 86% | 86% |
+
+The random-walk rows add measurement noise on top of the walk, which makes
+the one-step changes look larger than the walk's own steps, and the formula
+widens them with every step ahead: too wide, more so at high noise. The
+seasonal row repeats a fixed cycle, so its errors do not grow by whole cycles
+as the formula assumes.
 
 ## StatsForecast models go in as they are
 

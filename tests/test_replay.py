@@ -177,10 +177,15 @@ def test_pipeline_reduction_and_naive_strategy_errors_name_the_supported_options
 
 @pytest.mark.parametrize('model', [SeasonalLastValueForecaster(period=3), LastValueForecaster(), MeanForecaster(),
                                     SeasonalMeanForecaster(period=4), DriftForecaster(),
-                                    GaussianAR1Forecaster(n_samples=16, seed=13, levels=(.2, .8))])
+                                    GaussianAR1Forecaster(n_samples=16, seed=13, levels=(.2, .8)),
+                                    SeasonalLastValueForecaster(period=3, intervals=(80, 95)),
+                                    LastValueForecaster(intervals=(50,)), MeanForecaster(intervals=(95,)),
+                                    DriftForecaster(intervals=(80, 95))])
 def test_builtin_params_cover_constructor_clone_and_replay(model):
     import inspect
-    assert set(model.params()) == set(inspect.signature(type(model)).parameters)
+    # A benchmark's intervals are among its settings only when set, so a model without them is named as before.
+    unset = {'intervals'} if getattr(model, 'intervals', 'none') is None else set()
+    assert set(model.params()) == set(inspect.signature(type(model)).parameters) - unset
     case = Scenario('ar1', history_length=24, horizon=3).generate()
     model.fit(case.task.history)
     clone = model.clone_unfitted()

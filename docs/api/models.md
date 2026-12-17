@@ -27,6 +27,28 @@ more rows of history, built-in step models require a regular index and
 immediately following consecutive future labels. With one row, these five
 can only require increasing future labels after the history.
 
+The four that are the textbook benchmarks, `MeanForecaster`,
+`LastValueForecaster`, `SeasonalLastValueForecaster` and `DriftForecaster`,
+take `intervals=(80, 95)`: central prediction intervals of those widths, in
+percent, returned as quantiles (0.025, 0.1, 0.9 and 0.975 for 80 and 95). They
+follow Hyndman and Athanasopoulos, *Forecasting: Principles and Practice*,
+section 5.5: a normal distribution around the point forecast. Its standard
+deviation starts from `s`, the root of the summed squared one-step errors over
+the history divided by their count less the parameters estimated (the book's
+equation 5.1). The errors are the values around their mean (one parameter)
+for the mean, the one-step changes for the last value, the changes over one
+cycle for the seasonal last value, and the one-step changes around their
+average (one parameter) for drift. At `h` steps ahead of `T` rows it is
+`s * sqrt(1 + 1/T)` for the mean, `s * sqrt(h)` for the last value,
+`s * sqrt(k + 1)` for the seasonal last value, with `k` whole cycles before
+the step, and `s * sqrt(h * (1 + h / (T - 1)))` for drift. Each formula
+assumes the benchmark's own model with uncorrelated normal errors. On another
+series, such as a random walk observed with noise, the intervals are too wide
+or too narrow, and `result.coverage()` shows which. With intervals the
+history needs one row more than the point forecast alone. Without
+`intervals` the forecasts, and the names in reports, are as before;
+`SeasonalMeanForecaster` and `NaiveForecaster` give no intervals.
+
 `NaiveForecaster(strategy="last", period=1)` is the older spelling of the five,
 chosen by `strategy` (`"last"`, `"mean"`, `"seasonal"`, `"seasonal_mean"` or
 `"drift"`). It makes the same forecasts as the class for its strategy and still

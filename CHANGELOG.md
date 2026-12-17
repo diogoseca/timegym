@@ -74,6 +74,14 @@
   StatsForecast. Before, every case failed with an `AttributeError`.
 - A model from sktime or Darts is refused when the pipeline is made, with a
   message that says how to wrap it, instead of failing every case.
+- The four textbook benchmarks, `MeanForecaster`, `LastValueForecaster`,
+  `SeasonalLastValueForecaster` and `DriftForecaster`, give prediction
+  intervals when asked: `intervals=(80, 95)` returns the 80% and 95%
+  intervals of Hyndman and Athanasopoulos' formulas (*Forecasting:
+  Principles and Practice*, section 5.5) as quantiles, so a model's
+  intervals have simple ones to beat. Without `intervals` nothing changes,
+  and reports name the models as before; a report's configuration keeps the
+  setting, so replay rebuilds it.
 - A guide, [Classic forecasting methods](https://diogoseca.github.io/timegym/docs/guides/classic-methods/),
   tests the methods of Hyndman and Athanasopoulos' textbook: the benchmarks,
   ETS, ARIMA, Theta, decomposition, regression on trend and season, averages
