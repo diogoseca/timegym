@@ -158,8 +158,8 @@ By default the run drops the series, answer keys and forecasts once every
 case is measured, so a large run stays small in memory: `history`,
 `future_index`, `observed`, `reference`, `forecast` and `case` are then
 `None`, while `metrics`, `diagnostics` and `manifest` stay, and
-`result.kept_data` is `False`. The report, the scorecard (with its picture)
-and `result.plot_errors()` work either way. `keep_data=True` keeps them for
+`result.kept_data` is `False`. The report, the scorecard (with its picture),
+`result.plot_errors()` and `result.errors_by_step()` work either way. `keep_data=True` keeps them for
 `result.plot_forecasts()`, `result.calibration()`, `result.coverage()` and
 your own reading. This in-memory object keeps arrays separate from the portable report
 schema.

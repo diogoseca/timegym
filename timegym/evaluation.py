@@ -373,6 +373,19 @@ class ForecastRun:
             self, by=by, cluster=cluster, interval_level=interval_level, seed=seed
         )
 
+    def errors_by_step(self, *, by=None, cluster=None, interval_level=0.95, seed=0):
+        """How this run's point forecasts miss at each step ahead, with intervals; returns an ErrorsByStep.
+
+        ``result.errors_by_step()`` is ``timegym.diagnostics.errors_by_step(result)``:
+        the MAE, RMSE, mean error and error against the answer key at each step.
+        It needs no ``keep_data=True``.
+        """
+        from timegym.diagnostics import errors_by_step
+
+        return errors_by_step(
+            self, by=by, cluster=cluster, interval_level=interval_level, seed=seed
+        )
+
     def save(self, path):
         """Write the run's report to a JSON file at ``path`` and return ``path``; series stay out of it.
 

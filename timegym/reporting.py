@@ -6,6 +6,7 @@ from ._internal import _json_safe, nonnegative_int, _warn_deprecated
 from enum import Enum
 import json
 from pathlib import Path
+import re
 from collections import Counter
 import math
 import numpy as np
@@ -502,6 +503,22 @@ def _case_names(cases, metadata):
     return names
 
 
+# A list of plain numbers, such as a case's errors at each step, takes one line in a saved report, not one line a
+# number. A JSON string never holds a line break, so only the layout changes.
+_NUMBER = r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?"
+_NUMBER_LIST = re.compile(rf"\[\n\s+({_NUMBER}(?:,\n\s+{_NUMBER})*)\n\s*\]")
+
+
+def _number_lists_on_one_line(text):
+    """JSON text from ``json.dumps(..., indent=2)`` with each list of plain numbers on one line."""
+    return _NUMBER_LIST.sub(
+        lambda found: "["
+        + ", ".join(value.strip() for value in found.group(1).split(",\n"))
+        + "]",
+        text,
+    )
+
+
 @dataclass
 class TestReport:
     """Diagnostics and metrics for every case of one run, with run metadata.
@@ -602,8 +619,8 @@ class TestReport:
         ``to_json(path)``, the old way to write the file, still writes it,
         returns the text and warns.
         """
-        serialized = json.dumps(
-            self.to_dict(), indent=2, sort_keys=True, allow_nan=False
+        serialized = _number_lists_on_one_line(
+            json.dumps(self.to_dict(), indent=2, sort_keys=True, allow_nan=False)
         )
         if path is not None:
             _warn_deprecated(
@@ -814,6 +831,14 @@ class TestReport:
             alpha=alpha,
             higher_is_better=higher_is_better,
             seed=seed,
+        )
+
+    def errors_by_step(self, *, by=None, cluster=None, interval_level=0.95, seed=0):
+        """How this report's point forecasts miss at each step ahead; ``timegym.diagnostics.errors_by_step(report)``."""
+        from timegym.diagnostics import errors_by_step
+
+        return errors_by_step(
+            self, by=by, cluster=cluster, interval_level=interval_level, seed=seed
         )
 
     def replay_case(self, case_index=0):
