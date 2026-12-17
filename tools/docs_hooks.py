@@ -312,6 +312,8 @@ LLMS_FULL_LEAVE_OUT += ("docs/guides/classic-methods.md",)
 # The page on composed and joint processes is a reference for four further kinds of series, read when one is
 # used; the scenarios page and "Extend TimeGym" cover the kinds every run draws.
 LLMS_FULL_LEAVE_OUT += ("docs/api/processes.md",)
+# The API reference is a table of names pointing to the API pages, which llms-full.txt holds in full.
+LLMS_FULL_LEAVE_OUT += ("docs/reference.md",)
 
 
 # ---------------------------------------------------------------------------

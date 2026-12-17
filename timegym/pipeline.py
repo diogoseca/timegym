@@ -467,8 +467,10 @@ class Pipeline:
     ``inputs`` receives each case's inputs, values that change from step to
     step: ``fit`` every column on the history's dates, ``predict`` the
     known-ahead ones on the dates to forecast. Any other model is called as
-    before, even with a second argument for something else; the built-in
-    models are, and ignore both.
+    before, even with a second argument for something else. The built-in
+    baselines and StatsForecast models ignore both; the scikit-learn route
+    ignores the context and adds the known-ahead inputs at the step it
+    forecasts (see ``SklearnForecaster``).
 
     ``name`` names the model wherever a run shows it: ``Pipeline(model,
     name="Forest")`` titles the scorecard "Forest", heads the run's plots,

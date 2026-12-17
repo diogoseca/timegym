@@ -56,6 +56,16 @@
   return them, for the forecaster and its `attainable_by` model. The
   examples on station riders and electricity demand now hand the model the
   weather and the holidays this way.
+- The scikit-learn route uses known-ahead inputs: each lag window also holds
+  their values at the step it forecasts, in all three reductions (at the
+  next step for `recursive`, at each step for `direct`, at every step of the
+  horizon for `multioutput`). On the promotion example in the docs,
+  `Pipeline(Ridge(), window_length=7)` misses by 2.3 on average with the plan
+  and 5.0 without. Inputs known only up to the origin are left out, the
+  baselines ignore inputs, and on cases without known-ahead inputs every
+  forecast is as before. `SklearnForecaster.fit` and `predict` take
+  `inputs`; with them, fitting waits for `predict`, which says which columns
+  are known ahead.
 - A StatsForecast model, such as `AutoETS(season_length=12)`, `AutoARIMA`
   or `AutoTheta`, goes into `Pipeline` as it is. Its mean is the point
   forecast and its 80% and 95% prediction intervals become quantiles, so a

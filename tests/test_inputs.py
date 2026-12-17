@@ -10,8 +10,10 @@ import pytest
 
 from timegym import (
     Case,
+    DriftForecaster,
     ForecastTask,
     LastValueForecaster,
+    MeanForecaster,
     Pattern,
     Pipeline,
     SeasonalMeanForecaster,
@@ -20,6 +22,7 @@ from timegym import (
 )
 from timegym.checks import check_shift_equivariance
 from timegym.diagnostics import evaluate_forecast
+from timegym.models import SklearnForecaster
 from timegym.target import DifferenceTransform
 
 DAYS = pd.date_range("2024-01-01", periods=180, freq="D")
@@ -363,15 +366,62 @@ def test_the_shift_check_hands_both_forecasts_the_same_inputs(calls):
     assert len(calls) == 2 and calls[0] == calls[1] == table["promo"].iloc[90:104].sum()
 
 
-def test_built_in_models_ignore_the_inputs():
-    from sklearn.linear_model import Ridge
-
+def test_the_baselines_ignore_the_inputs():
     sales, table = shop()
     history, future = sales.iloc[:90], DAYS[90:104]
-    for model in (LastValueForecaster(), SeasonalMeanForecaster(period=7), [Ridge()]):
+    for model in (LastValueForecaster(), SeasonalMeanForecaster(period=7), MeanForecaster(), DriftForecaster()):
         plain = Pipeline(model).predict(history, future)
         handed = Pipeline(model).predict(history, future, inputs=table, known_ahead=["promo"])
         np.testing.assert_array_equal(plain.point, handed.point)
+
+
+@pytest.mark.parametrize("reduction", ["recursive", "direct", "multioutput"])
+def test_the_scikit_learn_route_reads_the_plan_at_the_step_it_forecasts(reduction):
+    from sklearn.linear_model import Ridge
+
+    sales, table = shop()
+    origins = [90, 120, 150]
+    plain = cases_from_series(sales, origins, horizon=14, name="sales")
+    told = cases_from_series(sales, origins, horizon=14, name="sales", inputs=table, known_ahead=["promo"])
+    measured = cases_from_series(sales, origins, horizon=14, name="sales", inputs=table)  # nothing known ahead
+    pipeline = Pipeline(Ridge(), window_length=7, reduction=reduction)
+    without = pipeline.run(cases=plain).metrics["mae"]
+    pd.testing.assert_series_equal(pipeline.run(cases=measured).metrics["mae"], without)  # measured ones left out
+    with_plan = pipeline.run(cases=told).metrics["mae"]
+    assert with_plan.mean() < 0.55 * without.mean()  # about 2.3 against 4.9 on these cases
+
+
+@pytest.mark.parametrize("reduction", ["recursive", "direct", "multioutput"])
+def test_a_series_made_by_its_inputs_is_forecast_exactly(reduction):
+    from sklearn.linear_model import LinearRegression
+
+    rng = np.random.default_rng(5)
+    planned, measured = rng.random(120) < 0.3, rng.normal(size=120)
+    inputs = pd.DataFrame({"planned": planned, "measured": measured})
+    values = pd.DataFrame({"y": 1 + 3 * planned})  # a misread step would put the plan on the wrong day
+    model = SklearnForecaster([LinearRegression()], window_length=2, reduction=reduction, horizon=10)
+    model.fit(values.iloc[:110], inputs.iloc[:110])
+    forecast = model.predict(pd.RangeIndex(110, 120), inputs.iloc[110:][["planned"]])
+    np.testing.assert_allclose(forecast.point[:, 0], values["y"].iloc[110:], atol=1e-8)
+
+
+def test_the_scikit_learn_route_says_what_it_was_not_handed():
+    from sklearn.linear_model import Ridge
+
+    sales, table = shop()
+    history, plan = sales.iloc[:90].to_frame(), table.astype(float)
+    future = DAYS[90:104]
+    with pytest.raises(ValueError, match=r"predict was handed inputs \['promo'\] that fit was not"):
+        SklearnForecaster([Ridge()], window_length=7).fit(history).predict(future, plan.iloc[90:104][["promo"]])
+    with pytest.raises(ValueError, match="inputs has 89 rows for 90 rows of history"):
+        SklearnForecaster([Ridge()], window_length=7).fit(history, plan.iloc[:89])
+    model = SklearnForecaster([Ridge()], window_length=7).fit(history, plan.iloc[:90])
+    with pytest.raises(ValueError, match="inputs has 13 rows for 14 labels to forecast"):
+        model.predict(future, plan.iloc[90:103][["promo"]])
+    several = SklearnForecaster([Ridge()], window_length=7, reduction="multioutput", horizon=14).fit(history, plan.iloc[:90])
+    with pytest.raises(ValueError, match="the multioutput reduction forecasts all 14 steps at once"):
+        several.predict(future[:7], plan.iloc[90:97][["promo"]])
+    assert np.isfinite(several.predict(future[:7]).point).all()  # without inputs, fewer steps are fine
 
 
 def test_a_task_pickled_before_inputs_existed_still_runs():
