@@ -55,8 +55,35 @@ process, so the answer key comes from an exact Kalman filter.
 horizon=24)` returns one `GridCell(pattern, title, noise, noise_sd, scenario,
 definition)` per pattern and noise level, rows first. Each `scenario` is an
 ordinary `Scenario` that can also be passed to `pipeline.run`, and `definition` is the `Pattern` the row comes from.
-`patterns` takes keys of `PATTERNS` and Patterns of your own
+`patterns` takes keys of `PATTERNS` and `MORE_PATTERNS` and Patterns of your own
 ([Your own kind of series](#your-own-kind-of-series)).
+
+## More rows by name
+
+`MORE_PATTERNS` holds rows for what exponential smoothing and ARIMA models are
+built to tell apart (Hyndman and Athanasopoulos, *Forecasting: Principles and
+Practice*, 3rd ed., sections 8.2, 8.3, 9.4 and 9.9). They are not on the
+default card, so no score, total or saved baseline moves; ask for them by key,
+alone or beside the ten:
+
+```python
+from timegym import MORE_PATTERNS, PATTERNS, Pipeline
+
+Pipeline(model).run(MORE_PATTERNS)                       # the four rows
+Pipeline(model).run(["damped_trend", "short_memory"])    # two of them
+Pipeline(model).run([*PATTERNS, *MORE_PATTERNS])         # fourteen rows
+```
+
+| Key | Title | What can be predicted | What cannot, by design |
+| --- | --- | --- | --- |
+| `damped_trend` | Damped trend: the trend fades | Where the series is heading now, and that the push fades: the best forecast bends to a flat line. | New pushes. Uncertainty grows with the horizon; noise hides the current slope. |
+| `growing_season` | Season that grows with the level | The line and the cycle, whose swing grows with the level. | The noise around them. |
+| `drifting_season` | Season that drifts | The cycle's current shape, read mostly from the latest cycles. | How each step of the cycle moves next. Uncertainty grows with every cycle ahead. |
+| `short_memory` | Short-memory shocks (MA(1)) | The level, and at the next step a part of the latest shock. | Every step after the next beyond the level; noise hides the latest shock. |
+
+On the damped trend, drifting season and short-memory rows the noise is
+measurement noise on top of the process; the kinds behind the rows are in
+[Scenarios and references](scenarios.md).
 
 ## The score
 
@@ -196,6 +223,10 @@ to 0.7 points on most rows and 1.1 on the random walk with drift at low noise.
 | `cycles` | AR(2) + measurement noise, maximum likelihood | 92.6 | 92.9 |
 | `random_walk` | random walk + measurement noise, maximum likelihood | 99.8 | 98.9 |
 | `random_walk_drift` | random walk with drift + measurement noise, maximum likelihood | 87.3 | 90.2 |
+| `damped_trend` | damped Holt's method, its weights by least squares, damping between 0.8 and 0.98 | 89.9 | 86.0 |
+| `growing_season` | line times a sine wave of period 12, least squares | 91.3 | 91.3 |
+| `drifting_season` | seasonal ARIMA(0,1,1) of period 12, maximum likelihood | 99.0 | 97.5 |
+| `short_memory` | MA(1), exact maximum likelihood | 98.4 | 98.8 |
 
 Read it beside the score. 100 minus the attainable score is what the row's own
 model family loses to estimating its parameters from the history. The
@@ -225,8 +256,8 @@ still works with a warning: `Pattern(fitted=...)` as an argument, and
 `Pattern.fitted()` returning a fresh model. On the image the attainable score is the attainable mark, a
 small triangle above each score's line.
 
-The 20 values of the default grid are stored; `tools/attainable_table.py`
-recomputes them. Any other noise level, history length or horizon gets NaN and
+The 20 values of the default grid and the 8 of `MORE_PATTERNS` are stored;
+`tools/attainable_table.py` recomputes them. Any other noise level, history length or horizon gets NaN and
 no triangle, unless you ask for it:
 
 ```python

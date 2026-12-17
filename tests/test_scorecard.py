@@ -777,10 +777,11 @@ def test_the_sample_mean_matches_its_expected_score():
     assert _ATTAINABLE["noise"][0.5] == pytest.approx(100 / (1 + 1 / 120), abs=0.3)
 
 
-def test_the_stored_table_has_the_20_default_cells_between_80_and_100():
+def test_the_stored_table_has_the_20_default_cells_and_the_more_patterns_between_80_and_100():
+    from timegym import MORE_PATTERNS
     from timegym.scorecard import _ATTAINABLE
 
-    cells = {(cell.pattern, cell.noise_sd) for cell in scenario_grid()}
+    cells = {(cell.pattern, cell.noise_sd) for cell in scenario_grid([*PATTERNS, *MORE_PATTERNS])}
     stored = {(key, sd): value for key, values in _ATTAINABLE.items() for sd, value in values.items()}
     assert set(stored) == cells
     assert all(80 <= value <= 100 for value in stored.values())

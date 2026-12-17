@@ -54,6 +54,16 @@ errors across draws does not.
 
 `Pipeline.run()` with no arguments draws ten kinds of series from these scenarios, each at low and high noise; on the autoregressive and random-walk rows the noise is measurement noise on top of the hidden process. [Scorecards and the scenario grid](api/scorecard.md) lists each row.
 
+## Rows asked for by name
+
+`MORE_PATTERNS` adds four rows, not on the default card, for what exponential
+smoothing and ARIMA models are built to tell apart: a damped trend
+(`damped_trend`), a season that grows with the level
+(`multiplicative_seasonal`), a season that drifts (`seasonal_random_walk`) and
+shocks that count for one step more (`ma1`, also called MA(1)).
+`Pipeline(model).run(MORE_PATTERNS)` draws them; [More rows by
+name](api/scorecard.md#more-rows-by-name) says what each one tests.
+
 ## Composed and financial scenarios
 
 Four more recipes combine or extend the core ones. Each works for one series or

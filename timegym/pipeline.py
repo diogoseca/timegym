@@ -724,9 +724,10 @@ class Pipeline:
 
         - nothing: the scorecard's ten kinds of series (``timegym.PATTERNS``) at
           low and high noise, 120 steps of history and 24 to forecast;
-        - keys of ``timegym.PATTERNS`` such as ``["trend", "seasonal"]``, and
-          ``Pattern`` objects of your own beside them: those rows of the
-          scorecard. ``noise_levels``, ``history_length`` and ``horizon`` set
+        - keys of ``timegym.PATTERNS`` such as ``["trend", "seasonal"]``, keys
+          of ``timegym.MORE_PATTERNS`` such as ``"damped_trend"`` (rows asked
+          for by name), and ``Pattern`` objects of your own beside them: those
+          rows of the scorecard. ``noise_levels``, ``history_length`` and ``horizon`` set
           its columns and lengths, as in ``scenario_grid``;
         - ``Scenario`` objects, or anything with ``generate(seed)`` and
           ``kind``: each as it was built, one row of the scorecard each.
