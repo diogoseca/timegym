@@ -302,10 +302,13 @@ LLMS_OPTIONAL = ("Develop",)
 # model tutorial is left out: the "Your own model" guide holds its steps in Markdown.
 LLMS_FULL_NOTEBOOKS = ("tutorials/01_quick_start.ipynb",)
 # Pages to look things up in rather than read through; llms.txt still lists them.
-# The tutorials page is a table of notebooks that llms-full.txt leaves out anyway.
+# The tutorials page and the capability map are tables of notebooks that llms-full.txt leaves out anyway.
 LLMS_FULL_LEAVE_OUT = ("docs/scenario-equations.md", "docs/guides/upgrading.md", "docs/tutorials.md",
-                       "docs/guides/cite.md")
+                       "docs/guides/cite.md", "docs/concepts/capability-map.md")
 LLMS_FULL_LIMIT = 400_000
+# The classic methods guide maps a textbook's chapters to TimeGym: a page to look things up in.
+# How to pass a StatsForecast model is in "Your own model" and "Models and reductions".
+LLMS_FULL_LEAVE_OUT += ("docs/guides/classic-methods.md",)
 
 
 # ---------------------------------------------------------------------------

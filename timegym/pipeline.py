@@ -363,6 +363,37 @@ def _refuse_forecast_function(model):
     )
 
 
+_WRAP_GUIDE = "https://diogoseca.github.io/timegym/docs/guides/classic-methods/#sktime-darts-and-other-libraries"
+_OTHER_CALLS = {  # the library's top-level module: its name, and what its models take
+    "sktime": (
+        "sktime",
+        "predict takes the steps ahead (fh), counted from the end of the history, not the dates to forecast",
+    ),
+    "darts": (
+        "Darts",
+        "fit and predict take Darts TimeSeries and a number of steps, not a DataFrame and the dates to forecast",
+    ),
+}
+
+
+def _refuse_library_model(model):
+    """Refuse an sktime or Darts model, whose ``fit`` and ``predict`` take other arguments than TimeGym gives, and say how to wrap it.
+
+    Such a model would fail every case and score 0, so it is refused at once. A StatsForecast model is not
+    refused: ``Pipeline`` wraps it by itself.
+    """
+    kind = model if inspect.isclass(model) else type(model)
+    library = (getattr(kind, "__module__", None) or "").split(".")[0]
+    if library not in _OTHER_CALLS:
+        return
+    name, takes = _OTHER_CALLS[library]
+    raise TypeError(
+        f"{kind.__name__} comes from {name}, whose {takes}. Pipeline gives a model "
+        f"fit(history), the past as a pandas DataFrame, and predict(future_index), the dates to forecast. Wrap "
+        f"the model in a class with those two methods and give Pipeline an instance; {_WRAP_GUIDE} shows one."
+    )
+
+
 def _old_settings(settings):
     """The diagnostic settings the old plot helpers passed through, with their old defaults."""
     allowed = {
@@ -404,7 +435,11 @@ class Pipeline:
     one, names its forecasts ``"simulation"``), and give a DataFrame the
     history's columns, in order. A scikit-learn regressor forecasts from
     windows of the last ``window_length`` steps, with one of REDUCTIONS;
-    neither setting changes native models. An optional ``target_transform``
+    neither setting changes native models. A StatsForecast model, such as
+    ``AutoETS(season_length=12)``, goes in as it is: its mean is the point
+    forecast and its 80% and 95% ranges are four quantiles. An sktime or
+    Darts model needs a class with ``fit`` and ``predict`` around it, and is
+    refused with a message that says so. An optional ``target_transform``
     is refitted on each history before the model and inverted on the
     forecast it returns.
 
@@ -463,6 +498,7 @@ class Pipeline:
         if isinstance(model, (list, tuple)):
             model = _steps_pipeline(model)
         _refuse_forecast_function(model)
+        _refuse_library_model(model)
         window_length = positive_int(window_length, "window_length")
         if model_factory is not None:
             _warn_deprecated(_FACTORY_MOVED)

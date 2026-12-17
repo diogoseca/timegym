@@ -50,7 +50,10 @@ actual value is zero and favour forecasts that are too low
 `mase` and `rmsse` meet the same need.
 `evaluate_forecast` always calls `mase` with `seasonality=1`, so the evaluator
 scales each target by its lag-1 naive MAE over the history whatever the scenario's
-seasonal period; `point_accuracy` evidence records `mase_seasonality: 1`.
+seasonal period; `point_accuracy` evidence records `mase_seasonality: 1`. For
+MASE scaled by the seasonal naive forecast, as on seasonal data, record it
+again under a new name: `metrics={"mase_12": partial(mase, seasonality=12)}`
+([Classic forecasting methods](../guides/classic-methods.md#mase-scaled-by-the-seasonal-naive-forecast)).
 `mean_reference_mse` is not a reference for other losses.
 
 Each case with an answer key records the distance from it as `avoidable_mse`:

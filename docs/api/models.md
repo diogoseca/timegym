@@ -63,6 +63,20 @@ estimators, and otherwise a deep copy, so a plain class with `fit` and
 is read from its sklearn tags after checking for `get_params`. scikit-learn is installed
 with TimeGym and imported only when an sklearn object is used.
 
+A model from StatsForecast, such as `AutoETS(season_length=12)`, goes into
+`Pipeline` as it is. It is recognised by the module its class comes from, so
+TimeGym never imports StatsForecast. Each case deep-copies it and wraps the
+copy: `fit` keeps the history, and `predict` calls the model's
+`forecast(y, h, level=[80, 95])` once for each series, on a copy of its own.
+The mean is the point forecast, and the 80% and 95% intervals are the
+quantiles at 0.025, 0.1, 0.9 and 0.975. A model whose `forecast` refuses
+`level`, such as `CrostonClassic` built without `prediction_intervals`, or
+returns no intervals, gives the mean alone. The future labels must continue a
+regular history, as for the built-in models. A model from sktime or Darts is
+refused when the pipeline is made, with a `TypeError` that says how to wrap it;
+[Classic forecasting methods](../guides/classic-methods.md) shows those
+wrappers and the book's other methods.
+
 ## Signatures
 
 ::: timegym.LastValueForecaster
