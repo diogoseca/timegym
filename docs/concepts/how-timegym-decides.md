@@ -132,8 +132,8 @@ how the interval beside each score is computed.
 | Avoidable error | The mean squared distance from the forecast to the answer key |
 | Unavoidable error | The error that even the answer key makes, because the future's noise cannot be predicted |
 | Band | The label a score falls in: Nails it (90 and up), Good (70 to 89), Struggles (40 to 69), Fails (below 40). The code calls it the *verdict* |
-| Settled | A band is settled when the score's 95% interval stays inside it; a question mark marks one that is not |
-| Attainable mark | The triangle on the card: what the right kind of model for that row scores when fitted to the same history (the `attainable` column) |
+| Settled | A band is settled when the score's 95% interval stays inside it; the printed card marks one that is not with a question mark, the picture with "could be" and the bands the interval reaches |
+| Attainable score | What each score on the card is out of (`56 out of 99 · fitted true model`): what a correctly specified model for that row scores when fitted to histories of the same kind (the `attainable` column) |
 | Mistakes | Plain names for how a cell's forecasts differ from the answer key, such as *Trend too flat* |
 | Baseline | A saved scorecard file of the version of your model you trust, to compare later versions with (`save_baseline`). The `baseline` argument of `compare` is that file, or the run you compare against |
 | Context | What a model is told besides the history, one value per case, such as a product's category. In TimeGym 1.16.1 and earlier, `context` meant the history itself |
