@@ -152,6 +152,7 @@ nav:
   - Guides:
       - Reading the scorecard: docs/guides/reading-the-scorecard.md
       - Your own model: docs/guides/your-own-model.md
+      - Classic forecasting methods: docs/guides/classic-methods.md
       - Your own data: docs/guides/your-own-data.md
       - Compare two models: docs/guides/compare-two-models.md
       - Use in CI: docs/guides/use-in-ci.md

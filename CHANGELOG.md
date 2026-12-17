@@ -56,6 +56,19 @@
   return them, for the forecaster and its `attainable_by` model. The
   examples on station riders and electricity demand now hand the model the
   weather and the holidays this way.
+- A StatsForecast model, such as `AutoETS(season_length=12)`, `AutoARIMA`
+  or `AutoTheta`, goes into `Pipeline` as it is. Its mean is the point
+  forecast and its 80% and 95% prediction intervals become quantiles, so a
+  run checks the intervals too; a model that gives no intervals, such as
+  `CrostonClassic`, gives its mean alone. TimeGym does not depend on
+  StatsForecast. Before, every case failed with an `AttributeError`.
+- A model from sktime or Darts is refused when the pipeline is made, with a
+  message that says how to wrap it, instead of failing every case.
+- A guide, [Classic forecasting methods](https://diogoseca.github.io/timegym/docs/guides/classic-methods/),
+  tests the methods of Hyndman and Athanasopoulos' textbook: the benchmarks,
+  ETS, ARIMA, Theta, decomposition, regression on trend and season, averages
+  of models, MASE scaled by the seasonal naive forecast, and the book chapter
+  by chapter.
 
 ## 1.18.3 — 2026-12-06
 

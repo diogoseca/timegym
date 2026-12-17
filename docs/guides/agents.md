@@ -61,6 +61,7 @@ Series or DataFrame, or a `Forecast`. A returned Series must be indexed by
 | What you see | Why | Fix |
 | --- | --- | --- |
 | A `TypeError` when the pipeline is made, or every case failing *Runs without errors* with `missing 2 required positional arguments` | A forecast function was given in place of a model | Wrap it in a class with `fit` and `predict` ([A forecast function](your-own-model.md#a-forecast-function)) |
+| A `TypeError` when the pipeline is made: *comes from sktime* or *comes from Darts* | Their models take other arguments than `fit(history)` and `predict(future_index)` | Wrap the model in a class ([Classic forecasting methods](classic-methods.md#sktime-darts-and-other-libraries)); a StatsForecast model goes in as it is |
 | Every case fails *Returns every series, in order* | `predict` returned a Series named differently from the history's column, such as statsmodels' `"simulation"` | Rename it, or return `.to_numpy()` |
 | Every case fails *Forecasts the requested dates* | `predict` returned a Series indexed from 0 | Index it with `future_index` |
 | Every case fails *Runs without errors* with `cannot pickle` | The model holds something that cannot be copied, and TimeGym copies the model before each series | Give it a `clone_unfitted()` method ([Run time and large models](run-time.md#a-large-pretrained-model)) |

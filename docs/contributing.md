@@ -245,8 +245,10 @@ python -m experiments.run_addendum --output /tmp/timegym-addendum
 CI also renders the study runs and checks that the conclusions the paper states
 still hold in them (the `research-smoke` job), runs the tests on the oldest and
 newest supported Python and on an older set of NumPy, pandas, SciPy,
-scikit-learn and Matplotlib versions (the `compatibility` job), and checks the
-installed package on Linux, macOS and Windows. A check that passes on your
+scikit-learn and Matplotlib versions (the `compatibility` job), runs the tests
+and the guide that use StatsForecast, statsmodels and sktime with those
+libraries installed (the `other-libraries` job), and checks the installed
+package on Linux, macOS and Windows. A check that passes on your
 machine does not show that it passes on another system or Python version.
 
 ## Open a pull request

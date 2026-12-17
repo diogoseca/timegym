@@ -9,6 +9,7 @@ script.
 | --- | --- | --- |
 | Model | an object with `fit(history)` and `predict(future_index)` | [Your own model](../guides/your-own-model.md) |
 | scikit-learn regressor | `Pipeline(Ridge(), window_length=12)` | [Models and reductions](../api/models.md) |
+| StatsForecast model, such as ETS, ARIMA or Theta | `Pipeline(AutoETS(season_length=12))`; a short class for statsmodels, sktime or Darts | [Classic forecasting methods](../guides/classic-methods.md) |
 | Target transform | an object with `clone_unfitted()`, `fit_transform(history)` and `inverse_transform(forecast)` | [Data preparation](../api/data-preparation.md#reversible-target-transforms) |
 | Data | `cases_from_series(series, origins, horizon)` or `Case(...)`, then `pipeline.run(cases=...)` | [Your own data](../guides/your-own-data.md) |
 | Data with missing values or gaps | a fill that uses only earlier values, before `cases_from_series` | [Tasks and forecasts](../api/tasks-and-forecasts.md#missing-values-and-gaps) |

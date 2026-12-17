@@ -306,6 +306,9 @@ LLMS_FULL_NOTEBOOKS = ("tutorials/01_quick_start.ipynb",)
 LLMS_FULL_LEAVE_OUT = ("docs/scenario-equations.md", "docs/guides/upgrading.md", "docs/tutorials.md",
                        "docs/guides/cite.md", "docs/concepts/capability-map.md")
 LLMS_FULL_LIMIT = 400_000
+# The classic methods guide maps a textbook's chapters to TimeGym: a page to look things up in.
+# How to pass a StatsForecast model is in "Your own model" and "Models and reductions".
+LLMS_FULL_LEAVE_OUT += ("docs/guides/classic-methods.md",)
 
 
 # ---------------------------------------------------------------------------

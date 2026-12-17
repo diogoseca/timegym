@@ -140,6 +140,9 @@ explains each step, how a score is computed, and the
 - [Your own model](https://diogoseca.github.io/timegym/docs/guides/your-own-model/):
   the built-in forecasters, scikit-learn regressors, a class of your own and
   what `predict` may return.
+- [Classic forecasting methods](https://diogoseca.github.io/timegym/docs/guides/classic-methods/):
+  ETS, ARIMA and Theta from StatsForecast as they are, statsmodels and sktime
+  in a short class, and Hyndman and Athanasopoulos' textbook chapter by chapter.
 - [Your own data](https://diogoseca.github.io/timegym/docs/guides/your-own-data/):
   cut your series into cases, test a model on them, and handle missing values
   and inputs known in advance.
