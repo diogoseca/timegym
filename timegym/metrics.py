@@ -85,6 +85,43 @@ def mean_reference_mse(reference_mean, predicted):
 
 
 # %% ../source/09_scores_and_diagnostics.ipynb #09_scores_and_diagno-21
+def _history_changes(history, observed, seasonality, metric):
+    """Each series' changes over ``seasonality`` steps in the history, NaN where either end is an empty cell.
+
+    A history may hold empty cells (NaN), as ``cases_from_series(..., missing="keep")`` leaves them; infinite
+    values are refused, and so is a series with no measured pair ``seasonality`` steps apart.
+    """
+    history = _real_array(history, "history")
+    if history.ndim == 0 or history.size == 0:
+        raise ValueError("history must be a nonempty array")
+    if np.isinf(history).any():
+        raise ValueError(
+            "history must contain only finite numbers or empty cells (NaN)"
+        )
+    if history.ndim != observed.ndim or history.shape[1:] != observed.shape[1:]:
+        raise ValueError("history and observed must have identical non-time dimensions")
+    if len(history) <= seasonality:
+        raise UndefinedMetricError(
+            f"{metric} needs more observations of history than seasonality"
+        )
+    changes = history[seasonality:] - history[:-seasonality]
+    if not np.isfinite(changes).any(axis=0).all():
+        raise UndefinedMetricError(
+            f"{metric} needs, in each series' history, two measured values {seasonality} "
+            f"{'step' if seasonality == 1 else 'steps'} apart"
+        )
+    return changes
+
+
+def _mean_over_time(values):
+    """The mean over axis zero, skipping NaN only when there is one, so a full history gives the same bits."""
+    return (
+        np.mean(values, axis=0)
+        if np.isfinite(values).all()
+        else np.nanmean(values, axis=0)
+    )
+
+
 @_renamed_keywords(context="history")
 def mase(observed, predicted, history, seasonality=1):
     """MASE, scaling each target by its seasonal naive MAE over the history.
@@ -92,18 +129,15 @@ def mase(observed, predicted, history, seasonality=1):
     Time is axis zero. A constant target or insufficient history makes the
     aggregate undefined and raises ``UndefinedMetricError``; no epsilon
     denominator or omission of constant targets is silently introduced.
-    The old keyword ``context=`` still works and warns.
+    Empty cells (NaN) in the history are skipped: the scale averages the
+    changes between measured values. The old keyword ``context=`` still
+    works and warns.
     """
     observed, predicted = _pair(observed, predicted)
-    history = _array(history, "history")
     seasonality = positive_int(seasonality, "seasonality")
-    if history.ndim != observed.ndim or history.shape[1:] != observed.shape[1:]:
-        raise ValueError("history and observed must have identical non-time dimensions")
-    if len(history) <= seasonality:
-        raise UndefinedMetricError(
-            "MASE needs more observations of history than seasonality"
-        )
-    scale = np.mean(np.abs(history[seasonality:] - history[:-seasonality]), axis=0)
+    scale = _mean_over_time(
+        np.abs(_history_changes(history, observed, seasonality, "MASE"))
+    )
     if np.any(scale == 0):
         raise UndefinedMetricError(
             "MASE is undefined for a zero naive-error denominator"
@@ -122,20 +156,16 @@ def rmsse(observed, predicted, history, seasonality=1):
     """RMSSE: each series' RMSE over its seasonal naive RMSE in the history, averaged over series.
 
     Time is axis zero. Each series is scaled by the root mean squared change
-    over ``seasonality`` steps in its history. A constant series or too short
-    a history makes the score undefined and raises ``UndefinedMetricError``,
-    as ``mase`` does. The old keyword ``context=`` still works and warns.
+    over ``seasonality`` steps in its history, skipping empty cells (NaN).
+    A constant series or too short a history makes the score undefined and
+    raises ``UndefinedMetricError``, as ``mase`` does. The old keyword
+    ``context=`` still works and warns.
     """
     observed, predicted = _pair(observed, predicted)
-    history = _array(history, "history")
     seasonality = positive_int(seasonality, "seasonality")
-    if history.ndim != observed.ndim or history.shape[1:] != observed.shape[1:]:
-        raise ValueError("history and observed must have identical non-time dimensions")
-    if len(history) <= seasonality:
-        raise UndefinedMetricError(
-            "RMSSE needs more observations of history than seasonality"
-        )
-    scale = np.mean((history[seasonality:] - history[:-seasonality]) ** 2, axis=0)
+    scale = _mean_over_time(
+        _history_changes(history, observed, seasonality, "RMSSE") ** 2
+    )
     if np.any(scale == 0):
         raise UndefinedMetricError(
             "RMSSE is undefined for a zero naive-error denominator"

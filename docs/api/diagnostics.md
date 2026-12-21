@@ -9,7 +9,8 @@ values must stay in, are added with `checks=`. For forecasts of a yes/no outcome
 `calibration` says whether a forecast of 70% came true about 70% of the time.
 For forecasts with quantiles, `coverage` says whether a band such as the 80%
 prediction interval held about 80% of what happened, and whether its misses
-fell evenly on both sides. `timegym.track_tries` counts every forecaster tried on
+fell evenly on both sides. `errors_by_step` shows how the error of a run's
+forecasts grows with the steps ahead. `timegym.track_tries` counts every forecaster tried on
 the same cases, so that a comparison allows for all of them, and
 `timegym.hold_out` warns when dates kept for the final test are used again. A diagnostic is one check's result: a verdict (`PASS`, `FAIL`,
 `INCONCLUSIVE`, `UNSUPPORTED` or `ERROR`), a message, and the numbers it rests
@@ -412,7 +413,7 @@ diagnostic, so it has no row.
 ### `point_accuracy`
 
 - **Emitted by:** `evaluate_forecast`
-- **Evidence keys:** `INCONCLUSIVE`: the computed `mse`, `mae`, `mase` and `avoidable_mse`, `mase_seasonality`, `reference`. `UNSUPPORTED`: none
+- **Evidence keys:** `INCONCLUSIVE`: the computed `mse`, `mae`, `mase` and `avoidable_mse`, `mase_seasonality`, `reference`, and `step_errors` and `answer_key_step_errors`, read by [`errors_by_step`](#how-does-the-error-grow-with-the-steps-ahead). `UNSUPPORTED`: none
 - **Threshold or tolerance:** None: descriptive
 - **What a FAIL or ERROR usually means:** Never `FAIL` or `ERROR`; a metric that cannot be recorded appears as `metric_<name>`. `UNSUPPORTED`: no point output.
 
@@ -914,6 +915,62 @@ above. On pure noise, a forecaster that scales with the series gets the same
 shares at both noise levels, and counting them as separate evidence would
 make the intervals too narrow.
 
+## How does the error grow with the steps ahead?
+
+A forecast 24 steps ahead is harder than one a step ahead, and how much
+harder says what the model gets wrong; the run's metrics average over the
+steps and hide it. `result.errors_by_step(*, by=None, cluster=None,
+interval_level=0.95, seed=0)` returns an `ErrorsByStep` whose `table` gives,
+for each step ahead, the `mae`, the `rmse`, the `mean_error` (what happened
+minus the forecast: above 0 when the forecasts were too low) and, with an
+answer key, the `avoidable_mse`, each with an interval (`mae_low` to
+`mae_high`, and so on); `per_case` holds each case's errors, and `plot()`
+draws one panel per measure. Each case keeps its errors in its report, so
+the run needs no `keep_data=True`, and `TestReport.load(path).errors_by_step()`
+gives the same table for a saved run.
+
+Here the last value and the drift line, a straight line through the first
+and the last value of the history, forecast the scorecard's trend:
+
+```python
+from timegym import DriftForecaster, LastValueForecaster, Pipeline
+
+COLUMNS = ["step", "mae", "mae_low", "mae_high", "mean_error", "avoidable_mse"]
+for model in (LastValueForecaster(), DriftForecaster()):
+    steps = Pipeline(model).run(["trend"], instances=30).errors_by_step(cluster="seed")
+    print(type(model).__name__)
+    print(steps.table.query("step in (1, 6, 12, 24)")[COLUMNS].round(2).to_string(index=False))
+```
+
+```text
+LastValueForecaster
+ step  mae  mae_low  mae_high  mean_error  avoidable_mse
+    1 1.35     0.98      1.74        0.37           1.59
+    6 1.37     1.09      1.66        0.47           2.15
+   12 1.77     1.40      2.19        1.43           3.48
+   24 3.02     2.59      3.43        2.85           8.31
+DriftForecaster
+ step  mae  mae_low  mae_high  mean_error  avoidable_mse
+    1 1.34     0.98      1.73        0.27           1.56
+    6 1.29     0.98      1.59       -0.12           1.70
+   12 1.26     0.93      1.61        0.24           1.89
+   24 1.48     1.15      1.82        0.48           2.32
+```
+
+At one step ahead the two are about as good. The last value's error then
+more than doubles by step 24, and its mean error says why: the forecasts stay
+flat while the series climbs, so they fall short by more each step. The drift line follows the climb, and its error hardly
+grows. `print(steps)` shows all 24 steps with their intervals.
+
+**How it is counted.** A case keeps one error per step and series, to six
+significant digits, in its `point_accuracy` finding. Cases that crashed,
+failed a built-in check or gave no point forecast are left out and counted in
+`skipped`, and cases with shorter horizons count only at the steps they have.
+A report saved by an earlier release kept no errors and raises a `ValueError`
+that says so. The intervals come from the bootstrap of
+[coverage](#are-the-bands-honest), with the same draws at every step;
+`cluster` and `by` work as there.
+
 ## Case-level uncertainty intervals
 
 `timegym.statistics.wilson_interval(values)` accepts a nonempty vector of binary
@@ -982,6 +1039,12 @@ use `interval_level` ([Upgrading](../guides/upgrading.md)).
 ::: timegym.diagnostics.coverage
 
 ::: timegym.diagnostics.Coverage
+
+::: timegym.diagnostics.errors_by_step
+
+::: timegym.diagnostics.ErrorsByStep
+
+::: timegym.plotting.plot_errors_by_step
 
 ::: timegym.diagnostics.covariance_dependence_check
 

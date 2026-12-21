@@ -46,6 +46,7 @@ from .diagnostics import (
     _rebuild_checks,
     _rebuild_metrics,
     _recorded_manifest,
+    _STEP_ERROR_KEYS,
 )
 from .reporting import CaseResult, DiagnosticResult, TestReport
 from .evaluation import EvaluatedCase, ForecastRun, _checked_name
@@ -622,7 +623,14 @@ class Pipeline:
 
     @_context_was_history()
     def predict(
-        self, history, future_index, context=None, *, inputs=None, known_ahead=None
+        self,
+        history,
+        future_index,
+        context=None,
+        *,
+        inputs=None,
+        known_ahead=None,
+        missing="raise",
     ):
         """Fit on the history and predict the supplied index, without future targets.
 
@@ -638,6 +646,9 @@ class Pipeline:
         ``known_ahead`` the columns known for the dates to forecast, such as
         ``known_ahead=["promo"]``; a model whose ``fit`` or ``predict`` has a
         parameter named ``inputs`` receives them there (see ``ForecastTask``).
+        ``missing="keep"`` lets the history keep empty cells (NaN), for a model
+        that reads them, as a case cut with ``cases_from_series(...,
+        missing="keep")`` does; by default they are refused.
 
         A target transform is refitted on this history alone and the model sees
         only the transformed history. A forecast that meets its contract is
@@ -657,6 +668,7 @@ class Pipeline:
             context=context,
             inputs=inputs,
             known_ahead=known_ahead,
+            missing=missing,
         )
         transform = None
         if self.target_transform is not None:
@@ -671,6 +683,7 @@ class Pipeline:
                 context=task.context,
                 inputs=task.inputs,
                 known_ahead=task.known_ahead,
+                missing=missing,
             )
         model = self._model(len(future_index))
         _fit_model(
@@ -907,6 +920,7 @@ class Pipeline:
                     case.task.context,
                     inputs=case.task.inputs,
                     known_ahead=case.task.known_ahead,
+                    missing=case.task.missing,
                 ),
                 settings,
                 metrics,
@@ -936,6 +950,7 @@ class Pipeline:
                         c.task.context,
                         inputs=c.task.inputs,
                         known_ahead=c.task.known_ahead,
+                        missing=c.task.missing,
                     ),
                     scenario.kind,
                     int(case_seed),
@@ -1171,6 +1186,35 @@ def _tracebacks(value, path=()):
     return found
 
 
+def _as_saved_then(actual, original):
+    """``actual``'s findings without the errors at each step when ``original`` was saved before TimeGym kept them."""
+    saved = next(
+        (
+            item.get("evidence")
+            for item in original
+            if item.get("name") == "point_accuracy"
+        ),
+        None,
+    )
+    if not isinstance(saved, dict) or _STEP_ERROR_KEYS[0] in saved:
+        return actual
+    return [
+        (
+            {
+                **item,
+                "evidence": {
+                    key: value
+                    for key, value in item["evidence"].items()
+                    if key not in _STEP_ERROR_KEYS
+                },
+            }
+            if item.get("name") == "point_accuracy"
+            else item
+        )
+        for item in actual
+    ]
+
+
 def _replay_case(report: TestReport, case_index=0):
     """Replay one report case and compare regenerated metrics and diagnostics.
 
@@ -1258,6 +1302,9 @@ def _replay_case(report: TestReport, case_index=0):
         **settings,
     ).report
     actual = regenerated.cases[0].to_dict()
+    actual["diagnostics"] = _as_saved_then(
+        actual["diagnostics"], original["diagnostics"]
+    )
     left_out = {"metric_" + name for name in not_recomputed} | {
         "check_" + name for name in not_rerun
     }

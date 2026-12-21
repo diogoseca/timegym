@@ -9,7 +9,7 @@ from . import metrics
 from .reporting import _metric_name
 from .scenarios import scenario_label
 
-__all__ = ["plot_forecasts", "plot_errors", "plot_calibration"]
+__all__ = ["plot_forecasts", "plot_errors", "plot_calibration", "plot_errors_by_step"]
 
 # %% ../source/11_plotting.ipynb #11_plotting-05
 
@@ -747,4 +747,91 @@ def plot_calibration(calibration, *, figsize=None):
         ticks = np.linspace(0, 1, 5)
         bottom.set_xticks(ticks, [f"{100 * tick:.0f}%" for tick in ticks])
         top.set_yticks(ticks, [f"{100 * tick:.0f}%" for tick in ticks])
+    return fig
+
+
+# %% ../source/11_plotting.ipynb #plotting-errors-by-step
+# Each measure of an errors_by_step table, as its panel names it.
+_STEP_PANELS = {
+    "mae": "Mean absolute error",
+    "rmse": "Root mean squared error",
+    "mean_error": "Mean error (what happened minus forecast)",
+    "avoidable_mse": "Error against the answer key (MSE)",
+}
+
+
+def plot_errors_by_step(errors, *, figsize=None):
+    """Draw each measure of an ``ErrorsByStep`` against the steps ahead, with its interval as a band.
+
+    One panel per measure, with a line at 0 for the mean error; with ``by``,
+    a row of panels per group.
+    """
+    table = getattr(errors, "table", None)
+    if not isinstance(table, pd.DataFrame) or not {
+        "group",
+        "step",
+        "mae",
+        "mae_low",
+        "mae_high",
+    } <= set(table):
+        raise TypeError(
+            "plot_errors_by_step takes the result of timegym.diagnostics.errors_by_step; "
+            f"got {type(errors).__name__}"
+        )
+    measures = [name for name in _STEP_PANELS if name in table]
+    groups = list(dict.fromkeys(table["group"]))
+    by = getattr(errors, "by", None)
+    plt = _pyplot()
+    with plt.rc_context(_STYLE):
+        fig = plt.figure(
+            figsize=figsize or (3.1 * len(measures), 0.6 + 2.5 * len(groups)),
+            layout="constrained",
+        )
+        rows = fig.subfigures(len(groups), 1, squeeze=False)[:, 0]
+        for subfigure, group in zip(rows, groups):
+            mine = table[table["group"] == group]
+            axes = subfigure.subplots(1, len(measures), squeeze=False)[0]
+            if by is not None:
+                subfigure.suptitle(
+                    errors._group_label(group),
+                    x=0.01,
+                    ha="left",
+                    fontsize=10,
+                    fontweight="bold",
+                    color=_INK,
+                )
+            for ax, name in zip(axes, measures):
+                ax.fill_between(
+                    mine["step"],
+                    mine[f"{name}_low"],
+                    mine[f"{name}_high"],
+                    color=_FORECAST,
+                    alpha=0.18,
+                    linewidth=0,
+                    label=f"{100 * errors.interval_level:g}% interval",
+                )
+                ax.plot(
+                    mine["step"],
+                    mine[name],
+                    color=_FORECAST,
+                    linewidth=1.5,
+                    marker="o",
+                    markersize=2.5,
+                    label="Over the cases",
+                )
+                if name == "mean_error":
+                    ax.axhline(0, color=_INK, linewidth=0.9, linestyle=(0, (4, 3)))
+                else:
+                    ax.set_ylim(bottom=0)
+                ax.set_title(_STEP_PANELS[name], fontsize=8.5)
+                ax.set_xlabel("Steps ahead")
+                ax.xaxis.set_major_locator(plt.MaxNLocator(integer=True))
+        fig.suptitle(
+            f"Errors by step ahead, from {errors._source()}",
+            x=0.01,
+            ha="left",
+            fontsize=11,
+            fontweight="bold",
+            color=_INK,
+        )
     return fig

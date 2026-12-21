@@ -262,7 +262,8 @@ weather table) and [Tomorrow's electricity demand](../../examples/electricity-de
 
 ## Missing values and gaps
 
-A history or future with missing values is refused when the cases are cut.
+A history or future with missing values is refused when the cases are cut,
+unless you keep the history's empty cells for a model that reads them (below).
 Rows that are absent from the file are not refused there, but the built-in
 models need one row for every step, so each of their forecasts then fails
 with *Step-based models require a regular history index with a known
@@ -292,6 +293,35 @@ measured makes a forecast look better than it is. The
 real data, and
 [Irregular readings](data-preparation.md#irregular-readings) covers readings
 taken at irregular times rather than days that are missing.
+
+**A model that reads the gaps.** A fill decides for the model what an empty
+day means, so a test of the filled series tests the fill too. Some models
+forecast from a history with gaps, such as the state-space ARIMA of
+statsmodels. `cases_from_series(..., missing="keep")` gives each history its
+empty cells as they are; the steps to forecast must still be measured, so
+the same origins apply. The built-in models need a value at every step and
+refuse such a history with a message that names the option, and a metric
+that reads the history, such as MASE, skips the empty cells:
+
+```python
+import numpy as np
+from timegym import Pipeline
+
+
+class RecentMeasured:
+    """The average of the last 28 days, skipping the days that were not measured."""
+
+    def fit(self, history):
+        self.level_ = history.iloc[-28:].mean().to_numpy()   # pandas' mean skips empty cells
+        return self
+
+    def predict(self, future_index):
+        return np.tile(self.level_, (len(future_index), 1))
+
+
+kept_cases = cases_from_series(complete, origins=origins, horizon=horizon, name="sales", missing="keep")
+kept_result = Pipeline(RecentMeasured()).run(cases=kept_cases)
+```
 
 ## Signatures
 

@@ -77,7 +77,8 @@ the last reading, at 12:05, is more than six hours old. Choose the tolerance
 on purpose: it says how old a reading may be and still count as current.
 
 TimeGym does not fill gaps for you: `ForecastTask` and `cases_from_series`
-refuse a history with missing values. Every case's history is checked from
+refuse a history with missing values, unless you keep them with
+`missing="keep"` for a model that reads them. Every case's history is checked from
 its first row, so cutting the series at a gap throws away everything before
 it. Fill the gap using only earlier values, and forecast only steps that were
 measured, before you [cut it into cases](tasks-and-forecasts.md#your-own-data):

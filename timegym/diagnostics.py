@@ -45,6 +45,8 @@ __all__ = [
     "Calibration",
     "coverage",
     "Coverage",
+    "errors_by_step",
+    "ErrorsByStep",
 ]
 
 # %% ../source/09_scores_and_diagnostics.ipynb #09_scores_and_diagno-32
@@ -733,6 +735,19 @@ def _run_check(name, function, title, given):
 # The old arguments of evaluate_forecast that asked for the dependence check.
 _EVALUATOR_DEPENDENCE = ("check_dependence", "n_calibration", "alpha")
 
+# The errors each case keeps in point_accuracy's evidence for result.errors_by_step(): one list per series of what
+# happened minus the point forecast at each step ahead, and of the answer key's mean minus the forecast.
+_STEP_ERROR_KEYS = ("step_errors", "answer_key_step_errors")
+
+
+def _step_errors(values):
+    """One list per series of ``values`` (steps by series), each value to six significant digits: plenty for a
+    table of errors, and a saved run stays small. None when a value is not finite."""
+    values = np.asarray(values, dtype=float)
+    if not np.all(np.isfinite(values)):
+        return None
+    return [[float(f"{value:.6g}") for value in series] for series in values.T]
+
 
 @_renamed_keywords(scores="metrics")
 def evaluate_forecast(
@@ -1008,11 +1023,18 @@ def _evaluate_forecast(
                 case.reference.mean,
                 forecast.point,
             )
+        point = np.asarray(forecast.point, dtype=float)
+        kept = {_STEP_ERROR_KEYS[0]: _step_errors(observed - point)}
+        if case.reference is not None:
+            kept[_STEP_ERROR_KEYS[1]] = _step_errors(
+                np.asarray(case.reference.mean, dtype=float) - point
+            )
         descriptive(
             "point_accuracy",
             "Point scores are descriptive; no capability acceptance tolerance was declared.",
             ("mse", "mae", "mase", "avoidable_mse"),
             mase_seasonality=1,
+            **{key: value for key, value in kept.items() if value is not None},
         )
 
     if forecast.quantiles is None:
@@ -2618,3 +2640,306 @@ class Coverage:
             if verdict in counts
         )
         return f"Coverage({found}; {self.values:,} values)"
+
+
+# %% ../source/09_scores_and_diagnostics.ipynb #errors-by-step
+def _step_records(report):
+    """Each usable case's errors at each step: ``(records, skipped)``.
+
+    ``records`` holds one ``(case, errors, answer_key_errors)`` per case, each an array of series by steps (the
+    second None without an answer key), and ``skipped`` the number of cases left out. A case is used when it
+    passed the built-in checks, gave a point forecast and kept its errors at each step, which a report saved
+    before TimeGym kept them does not.
+    """
+    records, left_out = [], {"failed": 0, "point": 0, "older": 0}
+    for index, case in enumerate(report.cases):
+        found = next(
+            (item for item in case.diagnostics if item.name == "point_accuracy"), None
+        )
+        if not _is_scored(case):
+            left_out["failed"] += 1
+        elif found is None or found.status != "INCONCLUSIVE":
+            left_out["point"] += 1
+        elif _STEP_ERROR_KEYS[0] not in found.evidence:
+            left_out["older"] += 1
+        else:
+            answer = found.evidence.get(_STEP_ERROR_KEYS[1])
+            records.append(
+                (
+                    index,
+                    np.asarray(found.evidence[_STEP_ERROR_KEYS[0]], dtype=float),
+                    None if answer is None else np.asarray(answer, dtype=float),
+                )
+            )
+    if not records:
+        if left_out["older"]:
+            raise ValueError(
+                f"{left_out['older']} of the report's {len(report.cases)} cases kept no error at each step: the "
+                "report was saved by a TimeGym release from before errors_by_step. Run the model again with this "
+                "release to read its errors by step"
+            )
+        reasons = {
+            "failed": "crashed or failed a built-in check",
+            "point": "gave no point forecast",
+        }
+        found = "; ".join(
+            f"{count} {reasons[key]}" for key, count in left_out.items() if count
+        )
+        raise ValueError(
+            f"none of the report's {len(report.cases)} cases has a point forecast to read ({found})"
+        )
+    return records, sum(left_out.values())
+
+
+# The four measures of the table, from sums over the values of a step: of the absolute, squared and signed
+# errors, the number of values, and the squared errors against the answer key and their number.
+_STEP_MEASURES = ("mae", "rmse", "mean_error", "avoidable_mse")
+
+
+def _step_measures(sums):
+    """Each measure from ``sums``, whose first axis holds the six sums above."""
+    absolute, squared, signed, values, answer, answered = sums
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return {
+            "mae": absolute / values,
+            "rmse": np.sqrt(squared / values),
+            "mean_error": signed / values,
+            "avoidable_mse": answer / answered,
+        }
+
+
+def errors_by_step(run, *, by=None, cluster=None, interval_level=0.95, seed=0):
+    """How a run's point forecasts miss at each step ahead, with intervals; returns an ErrorsByStep.
+
+    ``errors_by_step(run)``, or ``run.errors_by_step()``, reads the errors
+    each case keeps in its report at each step: what happened minus the point
+    forecast, and the answer key's mean minus the forecast. So the run needs
+    no ``keep_data=True``, and a report read back with ``TestReport.load``
+    gives the same table. Cases that crashed, failed a built-in check or gave
+    no point forecast are left out and counted.
+
+    Each measure gets an interval at ``interval_level`` from 2,000 bootstrap
+    resamples of whole cases with ``seed``, the same draws at every step;
+    ``cluster`` and ``by`` work as in ``coverage``. A step with fewer cases,
+    or clusters, than six at 0.95 has no interval.
+    """
+    report = _as_report(run, "run")
+    interval_level = _checked_interval_level(interval_level)
+    seed = nonnegative_int(seed, "seed")
+    records, skipped = _step_records(report)
+    by, groups = _group_values(report, by)
+    clusters = _manifest_values(report, cluster, "cluster")
+    group_of = lambda index: "all cases" if groups is None else groups[index]
+    unit_of = lambda index: index if clusters is None else clusters[index]
+    needed = _units_needed(1 - interval_level)
+    tail = (1 - interval_level) / 2
+    steps = max(errors.shape[1] for _, errors, _ in records)
+    answered = any(answer is not None for *_, answer in records)
+    rows = []
+    for group in dict.fromkeys(group_of(record[0]) for record in records):
+        units, cases = {}, np.zeros(steps, dtype=int)
+        for index, errors, answer in records:
+            if group_of(index) != group:
+                continue
+            series, horizon = errors.shape
+            sums = np.zeros((6, steps))
+            sums[0, :horizon] = np.abs(errors).sum(axis=0)
+            sums[1, :horizon] = (errors**2).sum(axis=0)
+            sums[2, :horizon] = errors.sum(axis=0)
+            sums[3, :horizon] = series
+            if answer is not None:
+                sums[4, :horizon] = (answer**2).sum(axis=0)
+                sums[5, :horizon] = len(answer)
+            units[unit_of(index)] = units.get(unit_of(index), 0) + sums
+            cases[:horizon] += 1
+        sums = np.array(list(units.values()))  # units, sums, steps
+        estimates = _step_measures(sums.sum(axis=0))
+        drawn = _resampled_sums(
+            sums.reshape(len(sums), -1), np.random.default_rng(seed)
+        )
+        resampled = _step_measures(
+            np.moveaxis(drawn.reshape(len(drawn), 6, steps), 1, 0)
+        )
+        for step in np.flatnonzero(cases):
+            present = int(np.count_nonzero(sums[:, 3, step]))
+            row = {
+                "group": group,
+                "step": int(step) + 1,
+                "cases": int(cases[step]),
+                "clusters": present,
+            }
+            for name in _STEP_MEASURES if answered else _STEP_MEASURES[:-1]:
+                row[name] = float(estimates[name][step])
+                values = resampled[name][:, step]
+                values = values[np.isfinite(values)]
+                low = high = np.nan
+                if present >= needed and np.isfinite(row[name]) and len(values):
+                    low, high = (
+                        float(end) for end in np.quantile(values, [tail, 1 - tail])
+                    )
+                row[f"{name}_low"], row[f"{name}_high"] = low, high
+            rows.append(row)
+    metric_names = {name for case in report.cases for name in case.metrics}
+    labels = _metrics_table(report.cases, report.metadata)
+    labels = labels[[column for column in labels.columns if column not in metric_names]]
+    several = any(len(errors) > 1 for _, errors, _ in records)
+    pieces = []
+    for index, errors, answer in records:
+        series, horizon = errors.shape
+        columns = {"step": np.tile(np.arange(1, horizon + 1), series)}
+        if several:  # each series by its position among the history's columns
+            columns["series"] = np.repeat(np.arange(series), horizon)
+        columns["error"] = errors.ravel()
+        if answered:
+            columns["answer_key_error"] = np.nan if answer is None else answer.ravel()
+        pieces.append(labels.iloc[[index] * errors.size].assign(**columns))
+    return ErrorsByStep(
+        table=pd.DataFrame(rows),
+        per_case=pd.concat(pieces),
+        interval_level=interval_level,
+        cases=len(records),
+        clusters=(
+            None if cluster is None else len({unit_of(index) for index, *_ in records})
+        ),
+        cluster=cluster,
+        by=by,
+        skipped=skipped,
+        seed=seed,
+        units_needed=needed,
+    )
+
+
+@dataclass(repr=False)
+class ErrorsByStep:
+    """How a run's point forecasts miss at each step ahead, with an interval for each measure.
+
+    ``table`` has one row per ``step`` (1 is the first date forecast), or per
+    ``group`` and step with ``by``, the ``cases`` and ``clusters`` it rests
+    on, and its measures over every series: ``mae``, ``rmse``, ``mean_error``
+    (what happened minus the forecast: above 0 when the forecasts were too
+    low) and, with an answer key, ``avoidable_mse``, each with an interval at
+    ``interval_level`` (``mae_low`` to ``mae_high``, and so on; NaN with too
+    few cases or clusters). ``per_case`` has each case's ``error`` and
+    ``answer_key_error`` at each step (and series, when it has several), with
+    its labels first, as in ``result.metrics``. ``skipped`` counts the cases
+    left out and ``units_needed`` the fewest a step needs for an interval.
+    ``plot()`` draws the table.
+    """
+
+    table: pd.DataFrame
+    per_case: pd.DataFrame
+    interval_level: float
+    cases: int
+    clusters: int | None
+    cluster: str | None
+    by: str | tuple | None
+    skipped: int
+    seed: int
+    units_needed: int
+
+    def plot(self, *, figsize=None):
+        """Draw ``timegym.plotting.plot_errors_by_step``: each measure against the steps ahead."""
+        from timegym.plotting import plot_errors_by_step
+
+        return plot_errors_by_step(self, figsize=figsize)
+
+    def _measures(self):
+        """The measures the table has, with their headings."""
+        names = {
+            "mae": "MAE",
+            "rmse": "RMSE",
+            "mean_error": "mean error",
+            "avoidable_mse": "avoidable MSE",
+        }
+        return {name: heading for name, heading in names.items() if name in self.table}
+
+    def _source(self):
+        """``200 cases in 20 clusters by seed``: what the table rests on."""
+        text = f"{self.cases:,} {'case' if self.cases == 1 else 'cases'}"
+        if self.clusters is not None:
+            text += f" in {self.clusters:,} {'cluster' if self.clusters == 1 else 'clusters'} by {self.cluster}"
+        if self.skipped:
+            text += f" ({self.skipped} {'case' if self.skipped == 1 else 'cases'} left out: no point forecast to read)"
+        return text
+
+    def _group_label(self, group):
+        """``pattern trend``, or ``pattern trend, noise Low noise`` for a list of keys."""
+        if isinstance(self.by, str):
+            return f"{self.by} {group}"
+        return ", ".join(f"{key} {value}" for key, value in zip(self.by, group))
+
+    def _decimals(self, name):
+        """For each group, the decimals that give a measure's largest value in it three significant digits."""
+        columns = [name, f"{name}_low", f"{name}_high"]
+        largest = self.table.groupby("group", sort=False)[columns].apply(
+            lambda part: np.nanmax(np.abs(part.to_numpy()))
+        )
+        return {
+            group: (
+                2
+                if not np.isfinite(value) or value == 0
+                else int(min(6, max(0, 2 - np.floor(np.log10(value)))))
+            )
+            for group, value in largest.items()
+        }
+
+    @staticmethod
+    def _value(row, name, decimals):
+        """``0.51 (0.47 to 0.56)``: a measure and its interval, to ``decimals`` decimals."""
+        low, high = row[f"{name}_low"], row[f"{name}_high"]
+        interval = (
+            f" ({low:.{decimals}f} to {high:.{decimals}f})" if np.isfinite(low) else ""
+        )
+        return f"{row[name]:.{decimals}f}{interval}"
+
+    def __str__(self):
+        measures = self._measures()
+        lines = [
+            f"Errors by step ahead, from {self._source()}, with {100 * self.interval_level:g}% intervals",
+            "  Each error is what happened minus the forecast"
+            + (
+                "; avoidable MSE is the squared error against the answer key."
+                if "avoidable_mse" in measures
+                else "."
+            ),
+        ]
+        decimals = {name: self._decimals(name) for name in measures}
+        cells = [
+            [self._value(row, name, decimals[name][row["group"]]) for name in measures]
+            for _, row in self.table.iterrows()
+        ]
+        widths = [
+            max(len(heading), *(len(row[i]) for row in cells))
+            for i, heading in enumerate(measures.values())
+        ]
+
+        def line(step, texts):
+            return (
+                f"  {step:>4}  "
+                + "  ".join(f"{text:<{width}}" for text, width in zip(texts, widths))
+            ).rstrip()
+
+        group = object()
+        for (_, row), texts in zip(self.table.iterrows(), cells):
+            if (
+                row["group"] != group
+            ):  # each group under its name, with the headings again
+                group = row["group"]
+                if self.by is not None:
+                    lines.append(f"  {self._group_label(group)}")
+                lines.append(line("step", measures.values()))
+            lines.append(line(row["step"], texts))
+        if self.table[[f"{name}_low" for name in measures]].isna().all(axis=1).any():
+            lines.append(
+                f"  An interval needs at least {self.units_needed} "
+                f"{'clusters' if self.cluster else 'cases'}; run more for the steps without one."
+            )
+        return "\n".join(lines)
+
+    def __repr__(self):
+        first, last = self.table["step"].min(), self.table["step"].max()
+        mae = self.table.groupby("step")["mae"].mean()
+        return (
+            f"ErrorsByStep(steps {first} to {last}; mae {mae.loc[first]:.3g} at step {first}, "
+            f"{mae.loc[last]:.3g} at step {last}; {self.cases:,} cases)"
+        )
