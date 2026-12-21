@@ -46,7 +46,8 @@ extra:
   # Search engine ownership checks for the home page: the tag name and value that
   # Google Search Console and Bing Webmaster Tools give, for example
   # google-site-verification: abc123 (see docs/release.md).
-  site_verification: {}
+  site_verification:
+    google-site-verification: "FoJA6s2DIv3gRkgSswOQ39tzL11-0jytScGG5NKb32k"
 extra_css:
   - docs/stylesheets/extra.css
 hooks:
