@@ -24,7 +24,7 @@ card.save("scorecard.png") # or .svg / .pdf
 forecaster that knew the process could get right, and `unpredictable`, what no
 forecaster can get right by design. `build(noise, history_length, horizon)`
 returns the row's `Scenario`, and `attainable_by` holds the right kind of
-model for the row, whose score is the attainable mark (see
+model for the row, whose score is the attainable score (see
 [What a fitted model could score](#what-a-fitted-model-could-score)).
 
 | Key | Title | What can be predicted | What cannot, by design |
@@ -134,9 +134,9 @@ card.unsettled        # the rows whose interval crosses 90, 70 or 40
 The printed card adds a question mark to a verdict that is not settled
 (`56 Struggles?`) and ends with a line such as `12 of 20 verdicts are not
 settled at 10 instances. Run pipeline.run(instances=30) to narrow them.` On the
-image, a short line beside each score draws its interval on a 0 to 100 scale,
-ticked at 40, 70 and 90; a verdict that is not settled gets a question mark
-and a paler badge.
+image, the interval is written under each score as `likely 27 to 77` (one
+decimal when both ends round to the same whole number); the band beside it
+carries no mark, so the interval shows whether it reaches into another band.
 
 A higher confidence level gives a wider, more cautious interval. Pass
 `interval_level` for another level, for example
@@ -253,12 +253,14 @@ The four maximum-likelihood fits run a Kalman filter with the scale and the
 mean (or the drift) solved for in closed form. A `Pattern` without
 `attainable_by` (`None`) has no attainable score (NaN). `fitted`, its old name,
 still works with a warning: `Pattern(fitted=...)` as an argument, and
-`Pattern.fitted()` returning a fresh model. On the image the attainable score is the attainable mark, a
-small triangle above each score's line.
+`Pattern.fitted()` returning a fresh model. On the image each score is written out of it, as `56 out of 99 · fitted true model`
+(`56 out of 99` on the compact image), and colored by how close it comes: red
+far below it, gray at about half, blue close to it, glowing from 80% of it. A
+row without one is written out of 100, the answer key.
 
 The 20 values of the default grid and the 8 of `MORE_PATTERNS` are stored;
-`tools/attainable_table.py` recomputes them. Any other noise level, history length or horizon gets NaN and
-no triangle, unless you ask for it:
+`tools/attainable_table.py` recomputes them. Any other noise level, history length or horizon gets NaN, and
+the image scores those cells out of 100, unless you ask for it:
 
 ```python
 card = pipeline.run(noise_levels=3, simulate_attainable=True).scorecard

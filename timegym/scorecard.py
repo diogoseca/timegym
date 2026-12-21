@@ -805,27 +805,27 @@ class Scorecard:
         return dict(zip(self.table["pattern"], self.table["title"]))
 
     def _by_pattern(self):
-        """Each row's scores rounded to whole points, as its badges show them and as ``verdict`` reads them."""
+        """Each row's scores rounded to whole points, as the picture shows them and as ``verdict`` reads them."""
         return self.table["score"].round().groupby(self.table["pattern"], sort=False)
 
     @property
     def good_at(self):
-        """Patterns scoring at least 70 at every noise level, on the rounded score the badges show.
+        """Patterns scoring at least 70 at every noise level, on the rounded score the picture shows.
 
-        A row whose badges read "70 Good" is listed, even when its score is 69.5.
+        A row whose scores read 70, Good, is listed, even when its score is 69.5.
         """
         lowest = self._by_pattern().min()
         return [self._titles()[key] for key, value in lowest.items() if value >= 70]
 
     @property
     def fails_at(self):
-        """Patterns scoring below 40 at some noise level, on the rounded score the badges show."""
+        """Patterns scoring below 40 at some noise level, on the rounded score the picture shows."""
         lowest = self._by_pattern().min()
         return [self._titles()[key] for key, value in lowest.items() if value < 40]
 
     @property
     def noise_sensitive(self):
-        """Patterns whose score drops by 25 points or more from low to high noise, as the badges show them."""
+        """Patterns whose score drops by 25 points or more from low to high noise, as the picture shows them."""
         scores = self._by_pattern()
         return [
             self._titles()[key]
@@ -1435,9 +1435,6 @@ def _error(value):
 # %% ../source/13_scorecard.ipynb #scorecard-plot
 # The palette and band colors come from timegym.plotting, shared by every figure.
 
-# The attainable mark: a solid downward triangle, its center this many points above the score's line.
-_TRIANGLE_SIZE, _TRIANGLE_LIFT = 4.2, 2.9
-
 
 def _count(number, one, many):
     """``1 kind of series``, ``10 kinds of series``."""
@@ -1446,19 +1443,6 @@ def _count(number, one, many):
 
 def _wrap(text, width):
     return "\n".join(textwrap.wrap(text, width=width, break_long_words=False))
-
-
-def _badge(row):
-    if row.failed_checks == row.instances:
-        return "✗ broken", _BAND_COLORS[None]
-    if not np.isfinite(row.score):
-        return "not scored", _BAND_COLORS[None]
-    if not row.settled:
-        return f"{row.score:.0f}  {row.verdict}?", (
-            _pale(_BAND_COLORS[row.verdict][0]),
-            _MUTED,
-        )
-    return f"{row.score:.0f}  {row.verdict}", _BAND_COLORS[row.verdict]
 
 
 def _pale(color, alpha=0.3):
@@ -1482,61 +1466,247 @@ def _has_interval(row):
     )
 
 
-def _whisker(ax, row, left, right, y, color, track, transform=None):
-    """Draw a cell's score on a 0-100 line from ``left`` to ``right`` (axes x), ticked at 40, 70 and 90.
+# The score's colour says how close it comes to what it is out of: red far below, gray halfway, blue close.
+# Eleven steps interpolated in OKLab, so the middle stays a clean gray; each reads on the surface at these sizes.
+_CLOSENESS = [
+    "#b42318",
+    "#ad4036",
+    "#a5564d",
+    "#9c6662",
+    "#8f7678",
+    "#80848d",
+    "#6881a6",
+    "#4c7bbf",
+    "#2b74d6",
+    "#1b65cf",
+    "#0a55c9",
+]
+# From this share up, the score glows.
+_GLOW, _GLOW_FROM = "#9cc8ff", 0.8
+# The figures are set in a serif that ships with matplotlib, so every machine draws the same picture.
+_NUMERALS = "STIXGeneral"
 
-    A dot marks the score, a thicker line its interval when there is one, and a small downward
-    triangle just above the line the row's attainable score.
+
+def _out_of(row):
+    """What a cell's score is out of: its attainable score and that model's name, or 100, the answer key."""
+    if np.isfinite(row.attainable):
+        return row.attainable, "fitted\ntrue model"
+    return 100.0, "answer\nkey"
+
+
+def _closeness(row):
+    """The score as a share of what it is out of, from 0 to 1."""
+    best, _ = _out_of(row)
+    return float(np.clip(row.score / best, 0, 1)) if best > 0 else 0.0
+
+
+def _score_color(closeness):
+    """The color of a score that comes ``closeness`` (0 to 1) of the way to what it is out of."""
+    from matplotlib.colors import LinearSegmentedColormap, to_hex
+
+    return to_hex(
+        LinearSegmentedColormap.from_list("closeness", _CLOSENESS)(float(closeness))
+    )
+
+
+def _glow(closeness):
+    """A soft halo for a score that comes at least ``_GLOW_FROM`` of the way, else no effect."""
+    from matplotlib import patheffects
+
+    if closeness < _GLOW_FROM:
+        return []
+    return [
+        patheffects.withStroke(linewidth=width, foreground=_GLOW, alpha=alpha)
+        for width, alpha in ((7, 0.12), (4.5, 0.2), (2.5, 0.3))
+    ] + [patheffects.Normal()]
+
+
+def _interval_words(row):
+    """``likely 27 to 77``, or ``""`` without an interval.
+
+    Rounded as the score is rounded; ends that round to the same whole number keep one decimal.
     """
+    if not _has_interval(row):
+        return ""
+    digits = 0 if f"{row.score_low:.0f}" != f"{row.score_high:.0f}" else 1
+    return f"likely {row.score_low:.{digits}f} to {row.score_high:.{digits}f}"
+
+
+def _band_words(row):
+    """The band in spaced capitals: ``S T R U G G L E S``."""
+    return "\u200a".join(row.verdict.upper())
+
+
+def _unscored_words(row):
+    return "✗ broken" if row.failed_checks == row.instances else "not scored"
+
+
+def _score_line(ax, row, xy, offset, *, size, named):
+    """Place ``56 out of 99`` with its lower left corner at ``xy`` (axes fraction) moved by ``offset`` points.
+
+    The score is big and colored by how close it comes, ``out of`` small, what it is out of in the ink and,
+    when ``named``, that model's name in two small lines after it.
+    """
+    from matplotlib.offsetbox import AnnotationBbox, HPacker, TextArea
+
+    closeness = _closeness(row)
+    best, name = _out_of(row)
+    parts = [
+        TextArea(
+            f"{row.score:.0f}",
+            textprops={
+                "fontsize": size,
+                "family": _NUMERALS,
+                "weight": "bold",
+                "color": _score_color(closeness),
+                "gid": "score",
+                "path_effects": _glow(closeness),
+            },
+        ),
+        TextArea(
+            "out of",
+            textprops={
+                "fontsize": 7.5,
+                "family": _NUMERALS,
+                "style": "italic",
+                "color": _MUTED,
+            },
+        ),
+        TextArea(
+            f"{best:.0f}",
+            textprops={
+                "fontsize": 0.72 * size,
+                "family": _NUMERALS,
+                "color": _INK,
+                "gid": "attainable" if np.isfinite(row.attainable) else "answer-key",
+            },
+        ),
+    ]
+    if named:
+        parts.append(
+            TextArea(
+                name, textprops={"fontsize": 6, "color": _MUTED, "linespacing": 1.05}
+            )
+        )
+    ax.add_artist(
+        AnnotationBbox(
+            HPacker(children=parts, align="baseline", pad=0, sep=4),
+            xy,
+            xybox=offset,
+            xycoords="axes fraction",
+            boxcoords="offset points",
+            box_alignment=(0, 0),
+            frameon=False,
+            pad=0,
+            annotation_clip=False,
+        )
+    )
+
+
+def _score_header(ax, row):
+    """Above a cell's panel: ``56 out of 99`` and the model's name on the left, ``likely 27 to 77`` under the
+    score, the band in small capitals on the right."""
     from matplotlib.transforms import offset_copy
 
+    def raised(points):
+        return offset_copy(ax.transAxes, fig=ax.figure, y=points, units="points")
+
     if not _scored(row):
+        ax.text(
+            0,
+            1,
+            _unscored_words(row),
+            transform=raised(9),
+            va="baseline",
+            fontsize=13,
+            family=_NUMERALS,
+            style="italic",
+            color=_MUTED,
+            gid="band",
+        )
         return
-    transform = transform or ax.transAxes
-
-    def at(value):
-        return left + (right - left) * value / 100
-
-    style = {"transform": transform, "clip_on": False, "solid_capstyle": "butt"}
-    ax.plot([left, right], [y, y], color=track, linewidth=0.6, **style)
-    ax.plot(
-        [at(floor) for floor, _ in VERDICTS[:-1]],
-        [y] * 3,
-        "|",
-        color=track,
-        markersize=5,
-        markeredgewidth=0.6,
-        **style,
+    _score_line(ax, row, (0, 1), (0, 8), size=24, named=True)
+    ax.text(
+        0,
+        1,
+        _interval_words(row),
+        transform=raised(2),
+        va="baseline",
+        fontsize=6.8,
+        color=_MUTED,
+        gid="interval",
     )
-    if _has_interval(row):
-        ax.plot(
-            [at(row.score_low), at(row.score_high)],
-            [y, y],
-            color=color,
-            linewidth=1.4,
-            **style,
-        )
-    ax.plot(
-        [at(row.score)],
-        [y],
-        "o",
-        color=color,
-        markersize=3.2,
-        markeredgewidth=0,
-        **style,
+    ax.text(
+        1,
+        1,
+        _band_words(row),
+        transform=raised(13),
+        ha="right",
+        va="baseline",
+        fontsize=7,
+        weight="bold",
+        color=_MUTED,
+        gid="band",
     )
-    if np.isfinite(row.attainable):
-        above = offset_copy(transform, fig=ax.figure, y=_TRIANGLE_LIFT, units="points")
-        ax.plot(
-            [at(row.attainable)],
-            [y],
-            "v",
-            color=color,
-            markersize=_TRIANGLE_SIZE,
-            markeredgewidth=0,
-            gid="attainable",
-            **{**style, "transform": above},
+
+
+def _score_tile(ax, row):
+    """A cell of the compact picture: a tile tinted by the score's color, ``56 out of 99`` and the band on one
+    line, ``likely 27 to 77`` under them."""
+    import matplotlib.pyplot as plt
+
+    scored = _scored(row)
+    tint = (
+        _pale(_score_color(_closeness(row)), 0.1) if scored else _pale(_HAIRLINE, 0.3)
+    )
+    ax.add_patch(
+        plt.Rectangle(
+            (0.03, 0.06),
+            0.94,
+            0.88,
+            transform=ax.transAxes,
+            facecolor=tint,
+            edgecolor=_SURFACE,
         )
+    )
+    if not scored:
+        ax.text(
+            0.5,
+            0.5,
+            _unscored_words(row),
+            transform=ax.transAxes,
+            ha="center",
+            va="center",
+            fontsize=11,
+            family=_NUMERALS,
+            style="italic",
+            color=_MUTED,
+            gid="band",
+        )
+        return
+    _score_line(ax, row, (0.07, 0.4), (0, 0), size=17, named=False)
+    ax.text(
+        0.93,
+        0.5,
+        _band_words(row),
+        transform=ax.transAxes,
+        ha="right",
+        va="baseline",
+        fontsize=6,
+        weight="bold",
+        color=_MUTED,
+        gid="band",
+    )
+    ax.text(
+        0.07,
+        0.17,
+        _interval_words(row),
+        transform=ax.transAxes,
+        va="baseline",
+        fontsize=6.3,
+        color=_MUTED,
+        gid="interval",
+    )
 
 
 def _example(ax, entry, row):
@@ -1600,7 +1770,6 @@ def _example(ax, entry, row):
 
 def _plot_scorecard(card, *, compact=False):
     import matplotlib.pyplot as plt
-    from matplotlib.transforms import offset_copy
 
     table = card.table
     keys = list(dict.fromkeys(table["pattern"]))
@@ -1650,8 +1819,8 @@ def _plot_scorecard(card, *, compact=False):
     }
     with plt.rc_context(style):
         if compact:
-            width = 3.1 + 1.45 * len(levels) + 3.6
-            figure = plt.figure(figsize=(width, 1.45 + 0.42 * len(keys)))
+            width = 3.1 + 1.9 * len(levels) + 3.6
+            figure = plt.figure(figsize=(width, 1.45 + 0.55 * len(keys)))
             top = 1 - 0.95 / figure.get_figheight()
             grid = figure.add_gridspec(
                 len(keys) + 1,
@@ -1662,7 +1831,7 @@ def _plot_scorecard(card, *, compact=False):
                 bottom=0.02,
                 hspace=0.12,
                 wspace=0.05,
-                width_ratios=[3.1] + [1.45] * len(levels) + [3.6],
+                width_ratios=[3.1] + [1.9] * len(levels) + [3.6],
                 height_ratios=[0.8] + [1] * len(keys),
             )
             figure.text(
@@ -1689,10 +1858,12 @@ def _plot_scorecard(card, *, compact=False):
             checks_at = 0.95 + 0.24 * (verdict_text.count("\n") + 1) + 0.1
             legend = _wrap(
                 _LEGEND
-                + f" The line beside each score is its {_percent(card.interval_level)} interval on a 0 to 100 scale, "
-                "ticked at 40, 70 and 90; a question mark means it reaches into another band. The small "
-                "triangle above it is what a correctly specified model, fitted to the same history, "
-                "would score. "
+                + " Each score is out of what the fitted true model scores: a correctly specified "
+                f"model fitted to {_ATTAINABLE_SERIES} histories of the same kind (the attainable column), "
+                "or out of 100, the answer key, where a row has none. Its color runs from red, far below "
+                'that, through gray to blue, close to it, and glows from 80% of it. "Likely" gives the '
+                f"score's {_percent(card.interval_level)} interval over the card's "
+                f"{_count(card.instances, 'series', 'series')} per cell. "
                 "Panels show instance 1: gray dots are observations, the black line is the "
                 "answer key, blue crosses are the forecast.",
                 int(width * 15),
@@ -1701,7 +1872,7 @@ def _plot_scorecard(card, *, compact=False):
                 legend.count("\n") + 1
             )  # inches from the bottom, 8 pt lines
             bottom = legend_at + 0.13
-            height = checks_at + 0.75 + 1.5 * len(keys) + bottom
+            height = checks_at + 0.9 + 1.75 * len(keys) + bottom
             figure = plt.figure(figsize=(width, height))
             top = 1 - (checks_at + 0.45) / height
             grid = figure.add_gridspec(
@@ -1711,10 +1882,10 @@ def _plot_scorecard(card, *, compact=False):
                 right=0.99,
                 top=top,
                 bottom=bottom / height,
-                hspace=0.42,
+                hspace=0.6,
                 wspace=0.08,
                 width_ratios=[4.6] + [3.3] * len(levels) + [3.0],
-                height_ratios=[0.25] + [1] * len(keys),
+                height_ratios=[0.4] + [1] * len(keys),
             )
             figure.text(
                 0.012, 1 - 0.2 / height, headline, fontsize=17, weight="bold", va="top"
@@ -1792,65 +1963,13 @@ def _plot_scorecard(card, *, compact=False):
             notes = _mistake_notes(table.loc[table["pattern"] == key])
             for column, level in enumerate(levels, start=1):
                 index, row = rows_by_cell[(key, level)]
-                label, (fill, ink) = _badge(row)
                 ax = figure.add_subplot(grid[row_number, column])
                 if compact:
                     ax.set_axis_off()
-                    ax.add_patch(
-                        plt.Rectangle(
-                            (0.03, 0.08),
-                            0.94,
-                            0.84,
-                            transform=ax.transAxes,
-                            facecolor=fill,
-                            edgecolor=_SURFACE,
-                        )
-                    )
-                    ax.text(
-                        0.5,
-                        0.64 if _scored(row) else 0.5,
-                        label,
-                        transform=ax.transAxes,
-                        ha="center",
-                        va="center",
-                        color=ink,
-                        fontsize=9,
-                        weight="bold",
-                    )
-                    _whisker(
-                        ax,
-                        row,
-                        0.1,
-                        0.9,
-                        0.24,
-                        ink,
-                        _pale(ink, 0.5) if ink != _MUTED else _HAIRLINE,
-                    )
+                    _score_tile(ax, row)
                 else:
                     _example(ax, first[index], row)
-                    ax.text(
-                        0.0,
-                        1.03,
-                        f" {label} ",
-                        transform=ax.transAxes,
-                        va="bottom",
-                        ha="left",
-                        fontsize=9,
-                        weight="bold",
-                        color=ink,
-                        bbox={
-                            "facecolor": fill,
-                            "edgecolor": "none",
-                            "boxstyle": "round,pad=0.25",
-                        },
-                    )
-                    # On the badge's line, right of it: the score and its interval on a 0-100 scale.
-                    beside = offset_copy(
-                        ax.transAxes, fig=figure, y=4.5, units="points"
-                    )
-                    _whisker(
-                        ax, row, 0.55, 1.0, 1.03, _INK, _HAIRLINE, transform=beside
-                    )
+                    _score_header(ax, row)
             ax = figure.add_subplot(grid[row_number, len(levels) + 1])
             ax.set_axis_off()
             text = (
