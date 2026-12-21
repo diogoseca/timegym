@@ -106,6 +106,21 @@
   of numbers now written on one line. Reports saved before still load,
   compare and replay.
 
+### Changed
+
+- The scorecard picture writes each score as a number out of its attainable
+  score, `56 out of 99 · fitted true model`, with its interval under it as
+  `likely 27 to 77` and the band in small capitals on the right, in place of
+  the colored badge and the short 0 to 100 line with a dot and a triangle.
+  The picture no longer marks a band the interval does not settle with a
+  question mark: the interval under the score shows it. The printed card
+  keeps its question mark.
+  The score's color says how close it comes to what it is out of, from red
+  through gray to blue, and it glows from 80%. A row without an attainable
+  score is written out of 100, the answer key. The legend says how many series
+  each number comes from. The compact picture is a little wider and taller to
+  fit the words.
+
 ## 1.18.3 — 2026-12-06
 
 ### Added

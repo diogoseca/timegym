@@ -640,15 +640,25 @@ def test_the_printed_card_marks_unsettled_verdicts_and_says_how_many(last_value_
     assert _unsettled_line(0, 20, 10) == ""
 
 
-def test_the_picture_marks_unsettled_verdicts_in_both_modes(last_value_card):
-    row = last_value_card.unsettled.iloc[0]
-    label = f"{row['score']:.0f}  {row['verdict']}?"
-    settled = last_value_card.table[last_value_card.table["settled"]].iloc[0]
+def test_the_picture_writes_settled_and_unsettled_bands_alike_in_both_modes(last_value_card):
+    table = last_value_card.table
+    assert table["settled"].any() and not table["settled"].all()
     for compact in (False, True):
         figure = last_value_card.plot(compact=compact)
-        texts = [text.get_text().strip() for ax in figure.axes for text in ax.texts]
-        assert label in texts and f"{settled['score']:.0f}  {settled['verdict']}" in texts
+        assert _texts(figure, "band") == [_spaced(name) for name in table["verdict"]]  # no question mark
         plt.close(figure)
+
+
+def _spaced(words):
+    """A band as the picture writes it: capitals with a hair space between letters."""
+    return "\u200a".join(words.upper())
+
+
+def _texts(figure, gid):
+    """The words the picture draws with this ``gid``, cell by cell in table order."""
+    from matplotlib.text import Text
+
+    return [text.get_text() for text in figure.findobj(Text) if text.get_gid() == gid]
 
 
 @pytest.mark.parametrize("bad", [True, False, "0.95", float("nan"), float("inf"), 0, 1, 0.0, 1.0, 95, -0.5,
@@ -699,8 +709,9 @@ def test_the_level_is_written_as_a_percent(level, words):
 def test_the_printed_card_and_the_image_name_the_card_s_level(last_value_card):
     default = "the score's 95% interval reaches into another band."
     figure = last_value_card.plot()
-    assert "The line beside each score is its 95% interval on a 0 to 100 scale, ticked at 40, 70 and 90" in (
-        _caption(figure))
+    caption = _caption(figure)
+    assert '"Likely" gives the score\'s 95% interval over the card\'s 10 series per cell. Panels' in caption
+    assert "question mark" not in caption
     plt.close(figure)
     assert default in str(last_value_card)
     wide = Pipeline(LastValueForecaster()).scorecard(["trend"], instances=3, interval_level=0.99)
@@ -709,7 +720,7 @@ def test_the_printed_card_and_the_image_name_the_card_s_level(last_value_card):
             "another band.") in text and "95%" not in text
     figure = wide.plot()
     caption = _caption(figure)
-    assert "The line beside each score is its 99% interval on a 0 to 100 scale" in caption
+    assert '"Likely" gives the score\'s 99% interval over the card\'s 3 series per cell' in caption
     assert "95%" not in caption
     plt.close(figure)
 
@@ -834,7 +845,7 @@ def test_card_titles_drop_leading_underscores_from_class_names():
 
 
 def _attainable_marks(figure):
-    return [line for ax in figure.axes for line in ax.get_lines() if line.get_gid() == "attainable"]
+    return _texts(figure, "attainable")
 
 
 def test_a_pattern_without_a_fitted_estimator_has_no_attainable_score_or_mark(monkeypatch):
@@ -846,6 +857,7 @@ def test_a_pattern_without_a_fitted_estimator_has_no_attainable_score_or_mark(mo
     for compact in (False, True):
         figure = card.plot(compact=compact)
         assert not _attainable_marks(figure)
+        assert _texts(figure, "answer-key") == ["100"] * len(card.table)  # out of the answer key instead
         plt.close(figure)
 
 
@@ -853,9 +865,47 @@ def test_the_picture_marks_the_attainable_score_in_both_modes():
     card = Pipeline(LastValueForecaster()).scorecard(["noise", "trend"], instances=1)
     for compact in (False, True):
         figure = card.plot(compact=compact)
-        marks = _attainable_marks(figure)
-        assert len(marks) == 4 and all(mark.get_marker() == "v" for mark in marks)
+        assert _attainable_marks(figure) == [f"{value:.0f}" for value in card.table["attainable"]]
         plt.close(figure)
+
+
+def test_the_picture_writes_each_score_out_of_its_attainable_score_with_its_interval(last_value_card):
+    rows = list(last_value_card.table.itertuples())
+    for compact in (False, True):
+        figure = last_value_card.plot(compact=compact)
+        assert _texts(figure, "score") == [f"{row.score:.0f}" for row in rows]
+        assert _texts(figure, "attainable") == [f"{row.attainable:.0f}" for row in rows]
+        assert _texts(figure, "interval") == [f"likely {row.score_low:.0f} to {row.score_high:.0f}" for row in rows]
+        plt.close(figure)
+
+
+def test_a_score_s_color_runs_from_red_to_blue_and_glows_close_to_what_it_is_out_of(last_value_card):
+    from matplotlib.colors import to_hex
+    from matplotlib.text import Text
+
+    from timegym.scorecard import _CLOSENESS, _GLOW_FROM, _score_color
+
+    assert (_score_color(0), _score_color(1)) == (_CLOSENESS[0], _CLOSENESS[-1])
+    figure = last_value_card.plot()
+    scores = [text for text in figure.findobj(Text) if text.get_gid() == "score"]
+    closeness = [min(row.score / row.attainable, 1) for row in last_value_card.table.itertuples()]
+    assert any(share >= _GLOW_FROM for share in closeness) and any(share < _GLOW_FROM for share in closeness)
+    for text, share in zip(scores, closeness, strict=True):
+        assert to_hex(text.get_color()) == _score_color(share)
+        assert bool(text.get_path_effects()) == (share >= _GLOW_FROM)
+    plt.close(figure)
+
+
+@pytest.mark.parametrize("low, high, words", [(26.52, 77.29, "likely 27 to 77"), (2.81, 4.01, "likely 3 to 4"),
+                                              (1.77, 2.29, "likely 1.8 to 2.3"), (93.56, 99.63, "likely 94 to 100")])
+def test_an_interval_whose_ends_round_alike_keeps_one_decimal(low, high, words):
+    from types import SimpleNamespace
+
+    from timegym.scorecard import _interval_words
+
+    row = SimpleNamespace(score=(low + high) / 2, score_low=low, score_high=high, attainable=float("nan"),
+                          failed_checks=0, instances=10)
+    assert _interval_words(row) == words
 
 
 # --- Compare with a saved baseline -----------------------------------------------------------
