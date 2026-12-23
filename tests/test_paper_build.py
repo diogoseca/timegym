@@ -141,3 +141,54 @@ def test_bibliography_renders_a_book_without_url_with_edition_and_address(tmp_pa
     assert r"\emph{W}, arXiv:1910.05387, 2019." in bibliography
     with pytest.raises(ValueError, match="Missing url in bibliography entry b"):
         render_bibliography(r"\cite{b}", path)
+
+
+def test_the_scorecard_settings_table_matches_the_package():
+    import inspect
+
+    from timegym import scorecard
+    from timegym.grid import scenario_grid
+
+    text = (ROOT / "paper/main.tex").read_text(encoding="utf-8")
+    table = text.split(r"\label{tab:families}")[1].split(r"\label{tab:scorecard-settings}")[0]
+    words = " ".join(table.split())
+    cells = scenario_grid()
+    rows = {}
+    for cell in cells:
+        rows.setdefault(cell.pattern, []).append(cell)
+    low = {key: found[0].scenario.parameters for key, found in rows.items()}
+    levels = sorted({cell.noise_sd for cell in cells})
+    assert levels == [0.5, 2.0]
+    assert {cell.scenario.history_length for cell in cells} == {120}
+    assert {cell.scenario.horizon for cell in cells} == {24}
+    assert "Each history has 120 steps and each forecast 24" in words
+    assert "noise levels with standard deviation 0.5 and 2" in words
+    for found in rows.values():
+        for cell in found:
+            parameters = cell.scenario.parameters
+            assert parameters.get("noise", parameters.get("sigma")) == cell.noise_sd
+    sine = f"amplitude {low['seasonal']['amplitude']:g} and period {low['seasonal']['period']:g}"
+    expected = {
+        "noise": f"Pure noise & White noise around {low['noise']['mean']:g}",
+        "level": f"Noise around a fixed level & White noise around {low['level']['mean']:g}",
+        "trend": f"slope {low['trend']['slope']:g} per step",
+        "seasonal": f"sine wave of {sine}",
+        "trend_seasonal": f"slope {low['trend_seasonal']['slope']:g} plus the sine wave of "
+                          f"amplitude {low['trend_seasonal']['amplitude']:g} and period "
+                          f"{low['trend_seasonal']['period']:g}",
+        "level_shift": f"jumps to {low['level_shift']['changes']['intercept']:g} at step "
+                       f"{low['level_shift']['change_point']}",
+        "mean_reverting": f"$\\phi={low['mean_reverting']['phi']:g}$, shock s.d.\\ {low['mean_reverting']['sigma']:g}",
+        "cycles": f"$\\phi_1={low['cycles']['phi1']:.3f}$, $\\phi_2={low['cycles']['phi2']:g}$",
+        "random_walk": f"Random walk & Shock s.d.\\ {low['random_walk']['sigma']:g}",
+        "random_walk_drift": f"Drift {low['random_walk_drift']['drift']:g} per step, shock s.d.\\ "
+                             f"{low['random_walk_drift']['sigma']:g}",
+    }
+    assert set(expected) == set(rows)
+    for key, phrase in expected.items():
+        assert phrase in words, key
+    assert f"shock s.d.\\ {low['cycles']['sigma']:g}" in words
+    assert low["level_shift"]["change_point"] == 120 - 120 // 4
+    defaults = inspect.signature(scorecard._scorecard).parameters
+    assert defaults["instances"].default == 10 and "averages 10 series by default" in words
+    assert scorecard._ATTAINABLE_SERIES == 200 and "scored on 200 further series" in words

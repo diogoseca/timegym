@@ -41,6 +41,9 @@ FIGURES = {
                                    "experiments/protocol-v2-followup.json",
                                    "experiments/results-v2-followup/results.json",
                                    "experiments/results-v2-followup/manifest.json"]),
+    "paper-detection-curves": (_builder("figure_curves", "build_curves"),
+                               [f"{PAPER}/figure_curves.py", "experiments/results-v3/part-1/results.json",
+                                "experiments/results-v3/part-1/manifest.json"]),
 }
 
 # Fingerprints recorded at the top level of a full render.
@@ -48,7 +51,8 @@ ALL_INPUTS = ["experiments/results/results.json", "experiments/results-v2/result
               "experiments/results-v2-followup/results.json",
               f"{PAPER}/render_figures.py", f"{PAPER}/figure_evidence.py",
               f"{PAPER}/vector_canvas.py", f"{PAPER}/figure_common.py",
-              f"{PAPER}/figure_scorecard.py", f"{PAPER}/figure_dependence.py"]
+              f"{PAPER}/figure_scorecard.py", f"{PAPER}/figure_dependence.py", f"{PAPER}/figure_curves.py",
+              "experiments/results-v3/part-1/results.json"]
 
 
 def digests(root: Path, names):

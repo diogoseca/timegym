@@ -58,7 +58,8 @@ def test_the_abstract_words_match_the_mutant_counts(summary):
     changed = macros["ThirdSilent"]
     abstract = (ROOT / "paper/main.tex").read_text(encoding="utf-8").split(r"\end{abstract}")[0]
     words = " ".join(abstract.split())
-    assert "implementation caught all and a paired comparison with the bug-free pipeline nearly all" in words
+    assert ("implementation caught all and a paired comparison with the bug-free pipeline nearly all, because "
+            "both compare with a trusted version of the pipeline. Without one, alarms") in words
     assert macros["ThirdSecondCaught"] == changed and macros["ThirdPairedCaught"] >= 0.95 * changed
     assert "realized error caught most, each shift check half, and the output checks few" in words
     assert min(macros["ThirdKeyCaught"], macros["ThirdLossCaught"]) >= 0.8 * changed

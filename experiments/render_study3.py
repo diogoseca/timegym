@@ -16,6 +16,8 @@ import json
 from pathlib import Path
 from statistics import stdev
 
+from scipy.stats import binomtest
+
 from timegym.statistics import wilson_interval
 
 from .common import require_conclusion, sha256
@@ -207,6 +209,48 @@ def clean_alarms(learner):
             "conditions": len(learner["clean"]), **level}
 
 
+# Levels k/240 compared on the detection curves, k = 1, ..., CURVE_LEVELS: up to a 10% level.
+CURVE_LEVELS = 24
+CURVE_LEVEL = 12  # 12/240, the 5% level of every calibrated alarm
+
+
+def curve_summary(ridge):
+    """The two alarms on the plan's detection curves, and a paired sign test of the mutants' rates at 5%.
+
+    The plan (part_1.curves) defines each source's curve as the alarm rate of each non-equivalent mutant among
+    its evaluated cases, pooled over the conditions and averaged over the mutants. The rates at the 5% level are
+    rebuilt here from the per-mutant alarm counts and must reproduce the saved curve. The sign test was added
+    after the results were known.
+    """
+    curves = ridge["curves"]
+    out = {"false_alarm": {alarm: curves[alarm]["false_alarm"]["intervals"][str(CURVE_LEVEL)]
+                           for alarm in ("answer_key", "loss")}, "sources": {}}
+    for kind in KINDS:
+        rates = []
+        for source in ridge["sources"]:
+            if not source.get("conditions") or kind not in kinds_of(source):
+                continue
+            rows = {alarm: [row["statistical"][alarm] for row in source["conditions"].values()]
+                    for alarm in ("answer_key", "loss")}
+            cases = {alarm: sum(row["cases"] for row in found) for alarm, found in rows.items()}
+            if cases["loss"] and cases["answer_key"]:
+                rates.append({alarm: sum(row["alarms"] for row in found) / cases[alarm]
+                              for alarm, found in rows.items()})
+        mean = {alarm: sum(rate[alarm] for rate in rates) / len(rates) for alarm in ("answer_key", "loss")}
+        saved = {alarm: curves[alarm]["detection"][kind]["pooled"] for alarm in ("answer_key", "loss")}
+        for alarm in mean:
+            if abs(mean[alarm] - saved[alarm][CURVE_LEVEL - 1]) > 1e-12:
+                raise ValueError(f"The {alarm} detection curve of {kind} does not match its per-mutant alarms")
+        more = sum(rate["answer_key"] > rate["loss"] for rate in rates)
+        less = sum(rate["answer_key"] < rate["loss"] for rate in rates)
+        out["sources"][kind] = {
+            "mutants": len(rates), **mean, "more": more, "less": less, "ties": len(rates) - more - less,
+            "p_value": binomtest(more, more + less, 0.5).pvalue if more + less else 1.0,
+            "above_everywhere": all(key > loss for key, loss in zip(saved["answer_key"][:CURVE_LEVELS],
+                                                                     saved["loss"][:CURVE_LEVELS]))}
+    return out
+
+
 def part_1_summary(records):
     ridge = records["parts"]["part-1"]["ridge"]
     funnel = ridge["funnel"]["cosmic_ray"]
@@ -216,7 +260,7 @@ def part_1_summary(records):
                "not_runnable": funnel["stages"]["run"] - funnel["stages"]["runnable"],
                "screen_misses": sum(ridge["funnel"][kind]["screen_misses"] for kind in KINDS),
                "equivalent_at": {size: row["equivalent"] for size, row in funnel["equivalence_sensitivity"].items()},
-               "subject_lines": records["subject_lines"]}
+               "subject_lines": records["subject_lines"], "curves": curve_summary(ridge)}
     members = [source for source in ridge["sources"] if source.get("conditions") and "cosmic_ray" in kinds_of(source)]
     groups = {"loop": ("predict",), "scaling": ("apply_scaler", "invert_scaler"),
               "lags": ("training_matrix", "prediction_row", "fit_scaler")}
@@ -389,7 +433,9 @@ def zoo_summary(records):
     groups = {name: [cells[PRETRAINED, (pattern, sd)] for pattern in patterns for sd in noise]
               for name, patterns in PRETRAINING_OVERLAP.items()}
     lowest = min((key for key in marks), key=lambda key: cells[PRETRAINED, key])
+    above = [score - marks[key] for (model, key), score in cells.items() if score > marks[key]]
     return {"models": models, "cells": cells, "marks": marks, "failed": failed, "order": order, "noise": noise,
+            "above_mark": len(above), "above_mark_most": max(above, default=0.0),
             "pretrained": {"revision": pretrained["pretrained_environment"]["resolved_commit"],
                            "torch": pretrained["pretrained_environment"]["torch_version"],
                            "threads": pretrained["pretrained_environment"]["torch_threads"],
@@ -478,6 +524,20 @@ def check_study3_conclusions(summary):
                        "catalogue mutants")
     require_conclusion(ray["mutants"] - ray["checks"]["paired"]["any"] == len(first["unpaired"]) == 1,
                        "the paired check missed only the generated mutant that has no evaluable case")
+    curves = first["curves"]
+    for kind in KINDS:
+        row = curves["sources"][kind]
+        require_conclusion(row["above_everywhere"] and row["less"] == 0,
+                           f"for {kind} the answer-key alarm's detection curve lies above the loss alarm's at every "
+                           "level up to 10%, and no mutant has a lower answer-key rate at 5%")
+    require_conclusion(curves["sources"]["cosmic_ray"]["p_value"] < 1e-8
+                       and curves["sources"]["catalogue"]["p_value"] < 0.001
+                       and binomtest(curves["sources"]["study2"]["mutants"], curves["sources"]["study2"]["mutants"],
+                                     0.5).pvalue > 0.05,
+                       "the sign test separates the alarms on the generated and catalogue mutants, and the four "
+                       "Study 2 bugs are too few for it")
+    require_conclusion(all(row["ci95"][0] <= 0.05 <= row["ci95"][1] for row in curves["false_alarm"].values()),
+                       "at the 5% level both alarms fired on the bug-free pipeline about as often as their level")
     records = summary["records"]
     require_conclusion(records["shared_sources"] == 3
                        and records["mutant_labels"] == sum(first["caught"][kind]["generated"] for kind in KINDS)
@@ -624,6 +684,8 @@ def check_study3_conclusions(summary):
     zoo = summary["zoo"]
     require_conclusion(zoo["failed"] == 0 and len(zoo["models"]) == 9 and len(zoo["marks"]) == 20,
                        "nine models are scored on the 20 cells and no check failed for any of them")
+    require_conclusion(0 < zoo["above_mark"] <= 0.1 * len(zoo["cells"]) and zoo["above_mark_most"] < 2,
+                       "a few model cells score above their row's attainable mark, none by two points or more")
     groups = zoo["pretrained"]["groups"]
     require_conclusion(zoo["pretrained"]["lowest"][0] in PRETRAINING_OVERLAP["resembling"]
                        and min(groups["resembling"]) < min(groups["not_contained"])
@@ -655,6 +717,8 @@ def study3_macros(summary):
 
     return {
         "ThirdSubjectLines": first["subject_lines"], "ThirdMutantSources": summary["records"]["mutant_sources"],
+        "ThirdZooCells": len(zoo["cells"]), "ThirdZooAboveMark": zoo["above_mark"],
+        "ThirdZooAboveMarkMost": f"{zoo['above_mark_most']:.1f}",
         "ThirdPython": summary["records"]["pythons"][0],
         "ThirdGenerated": first["generated"], "ThirdCrashing": first["not_runnable"],
         "ThirdEquivalent": ray["equivalent"], "ThirdSilent": ray["mutants"],
@@ -711,9 +775,39 @@ def _table(caption, label, columns, head, body, size="small", separation=None):
     return "\n".join(lines)
 
 
+CURVES_FIGURE = r"""\begin{figure}[!t]
+\centering
+% BEGIN VECTOR FIGURE paper-detection-curves
+\input{figures/paper-detection-curves.tikz}
+% END VECTOR FIGURE paper-detection-curves
+\caption{\textbf{Detection curves of the two calibrated alarms}, the
+comparison that Study 3's plan named. Ridge pipeline, six conditions,
+93 evaluation cases each. For each source of mutants and each level
+$k/240$ ($k=1,\ldots,24$), the alarm rate of each mutant that changes a
+forecast, among its evaluated cases and pooled over the conditions, is
+averaged over the mutants; the generated mutant that returns no forecast
+has no evaluated case. Right: the share of the bug-free pipeline's 558
+evaluation cases on which each alarm fired; the gray diagonal is the
+level itself. Solid: alarm on the distance from the answer key; dashed:
+alarm on realized error. As the plan says, the curves are drawn without
+intervals.}
+\label{fig:detection-curves}
+\end{figure}"""
+
+
+def _p_value(value):
+    return "$p<10^{-8}$" if value < 1e-8 else f"$p={value:.1g}$"
+
+
 def mutants_section(first):
     ray, catalogue, bugs = (first["caught"][kind] for kind in KINDS)
     groups, clean = first["by_function"], first["clean"]
+    curves = first["curves"]
+    ray_curve, catalogue_curve, bugs_curve = (curves["sources"][kind] for kind in KINDS)
+    false_alarm = curves["false_alarm"]
+
+    def pair(row):
+        return f"{_percent(row['answer_key'])}\\% against {_percent(row['loss'])}\\%"
 
     def entry(kind, check):
         row = first["caught"][kind]["checks"][check]
@@ -759,6 +853,24 @@ def mutants_section(first):
         f"{catalogue['checks']['loss']['any']} catalogue mutants ({catalogue['checks']['answer_key']['pairs']} "
         f"against {catalogue['checks']['loss']['pairs']}), and the Study 2 bugs in "
         f"{bugs['checks']['answer_key']['pairs']} against {bugs['checks']['loss']['pairs']} pairs.",
+        "",
+        "The plan compares the two alarms on detection curves, not on counts of Holm rejections, whose families "
+        r"differ in size between the sources. Figure~\ref{fig:detection-curves} draws them for levels up to 10\%: "
+        "at each level $k/240$, the share of a mutant's evaluation cases on which the alarm fired, averaged over "
+        "the mutants of a source. The answer-key alarm's curve lies above the loss alarm's at every level for all "
+        f"three sources. At the 5\\% level it flagged on average {pair(ray_curve)} of a generated mutant's cases, "
+        f"{pair(catalogue_curve)} for the catalogue mutants and {pair(bugs_curve)} for the Study 2 bugs, while on "
+        f"the bug-free pipeline the two fired on {_percent(false_alarm['answer_key']['rate'])}\\% and "
+        f"{_percent(false_alarm['loss']['rate'])}\\% of the {false_alarm['loss']['n']} evaluation cases. A paired "
+        "sign test on the mutants' rates at that level, added after the results were known, finds the answer-key "
+        f"rate higher for {ray_curve['more']} generated mutants, lower for {ray_curve['less'] or 'none'} and equal "
+        f"for {ray_curve['ties']} (two-sided {_p_value(ray_curve['p_value'])}), and higher for "
+        f"{catalogue_curve['more']} of the {catalogue_curve['mutants']} catalogue mutants and lower for "
+        f"{catalogue_curve['less'] or 'none'} ({_p_value(catalogue_curve['p_value'])}); "
+        f"the {'four' if bugs_curve['mutants'] == 4 else bugs_curve['mutants']} Study 2 bugs are too few for the "
+        "test.",
+        "",
+        CURVES_FIGURE,
         "",
         f"Each shift check caught {ray['checks']['scalar_shift']['any']} of the {ray['mutants']} generated "
         "mutants. Grouped by the function they change, a breakdown made after the results were known, the shift "

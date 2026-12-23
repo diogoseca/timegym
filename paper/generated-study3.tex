@@ -37,6 +37,27 @@ Paired check with the clean pipeline & 43 (215) & 15 (63) & 4 (22) \\
 
 The second implementation flagged every mutant in every condition in which the mutant returned a forecast. The 8 pairs it did not flag belong to 2 generated mutants that raise an exception on every case of four conditions, where the output checks report them. The paired check missed one generated mutant, which returns no valid forecast on any case and so leaves nothing to pair; the output checks caught it. The answer-key alarm caught at least as many mutants as the loss alarm in every set: 40 against 37 generated mutants (210 against 186 pairs), 14 against 13 catalogue mutants (55 against 39), and the Study 2 bugs in 20 against 16 pairs.
 
+The plan compares the two alarms on detection curves, not on counts of Holm rejections, whose families differ in size between the sources. Figure~\ref{fig:detection-curves} draws them for levels up to 10\%: at each level $k/240$, the share of a mutant's evaluation cases on which the alarm fired, averaged over the mutants of a source. The answer-key alarm's curve lies above the loss alarm's at every level for all three sources. At the 5\% level it flagged on average 73.9\% against 64.1\% of a generated mutant's cases, 48.5\% against 39.5\% for the catalogue mutants and 65.5\% against 60.9\% for the Study 2 bugs, while on the bug-free pipeline the two fired on 5.9\% and 5.2\% of the 558 evaluation cases. A paired sign test on the mutants' rates at that level, added after the results were known, finds the answer-key rate higher for 28 generated mutants, lower for none and equal for 15 (two-sided $p<10^{-8}$), and higher for 12 of the 15 catalogue mutants and lower for none ($p=0.0005$); the four Study 2 bugs are too few for the test.
+
+\begin{figure}[!t]
+\centering
+% BEGIN VECTOR FIGURE paper-detection-curves
+\input{figures/paper-detection-curves.tikz}
+% END VECTOR FIGURE paper-detection-curves
+\caption{\textbf{Detection curves of the two calibrated alarms}, the
+comparison that Study 3's plan named. Ridge pipeline, six conditions,
+93 evaluation cases each. For each source of mutants and each level
+$k/240$ ($k=1,\ldots,24$), the alarm rate of each mutant that changes a
+forecast, among its evaluated cases and pooled over the conditions, is
+averaged over the mutants; the generated mutant that returns no forecast
+has no evaluated case. Right: the share of the bug-free pipeline's 558
+evaluation cases on which each alarm fired; the gray diagonal is the
+level itself. Solid: alarm on the distance from the answer key; dashed:
+alarm on realized error. As the plan says, the curves are drawn without
+intervals.}
+\label{fig:detection-curves}
+\end{figure}
+
 Each shift check caught 22 of the 44 generated mutants. Grouped by the function they change, a breakdown made after the results were known, the shift checks caught all 11 mutants of the forecasting loop, 11 of the 21 mutants of the two functions that apply and invert the scaling, and none of the 12 mutants of the lag construction and of the scaler fit. The catalogue agrees: the common shift check caught only its two inverse-transform mutants, the per-series check those and the two column swaps, and the other 11 (lag window, lag order, recursion state, horizon index, seasonal period, dropped training rows and a reused feature scaler) passed both.
 
 No deterministic check alarmed on the clean pipeline, on 332 cases in each condition (239 calibration and 93 evaluation cases). At the 5\% level the loss alarm fired on 29/558 [3.6, 7.4]\% of the clean evaluation cases and the answer-key alarm on 33/558 [4.2, 8.2]\%.
