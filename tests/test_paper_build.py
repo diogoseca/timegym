@@ -66,12 +66,15 @@ def test_the_abstract_is_plain_text_within_the_arxiv_limit(paper_tree):
 
     text = plain_abstract(ROOT / "paper")
     assert 1_000 < len(text) <= ARXIV_LIMIT == 1920
-    assert "\\" not in text and "of 44 that silently change a forecast" in text
+    assert "\\" not in text and "Of those that ran and changed the forecasts" in text
+    assert text.endswith("are open in the GitHub repository diogoseca/timegym.") and "http" not in text
+    manuscript = paper_tree / "main.tex"
+    manuscript.write_text(manuscript.read_text().replace("Of those that ran", r"Of the \ThirdSilent{} that ran"))
+    assert "Of the 44 that ran" in plain_abstract(paper_tree)
     macros = paper_tree / "generated-macros.tex"
     macros.write_text(macros.read_text().replace(r"\newcommand{\ThirdSilent}", r"\newcommand{\ThirdOther}"))
     with pytest.raises(ValueError, match="ThirdSilent"):
         plain_abstract(paper_tree)
-    manuscript = paper_tree / "main.tex"
     manuscript.write_text(manuscript.read_text().replace(r"\ThirdSilent{}", r"\emph{44}" + " word" * 400))
     with pytest.raises(ValueError, match="markup"):
         plain_abstract(paper_tree)

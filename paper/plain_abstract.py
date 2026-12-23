@@ -6,7 +6,8 @@
 The abstract of main.tex quotes numbers through macros of generated-macros.tex. arXiv takes the
 abstract as plain text of at most 1,920 characters, so this script fills the macros in, prints
 the text and its length, and fails when a macro is undefined, when LaTeX markup is left, or
-when the text is too long. It uses only the Python standard library.
+when the text is too long. A link keeps only its text (href) or its address (url), because arXiv
+shows a web address in the abstract as "this https URL". It uses only the Python standard library.
 """
 from __future__ import annotations
 
@@ -31,6 +32,8 @@ def plain_abstract(paper_dir: Path = PAPER_DIR) -> str:
             raise ValueError(f"The abstract uses \\{match.group(1)}, which generated-macros.tex does not define")
         return macros[match.group(1)]
 
+    body = re.sub(r"\\href\{[^}]*\}\{([^}]*)\}", r"\1", body)
+    body = re.sub(r"\\url\{([^}]*)\}", r"\1", body)
     text = " ".join(re.sub(r"\\([A-Za-z]+)\{\}", fill, body).split())
     left = re.findall(r"\\[A-Za-z]+|[{}$~]", text)
     if left:
