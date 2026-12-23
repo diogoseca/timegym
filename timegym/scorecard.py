@@ -29,7 +29,14 @@ from .contracts import (
 )
 from .diagnostics import _holm, _sign_flip_pvalue
 from .evaluation import ForecastRun
-from .grid import PATTERNS, GridCell, Pattern, _history_length_of, scenario_grid
+from .grid import (
+    PATTERNS,
+    GridCell,
+    Pattern,
+    _built_in,
+    _history_length_of,
+    scenario_grid,
+)
 from .models import _fresh_from, _is_maker, _steps_name
 from .plotting import _BAND_COLORS, _FORECAST, _HAIRLINE, _INK, _MUTED, _SURFACE
 from .reporting import CHECKS, TestReport, _case_checks, _own_checks, _is_scored
@@ -180,8 +187,8 @@ def _subset_scores(unavoidable, avoidable, valid, subsets):
 _ATTAINABLE_SERIES = 200
 _ATTAINABLE_SEED = 1_000_000
 
-# The attainable scores of the default grid (120 steps of history, 24 ahead), by pattern and noise
-# sd, rounded to one decimal. tools/attainable_table.py recomputes them; its --check mode allows
+# The attainable scores of the default grid and of MORE_PATTERNS at the same two noise levels (120
+# steps of history, 24 ahead), by pattern and noise sd, rounded to one decimal. tools/attainable_table.py recomputes them; its --check mode allows
 # 0.3 points, because the likelihood optimizers end slightly differently on other SciPy versions
 # and platforms.
 _ATTAINABLE = {
@@ -195,6 +202,10 @@ _ATTAINABLE = {
     "cycles": {0.5: 92.6, 2.0: 92.9},
     "random_walk": {0.5: 99.8, 2.0: 98.9},
     "random_walk_drift": {0.5: 87.3, 2.0: 90.2},
+    "damped_trend": {0.5: 89.9, 2.0: 86.0},
+    "growing_season": {0.5: 91.3, 2.0: 91.3},
+    "drifting_season": {0.5: 99.0, 2.0: 97.5},
+    "short_memory": {0.5: 98.4, 2.0: 98.8},
 }
 
 
@@ -244,14 +255,14 @@ def _point_forecast(output, task):
 @functools.lru_cache(maxsize=None)
 def _simulated_attainable(key, noise_sd, history_length, horizon):
     """The attainable score of a row off the shipped table, computed once per session."""
-    pattern = PATTERNS[key]
+    pattern = _built_in(key)
     return _attainable_score(pattern, pattern.build(noise_sd, history_length, horizon))
 
 
 def _attainable(cell, simulate=False):
     """What the pattern's own model family, fitted to each history, scores on this cell's row.
 
-    A stored value for the default grid; off it, NaN unless ``simulate`` is true. NaN for a pattern
+    A stored value for the default grid and the rows of ``MORE_PATTERNS``; off it, NaN unless ``simulate`` is true. NaN for a pattern
     without a fitted family. Your own pattern has no stored value: with ``simulate`` its score is
     simulated on every call, since nothing says two patterns of yours with one key are the same.
     """
@@ -260,7 +271,7 @@ def _attainable(cell, simulate=False):
     if pattern.attainable_by is None:
         return np.nan
     history_length, horizon = _history_length_of(cell.scenario), cell.scenario.horizon
-    built_in = PATTERNS.get(key) is pattern
+    built_in = _built_in(key) is pattern
     if (
         built_in
         and (history_length, horizon) == (120, 24)
@@ -277,8 +288,8 @@ def _attainable(cell, simulate=False):
 
 
 def _pattern_of(cell):
-    """The Pattern behind a cell: your own, or one of ``PATTERNS`` for a cell made without one."""
-    return cell.definition if cell.definition is not None else PATTERNS[cell.pattern]
+    """The Pattern behind a cell: your own, or a built-in one for a cell made without one."""
+    return cell.definition if cell.definition is not None else _built_in(cell.pattern)
 
 
 # %% ../source/13_scorecard.ipynb #scorecard-mistakes
@@ -755,7 +766,8 @@ class Scorecard:
     it is what that family loses to estimating its parameters from the
     history. It belongs to the row, not to the series this card drew, and is
     itself an estimate, good to about a point; a model can land above it on a
-    given card. The default grid's values are stored. Other noise levels,
+    given card. The values of the default grid and of ``MORE_PATTERNS`` at the
+    same noise levels are stored. Other noise levels,
     history lengths and horizons get NaN unless the card was made with
     ``simulate_attainable=True``, which simulates them once per session: about 3 to 5
     seconds for each autoregressive or random-walk cell, well under a second

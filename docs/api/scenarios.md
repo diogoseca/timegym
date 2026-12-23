@@ -9,8 +9,9 @@ model never sees the future or the answer key; only the scorer does.
 
 `Scenario(kind, history_length=120, horizon=12, parameters={}, n_targets=1,
 seed=0).generate(seed=None)` returns a `Case(task, observed, reference, manifest)`.
-Core kinds: `white_noise`, `trend`, `seasonal`, `ar1`, `random_walk`. Additional
-joint-capable kinds: `composite`, `merton_jump_diffusion`, `garch`,
+Core kinds: `white_noise`, `trend`, `seasonal`, `ar1`, `random_walk`. Kinds for
+the textbook's distinctions: `ar2`, `damped_trend`, `multiplicative_seasonal`,
+`seasonal_random_walk`, `ma1`. Additional joint-capable kinds: `composite`, `merton_jump_diffusion`, `garch`,
 `markov_switching`. Parameters are
 validated and serialized in their resolved form, including target-wise values
 and the innovation correlation matrix. The four additional controlled families
@@ -32,6 +33,10 @@ Configurations and reports record the identifiers, not the display names.
 | `ar1` | Stationary AR(1) | Its effect decays, possibly alternating in sign |
 | `random_walk`, `drift=0` | Random walk without drift | Its effect persists in the level |
 | `random_walk`, nonzero `drift` | Random walk with drift | Its effect persists, alongside an expected change per step |
+| `damped_trend` | Damped trend | It moves the slope, which fades by `phi` per step, and the level, where it stays |
+| `multiplicative_seasonal` | Trend × seasonality + white noise | A fresh deviation from a line times a cycle |
+| `seasonal_random_walk` | Seasonal random walk | Its effect persists at its step of the cycle, every cycle after |
+| `ma1` | MA(1) | It counts at its own step and the next |
 
 A random walk is **not white noise in levels**. It accumulates white-noise
 innovations: `Y[t] = Y[t-1] + drift + epsilon[t]`. Its increments, after
@@ -68,10 +73,28 @@ and starts in its stationary distribution. With complex roots its shocks ring
 and fade, giving irregular cycles with no fixed period. It is a known-parameter
 kind but not one of `CORE_KINDS`, so the default suite is unchanged.
 
-`ar1`, `ar2` and `random_walk` accept an optional `noise` parameter: the
+The rows of `MORE_PATTERNS` ([More rows by name](scorecard.md#more-rows-by-name))
+use four more kinds:
+
+```text
+damped_trend:             b[t] = phi*b[t-1] + e[t],  level[t] = level[t-1] + b[t],  Y[t] = level[t]
+multiplicative_seasonal:  Y[t] = (intercept + slope*t) * (1 + amplitude*sin(2*pi*t/period)) + e[t]
+seasonal_random_walk:     Y[t] = Y[t-period] + e[t]
+ma1:                      Y[t] = mean + e[t] + theta*e[t-1]
+```
+
+Defaults: `damped_trend` `phi=0.95, sigma=0.1`; `multiplicative_seasonal`
+`intercept=5, slope=0.1, amplitude=0.3, period=12, sigma=1`;
+`seasonal_random_walk` `amplitude=1, period=12, sigma=1`; `ma1` `theta=0.8,
+sigma=1`; every other `mean` and `intercept` is 0. The `Scenario` docstring
+below says how each one starts.
+
+`ar1`, `ar2`, `random_walk`, `damped_trend`, `seasonal_random_walk` and `ma1`
+accept an optional `noise` parameter: the
 standard deviation of measurement noise added to each observation of the
 hidden process. The noise is drawn after the process shocks, so changing it
-keeps the hidden path. With `noise` set (and always for `ar2`) the reference is
+keeps the hidden path. With `noise` set (and always for `ar2`, `damped_trend`,
+`seasonal_random_walk` and `ma1`, whose slope, cycle or latest shock is hidden) the reference is
 the exact Kalman-filter prediction given the noisy history, and
 `reference.conditioning["reference_method"]` is `"kalman_filter"`. Without
 `noise`, `ar1` and `random_walk` keep their analytic references and manifests.

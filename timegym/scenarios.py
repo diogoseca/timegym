@@ -30,6 +30,21 @@ _DEFAULTS = {
     "ar1": {"mean": 0.0, "phi": 0.8, "sigma": 1.0},
     "random_walk": {"intercept": 0.0, "drift": 0.0, "sigma": 1.0},
     "ar2": {"mean": 0.0, "phi1": 1.0, "phi2": -0.5, "sigma": 1.0},
+    "damped_trend": {"intercept": 0.0, "phi": 0.95, "sigma": 0.1},
+    "multiplicative_seasonal": {
+        "intercept": 5.0,
+        "slope": 0.1,
+        "amplitude": 0.3,
+        "period": 12.0,
+        "sigma": 1.0,
+    },
+    "seasonal_random_walk": {
+        "mean": 0.0,
+        "amplitude": 1.0,
+        "period": 12.0,
+        "sigma": 1.0,
+    },
+    "ma1": {"mean": 0.0, "theta": 0.8, "sigma": 1.0},
 }
 
 # The five families of the original suite; ``default_scenarios`` draws these.
@@ -37,8 +52,18 @@ CORE_KINDS = ("white_noise", "trend", "seasonal", "ar1", "random_walk")
 # Families whose shocks persist. They also accept optional measurement
 # ``noise``: independent Gaussian error added to each observation, which
 # hides the process's current state from the forecaster.
-_MEASURED_KINDS = ("ar1", "ar2", "random_walk")
-_SCALAR_PARAMETERS = {"phi", "phi1", "phi2", "period"}
+_MEASURED_KINDS = (
+    "ar1",
+    "ar2",
+    "random_walk",
+    "damped_trend",
+    "seasonal_random_walk",
+    "ma1",
+)
+# Families whose answer key always comes from the Kalman filter, measurement noise or not:
+# part of their state (the AR(2)'s previous value, a slope, a cycle, the latest shock) is hidden.
+_FILTERED_KINDS = ("ar2", "damped_trend", "seasonal_random_walk", "ma1")
+_SCALAR_PARAMETERS = {"phi", "phi1", "phi2", "period", "theta"}
 
 # %% ../source/01_synthetic_data.ipynb #01_synthetic_data-09
 
@@ -67,6 +92,10 @@ def scenario_label(kind: str, parameters=None, *, target_index=None) -> str:
         "seasonal": "Seasonality + white noise",
         "ar1": "Stationary AR(1)",
         "ar2": "Stationary AR(2)",
+        "damped_trend": "Damped trend",
+        "multiplicative_seasonal": "Trend × seasonality + white noise",
+        "seasonal_random_walk": "Seasonal random walk",
+        "ma1": "MA(1)",
     }
     if kind == "random_walk":
         drift = _real_array(parameters.get("drift", 0.0), "drift")
@@ -184,6 +213,23 @@ class Scenario:
     four controlled families snapshot resolved parameters at construction;
     create a new Scenario to change their parameters.
 
+    Four kinds test what exponential smoothing and ARIMA models are built
+    to tell apart. ``damped_trend`` has a level that moves by a slope, and
+    the slope keeps ``phi`` of itself each step plus a shock of ``sigma``.
+    It starts at ``intercept`` with
+    the slope drawn from its long-run spread. ``multiplicative_seasonal`` is
+    the line ``intercept + slope * t`` times ``1 + amplitude * sin(2 pi t /
+    period)``, plus white noise: the cycle swings further as the level
+    grows. ``seasonal_random_walk`` repeats a cycle of ``period`` steps (a
+    whole number) whose every step wanders: each value is the one a cycle
+    earlier plus a shock, starting from ``mean + amplitude * sin(2 pi t /
+    period)``. ``ma1`` is ``mean + e_t + theta * e_{t-1}``: each shock counts
+    at its own step and the next, and no further; it starts in its
+    stationary distribution. ``damped_trend``, ``seasonal_random_walk`` and
+    ``ma1`` accept measurement ``noise``, and their answer key always comes
+    from the Kalman filter; that of ``multiplicative_seasonal`` is its
+    pattern.
+
     ``history_length`` is the number of steps of history a case holds and
     ``horizon`` the number to forecast. ``context_length`` is the old name of
     ``history_length``; it still works and warns.
@@ -281,9 +327,21 @@ class Scenario:
                     "Stationary ar2 requires phi1 + phi2 < 1, phi2 - phi1 < 1 and abs(phi2) < 1"
                 )
         if "phi" in resolved and not abs(resolved["phi"]) < 1:
+            if self.kind == "damped_trend":
+                raise ValueError(
+                    "damped_trend requires abs(phi) < 1, so that the slope fades; "
+                    "with phi 1 the trend never fades"
+                )
             raise ValueError("Stationary ar1 requires abs(phi) < 1")
         if "period" in resolved and resolved["period"] <= 0:
             raise ValueError("period must be positive")
+        if self.kind == "seasonal_random_walk" and not (
+            resolved["period"] >= 2 and resolved["period"] == int(resolved["period"])
+        ):
+            raise ValueError(
+                "seasonal_random_walk needs a whole number of steps per cycle: period 2 or more, "
+                f"such as 12; got {resolved['period']:g}"
+            )
         return resolved, correlation, length, horizon, dimensions
 
     def generate(self, seed: int | None = None) -> Case:
@@ -384,6 +442,75 @@ class Scenario:
                 np.tile(p["mean"], 2),
                 stationary,
             )
+        elif self.kind == "damped_trend":
+            phi = p["phi"]
+            slope = noise[0] / np.sqrt(
+                1.0 - phi * phi
+            )  # the slope starts from its long-run spread
+            values = np.empty_like(noise)
+            values[0] = p["intercept"]
+            for t in range(1, len(values)):
+                slope = phi * slope + noise[t]
+                values[t] = values[t - 1] + slope
+            conditioning["initialization"] = "level_at_intercept_slope_stationary"
+            # The state is (level, slope); one shock moves both.
+            still = np.zeros_like(innovation_cov)
+            state = (
+                np.array([[1.0, phi], [0.0, phi]]),
+                np.zeros(2 * dimensions),
+                np.concatenate([p["intercept"], np.zeros(dimensions)]),
+                np.block([[still, still], [still, innovation_cov / (1.0 - phi * phi)]]),
+                np.array([1.0, 1.0]),
+            )
+        elif self.kind == "multiplicative_seasonal":
+            signal = (p["intercept"] + p["slope"] * time) * (
+                1 + p["amplitude"] * np.sin(2 * np.pi * time / p["period"])
+            )
+            values = signal + noise
+            conditional_mean = signal[length:].copy()
+        elif self.kind == "seasonal_random_walk":
+            m = int(p["period"])
+            # Row i of path is step i - m + 1: the first m rows are the starting cycle, up to step 0.
+            path = np.concatenate(
+                [
+                    p["mean"]
+                    + p["amplitude"]
+                    * np.sin(2 * np.pi * np.arange(1 - m, 1)[:, None] / m),
+                    np.empty((len(noise) - 1, dimensions)),
+                ]
+            )
+            for t in range(1, len(noise)):
+                path[t + m - 1] = path[t - 1] + noise[t]
+            values = path[m - 1 :].copy()
+            conditioning["initialization"] = "known_starting_cycle"
+            # The state is the last m values, newest first; a cycle later the oldest comes back plus a shock.
+            shift = np.eye(m, k=-1)
+            shift[0, m - 1] = 1.0
+            state = (
+                shift,
+                np.zeros(m * dimensions),
+                path[m - 1 :: -1].ravel(),
+                np.zeros((m * dimensions, m * dimensions)),
+            )
+        elif self.kind == "ma1":
+            theta = p["theta"]
+            before = (
+                rng.standard_normal(dimensions) @ factor.T
+            )  # the shock one step before the first
+            shocks = np.vstack([before, noise])
+            values = p["mean"] + shocks[1:] + theta * shocks[:-1]
+            conditioning["initialization"] = "stationary_distribution"
+            # The state is (value without noise, theta times the latest shock); one shock moves both.
+            state = (
+                np.array([[0.0, 1.0], [0.0, 0.0]]),
+                np.concatenate([p["mean"], np.zeros(dimensions)]),
+                np.concatenate([p["mean"], np.zeros(dimensions)]),
+                np.kron(
+                    np.array([[1 + theta * theta, theta], [theta, theta * theta]]),
+                    innovation_cov,
+                ),
+                np.array([1.0, theta]),
+            )
         else:  # random_walk
             values = np.empty_like(noise)
             values[0] = p["intercept"]
@@ -404,16 +531,21 @@ class Scenario:
             )
 
         covariance = None
-        if self.kind == "ar2" or "noise" in p:
+        if self.kind in _FILTERED_KINDS or "noise" in p:
             # Measurement noise is drawn after the process shocks, so the hidden
             # path is the same at every noise level for a given seed.
             measurement = np.zeros(dimensions) if "noise" not in p else p["noise"]
             values = values + rng.standard_normal(values.shape) * measurement
-            transition, offset, initial_mean, initial_cov = state
+            transition, offset, initial_mean, initial_cov, *loading = state
             if transition.shape[0] < len(offset):
                 transition = np.kron(transition, np.eye(dimensions))
             state_innovation = np.zeros((len(offset), len(offset)))
-            state_innovation[:dimensions, :dimensions] = innovation_cov
+            if loading:  # one shock moves several parts of the state, by these weights
+                state_innovation = np.kron(
+                    np.outer(loading[0], loading[0]), innovation_cov
+                )
+            else:
+                state_innovation[:dimensions, :dimensions] = innovation_cov
             conditional_mean, covariance, filtered = _kalman_forecast(
                 values[:length],
                 transition,

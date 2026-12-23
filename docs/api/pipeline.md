@@ -76,7 +76,9 @@ result.save("report.json")  # the report, to read back with TestReport.load
 What to forecast goes first. With nothing, `run()` draws the scorecard's ten
 kinds of series at low and high noise, 120 steps of history and 24 to
 forecast, 10 times each: 200 series. Keys of `PATTERNS` such as
-`["trend", "seasonal"]`, and `Pattern` objects of your own beside them, give
+`["trend", "seasonal"]`, keys of `MORE_PATTERNS` such as `"damped_trend"`
+([More rows by name](scorecard.md#more-rows-by-name)), and `Pattern` objects
+of your own beside them, give
 those rows of the scorecard; `noise_levels`, `history_length` and `horizon`
 set its columns and lengths. `Scenario` objects, or anything with
 `generate(seed)` and `kind`, are drawn as they were built, one row each.

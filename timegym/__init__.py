@@ -48,7 +48,7 @@ from .reporting import (
     CaseResult,
 )
 from .evaluation import ForecastRun, EvaluatedCase
-from .grid import PATTERNS, GridCell, Pattern, scenario_grid
+from .grid import MORE_PATTERNS, PATTERNS, GridCell, Pattern, scenario_grid
 from .scorecard import Scorecard
 from .diagnostics import compare_reports
 from .tries import HeldOutReuseWarning, hold_out, track_tries
@@ -77,6 +77,7 @@ __all__ = [
     "CaseResult",
     "Scorecard",
     "PATTERNS",
+    "MORE_PATTERNS",
     "Pattern",
     "GridCell",
     "scenario_grid",
