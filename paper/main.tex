@@ -522,11 +522,14 @@ A fitted model's ensemble is expected to fail it once the sample is large.
 The Gaussian reference is fully specified in Study 1, which makes
 null simulation feasible but limits direct application to real data.
 The statistic $T$ is a plug-in Frobenius distance, scaled by the norm of
-the reference covariance and calibrated by Monte Carlo. For Gaussian data, a U-statistic test built on an unbiased
-estimate of the squared Frobenius distance to a fixed target is minimax
-rate optimal when the dimension grows at most in proportion to the sample
-size~\cite{cai2013optimal}. Study 3 tests a decision built on that
-unbiased estimate (Section~\ref{sec:third-study}).
+the reference covariance and calibrated by Monte Carlo. For Gaussian data
+and a known reference $\Sigma_F$, a U-statistic test of the whitened
+squared distance $\|\Sigma_F^{-1/2}\Sigma_X\Sigma_F^{-1/2}-I\|_F^2$ is
+minimax rate optimal when the dimension grows at most in proportion to
+the sample size~\cite{cai2013optimal}. That result is for the whitened
+distance; for the relative distance used here no such optimality is
+claimed. Study 3 tests a decision built on an unbiased estimate of the
+relative distance (Section~\ref{sec:third-study}).
 
 \subsection{Scores and a dependence counterexample}
 
@@ -850,7 +853,11 @@ off by one or including the target, reversed lag order, a recursion state
 that is not updated, a horizon index off by one, swapped columns, a scaler
 reused across histories, an inverse transform skipped or applied twice, a
 seasonal period off by one, and training rows dropped from the wrong end);
-and the four Study 2 bugs rewritten on this subject. All sources were
+and the four Study 2 bugs rewritten on this subject. Three of those four
+are the same code as catalogue mutants (the reversed lag order, the
+recursion state that is not updated and the skipped inverse transform);
+they are counted in both sources, which therefore hold
+\ThirdMutantSources{} distinct mutants. All sources were
 generated, and their fingerprints committed, before any was executed. A
 mutant that returns no forecast on any of 24 fixed inputs is not runnable;
 one whose forecasts agree with the clean pipeline's on all 24, within the
@@ -905,11 +912,13 @@ decision tested here takes an unbiased estimate $T$ of the squared
 relative distance
 $D^2=\|\Sigma_X-\Sigma_F\|_F^2/\|\Sigma_F\|_F^2$~\cite{cai2013optimal,chen2010tests},
 a leave-one-out (jackknife) standard error
-$\mathrm{se}$~\cite{efron1981jackknife,arvesen1969jackknifing}, and the
-two one-sided tests of equivalence testing~\cite{schuirmann1987comparison}:
-FAIL when $T-1.645\,\mathrm{se}$ exceeds the squared margin,
+$\mathrm{se}$~\cite{efron1981jackknife,arvesen1969jackknifing}, and a
+one-sided test on each side of the squared margin:
+FAIL when $T-1.645\,\mathrm{se}$ exceeds it,
 WITHIN\_TOLERANCE when $T+1.645\,\mathrm{se}$ lies below it, and
-INCONCLUSIVE otherwise. A simulation with 381 repetitions per cell
+INCONCLUSIVE otherwise. The second is the upper of the two one-sided
+tests of equivalence testing~\cite{schuirmann1987comparison}; the lower
+one is not needed, because a squared distance cannot be negative. A simulation with 381 repetitions per cell
 measures the three verdict rates in the four covariance conditions, for
 margins of 0.25 and 0.4375 (the exact distance of Study 2's spread
 multiplier 0.75), 64 and 256 paths, and true distances from zero to 1.5
@@ -1103,7 +1112,7 @@ workflow~\cite{amershi2019software}.
  & \work{SynTSBench} & \work{SimpleTimeBench} & \work{FinStressTS} & \work{Dwarakanath et al.} & \work{sktime conformance} & \work{TimeGym} \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{Use}} \\
-Compares a set of trained models & \yes & \yes & \yes & \no & \no & \no \\
+Compares a set of trained models & \yes & \yes & \yes & \no & \no & \partly \\
 Tests the software of one pipeline or estimator & \no & \no & \no & \yes & \yes & \yes \\
 \addlinespace
 \multicolumn{7}{@{}l}{\emph{Data}} \\
@@ -1134,7 +1143,8 @@ and includes geometric Brownian motion and heavy-tailed noise; FinStressTS
 has the true conditional distribution but scores against realized values,
 and judges dependence through the CRPS of the cross-sectional sum;
 Dwarakanath et al. test how degenerate inputs are handled; sktime
-generates unstructured noise to exercise the interface; TimeGym uses one
+generates unstructured noise to exercise the interface; TimeGym scores
+any number of models on the same scorecard but ranks none, and uses one
 real series.}
 \label{tab:positioning}
 \end{table}
@@ -1273,8 +1283,8 @@ test~\cite{herbold2023differential}.
 
 Study 3 put the selection of faults in a tool's hands (RQ6,
 Table~\ref{tab:mutants}). The order of the checks that Study 2 found on
-four hand-placed bugs holds on the \ThirdSilent{} generated mutants: the
-output checks caught \ThirdOutputCaught{}, each shift check
+four hand-placed bugs holds on the \ThirdSilent{} generated mutants that
+ran and changed the forecasts: the output checks caught \ThirdOutputCaught{}, each shift check
 \ThirdShiftCaught{}, the loss alarm \ThirdLossCaught{}, the answer-key
 alarm \ThirdKeyCaught{}, the paired check \ThirdPairedCaught{} and the
 second implementation all \ThirdSecondCaught{}. The answer-key alarm,
@@ -1293,10 +1303,12 @@ and none of the \ThirdLagMutants{} in the lag construction and the scaler
 fit. The catalogue's bugs sit mostly in the lags, which a pipeline that
 refits its scalers builds the same way on the shifted history. A shift
 check is therefore a test of where the forecast is assembled and scaled,
-not of which lags the model sees. Only \ThirdSilent{} of the
-\ThirdGenerated{} generated mutants are silent bugs: \ThirdCrashing{}
-raised an exception on every input and \ThirdEquivalent{} changed nothing,
-which is why every count here is of the silent ones.
+not of which lags the model sees. Of the \ThirdGenerated{} generated
+mutants, \ThirdCrashing{} raised an exception on every input and
+\ThirdEquivalent{} changed nothing, so every count here is of the other
+\ThirdSilent{}. Not all of these are silent bugs: the output checks
+flagged \ThirdOutputCaught{} of them, one that returned no forecast at all
+and two that failed in four of the six conditions.
 
 For RQ7 the comparisons carried over to other learners and the shift
 checks carried over only to a learner that follows a shift exactly

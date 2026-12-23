@@ -20,6 +20,7 @@ FOLLOWUP_DIR = ROOT / "experiments/results-v2-followup"
 PROTOCOL = ROOT / "experiments/protocol-v2-followup.json"
 NOISE_ROWS = ("noise", "level")
 RANDOM_WALK_ROWS = ("random_walk", "random_walk_drift")
+TREND_WALK_CONDITIONS = ("opposing_trends", "random_walk_drifts")
 
 
 def validate_followup(results_path, results, manifest, root=ROOT):
@@ -77,10 +78,11 @@ def check_followup_conclusions(followup):
     require_conclusion(all(rows[condition, fault]["answer_key_alarms"] > rows[condition, fault]["loss_alarms"]
                            for condition in ("ar1_positive", "ar1_negative") for fault in faults),
                        "the answer-key alarm helps on the autoregressive conditions")
-    require_conclusion(all(sum(rows[condition, fault]["answer_key_alarms"] for fault in faults)
-                           <= sum(rows[condition, fault]["n"] for fault in faults) // 8
-                           for condition in ("opposing_trends", "random_walk_drifts")),
-                       "the answer-key alarm helps little on trends and random walks")
+    walks = trend_walk_counts(followup)
+    require_conclusion(walks["answer_key_subtle"] < walks["loss_subtle"]
+                       and walks["answer_key_clean"] < walks["loss_clean"],
+                       "on trends and random walks the answer-key alarm catches fewer subtle-fault cases than the "
+                       "loss alarm, with fewer false alarms")
     repair = followup["repair_mechanism"]
     sums = repair["own_lag_coefficient_sum"]["mean"]
     require_conclusion(all(value < 1 for value in sums), "the fitted own-lag coefficients sum below one on average")
@@ -109,6 +111,20 @@ def check_followup_conclusions(followup):
                        "at high noise the fitted AR(1) reverts below the trend")
 
 
+def trend_walk_counts(followup):
+    """Alarm counts of both alarms on the trend and random-walk conditions, subtle faults and clean pipeline."""
+    alarm = followup["answer_key_alarm"]
+    faults = alarm["totals"]["subtle_faults"]["faults"]
+    rows = [row for row in alarm["rows"] if row["condition"] in TREND_WALK_CONDITIONS]
+    subtle = [row for row in rows if row["branch"] in faults]
+    clean = [row for row in rows if row["branch"] == "clean"]
+    if len(subtle) != len(TREND_WALK_CONDITIONS) * len(faults) or len(clean) != len(TREND_WALK_CONDITIONS):
+        raise ValueError("The follow-up record lacks a trend or random-walk row")
+    return {f"{alarm_name}_{group}": sum(row[f"{alarm_name}_alarms"] for row in members)
+            for alarm_name in ("answer_key", "loss") for group, members in (("subtle", subtle), ("clean", clean))} | {
+        "subtle_n": sum(row["n"] for row in subtle), "clean_n": sum(row["n"] for row in clean)}
+
+
 def followup_macros(followup):
     """Macro name to value for every number the prose takes from the follow-up record."""
     check_followup_conclusions(followup)
@@ -120,7 +136,11 @@ def followup_macros(followup):
     noise_sd = max(cell["bootstrap_sd"] for cell in precision["cells"] if cell["pattern"] in NOISE_ROWS)
     noise_score = next(cell["figure_score"] for cell in precision["cells"] if cell["pattern"] == NOISE_ROWS[0])
     trend = {row["sigma"]: row for row in followup["trend_ar1"]["rows"]}
+    walks = trend_walk_counts(followup)
     return {
+        "AnswerKeyTrendWalkAlarms": walks["answer_key_subtle"], "LossTrendWalkAlarms": walks["loss_subtle"],
+        "TrendWalkSubtleCases": walks["subtle_n"], "AnswerKeyTrendWalkClean": walks["answer_key_clean"],
+        "LossTrendWalkClean": walks["loss_clean"], "TrendWalkCleanCases": walks["clean_n"],
         "AnswerKeySubtleAlarms": totals["subtle_faults"]["answer_key_alarms"],
         "LossSubtleAlarms": totals["subtle_faults"]["loss_alarms"],
         "SubtleCases": totals["subtle_faults"]["n"],

@@ -27,6 +27,7 @@ PARTS = ("part-1", "part-2", "part-3", "part-4", "part-5")
 KINDS = ("cosmic_ray", "catalogue", "study2")
 LEARNERS = ("hgb", "mlp_window_standardized", "mlp_raw")
 SCALING_FUNCTIONS = ("fit_scaler", "apply_scaler", "invert_scaler")
+SHARED = {"catalogue", "study2"}
 CHECK_LABELS = {
     "output": "Output checks", "scalar_shift": "Common shift check", "target_shift": "Per-series shift check",
     "calibrated_shift": "Calibrated shift check", "second_implementation": "Second implementation",
@@ -246,6 +247,14 @@ def part_1_summary(records):
     summary["raised_pairs_output"] = sum(bool(row["decisions"]["output"]["caught"]) for row in raised)
     summary["raised_mutants"] = len({source["id"] for source in members for row in source["conditions"].values()
                                      if row["deterministic"]["second_implementation"]["cases"] == 0})
+    # The generated mutants the output checks flagged: in how many conditions, and how each failed there.
+    flagged = [source for source in members if any(caught_flags(source, "output", "cosmic_ray"))]
+    summary["output_flagged"] = sorted(
+        ({"conditions": sum(caught_flags(source, "output", "cosmic_ray")),
+          "raised_every_case": sum(row["raised"] == row["completed"] > 0 for row in source["conditions"].values()),
+          "no_forecast_every_case": sum(row["raised"] == 0 and row["unevaluable"] == row["completed"] > 0
+                                        for row in source["conditions"].values())}
+         for source in flagged), key=lambda row: row["conditions"])
     return summary
 
 
@@ -284,7 +293,9 @@ def part_2_summary(records):
         "clean_errors": sum(row["errors"] for row in shift),
         "mutants": rate(sum(row["alarms"] for row in decided), sum(row["cases"] for row in decided)),
         "pairs": len(decided), "pairs_unadjusted": sum(row["p_value"] <= 0.05 for row in decided),
-        "evaluated_sources": sum(bool(source.get("conditions")) for source in window["sources"])}
+        "evaluated_sources": sum(bool(source.get("conditions")) for source in window["sources"]),
+        "shared_sources": sum(bool(source.get("conditions")) and SHARED <= kinds_of(source)
+                              for source in window["sources"])}
     rows = {(row["learner"], row["subject"], row["phase"], row["stage"]): row for row in records["warnings"]["part-2"]}
     categories = set(next(iter(rows.values()))) - {"learner", "subject", "phase", "stage", "records",
                                                     "records_with_warnings"}
@@ -395,6 +406,9 @@ def summarize(records):
             "part_3": part_3_summary(records), "part_4": part_4_summary(records),
             "part_5": part_5_summary(records), "zoo": zoo_summary(records),
             "records": {"mutant_sources": len(records["mutants"]["sources"]), "pythons": pythons,
+                        "mutant_labels": sum(len(source["labels"]) for source in records["mutants"]["sources"]),
+                        # Sources that are both a catalogue mutant and a Study 2 bug (same_source_as in the plan).
+                        "shared_sources": sum(SHARED <= kinds_of(source) for source in records["mutants"]["sources"]),
                         "versions": versions}}
 
 
@@ -464,6 +478,25 @@ def check_study3_conclusions(summary):
                        "catalogue mutants")
     require_conclusion(ray["mutants"] - ray["checks"]["paired"]["any"] == len(first["unpaired"]) == 1,
                        "the paired check missed only the generated mutant that has no evaluable case")
+    records = summary["records"]
+    require_conclusion(records["shared_sources"] == 3
+                       and records["mutant_labels"] == sum(first["caught"][kind]["generated"] for kind in KINDS)
+                       and records["mutant_sources"] == records["mutant_labels"] - records["shared_sources"],
+                       "three of the four Study 2 bugs are the same code as catalogue mutants, so the three sources "
+                       "hold that many fewer distinct mutants than their sizes add up to")
+    shift = second["calibrated_shift"]
+    window = second["learners"]["mlp_window_standardized"]["caught"]
+    require_conclusion(shift["shared_sources"] == 2
+                       and sum(window[kind]["mutants"] for kind in KINDS) - 2 == shift["evaluated_sources"],
+                       "with the window-standardized perceptron two evaluated Study 2 bugs are the same code as "
+                       "catalogue mutants, so the learners table counts two more than the distinct mutants")
+    flagged = first["output_flagged"]
+    require_conclusion(len(flagged) == ray["checks"]["output"]["any"] == 3
+                       and [row["conditions"] for row in flagged] == [4, 4, 6]
+                       and all(row["raised_every_case"] == 4 for row in flagged[:2])
+                       and flagged[2]["no_forecast_every_case"] == 6,
+                       "the output checks flagged three generated mutants: two that raised an exception on every "
+                       "case of four of the six conditions and one that returned no forecast in any condition")
     groups = first["by_function"]
     require_conclusion(groups["loop"]["scalar_shift"] == groups["loop"]["target_shift"] == groups["loop"]["mutants"]
                        and groups["lags"]["scalar_shift"] == groups["lags"]["target_shift"] == 0
@@ -708,7 +741,8 @@ def mutants_section(first):
                "one of six conditions; in parentheses, the mutant--condition pairs caught. A deterministic check "
                "catches a mutant in a condition when it alarms on any of the 93 evaluation cases, a calibrated "
                r"check when its Holm-adjusted test rejects (Section~\ref{sec:third-study}). The counts describe "
-               "these sets of mutants, not a population of real faults.",
+               "these sets of mutants, not a population of real faults. Three of the four Study 2 bugs are the "
+               "same code as catalogue mutants and are counted in both columns.",
                "tab:mutants", "@{}lrrr@{}",
                [r"Check & Cosmic Ray & Catalogue & Study 2 bugs \\",
                 f" & ({ray['mutants']} mutants, {ray['pairs']} pairs) & ({catalogue['mutants']}, "
@@ -803,7 +837,9 @@ def learners_section(second):
         "",
         "The calibrated shift check kept its level and caught no mutant. On the clean window-standardized "
         f"pipeline it returned FAIL on {_cell(shift['clean'])}\\% of the evaluation cases. On the "
-        f"{shift['evaluated_sources']} evaluated mutants it returned FAIL on {shift['mutants']['count']:,} of "
+        f"{shift['evaluated_sources']} distinct mutants evaluated (Table~\\ref{{tab:learners}} lists "
+        f"{shift['evaluated_sources'] + shift['shared_sources']}, because two of the Study 2 "
+        f"bugs there are the same code as catalogue mutants) it returned FAIL on {shift['mutants']['count']:,} of "
         f"{shift['mutants']['n']:,} cases ({_percent(shift['mutants']['rate'])}\\%); "
         f"{shift['pairs_unadjusted']} of the {shift['pairs']} pairs of a mutant and a condition have an unadjusted "
         f"$p$-value of at most 0.05, no more than its level gives by chance, and none is left after Holm's "
