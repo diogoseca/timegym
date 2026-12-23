@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 import numpy as np
 import pandas as pd
-from .contracts import Case, ForecastTask, Reference, MANIFEST_SCHEMA_VERSION
+from scipy.special import ndtr
+from .contracts import (
+    Case,
+    ForecastTask,
+    Reference,
+    SimulationReference,
+    MANIFEST_SCHEMA_VERSION,
+)
 from ._internal import _real_array
 from ._process_common import _correlation
 from .processes import (
@@ -45,6 +53,16 @@ _DEFAULTS = {
         "sigma": 1.0,
     },
     "ma1": {"mean": 0.0, "theta": 0.8, "sigma": 1.0},
+    "double_seasonal": {
+        "mean": 0.0,
+        "amplitude": 1.0,
+        "period": 7.0,
+        "amplitude2": 1.0,
+        "period2": 30.0,
+        "sigma": 1.0,
+    },
+    "outliers": {"mean": 0.0, "sigma": 1.0, "outlier_rate": 0.05, "outlier_size": 8.0},
+    "intermittent": {"rate": 0.2, "size": 5.0, "sigma": 1.0},
 }
 
 # The five families of the original suite; ``default_scenarios`` draws these.
@@ -63,7 +81,7 @@ _MEASURED_KINDS = (
 # Families whose answer key always comes from the Kalman filter, measurement noise or not:
 # part of their state (the AR(2)'s previous value, a slope, a cycle, the latest shock) is hidden.
 _FILTERED_KINDS = ("ar2", "damped_trend", "seasonal_random_walk", "ma1")
-_SCALAR_PARAMETERS = {"phi", "phi1", "phi2", "period", "theta"}
+_SCALAR_PARAMETERS = {"phi", "phi1", "phi2", "period", "period2", "theta"}
 
 # %% ../source/01_synthetic_data.ipynb #01_synthetic_data-09
 
@@ -96,6 +114,9 @@ def scenario_label(kind: str, parameters=None, *, target_index=None) -> str:
         "multiplicative_seasonal": "Trend × seasonality + white noise",
         "seasonal_random_walk": "Seasonal random walk",
         "ma1": "MA(1)",
+        "double_seasonal": "Two seasonal cycles + white noise",
+        "outliers": "White noise + outliers in the history",
+        "intermittent": "Intermittent counts",
     }
     if kind == "random_walk":
         drift = _real_array(parameters.get("drift", 0.0), "drift")
@@ -182,6 +203,38 @@ def _kalman_forecast(
     return np.array(means), (joint + joint.T) / 2, filtered
 
 
+# %% ../source/01_synthetic_data.ipynb #scenario-counts
+def _whole_sizes(size, deviation):
+    """The nonzero values of an ``intermittent`` series: ``size`` plus a deviation, rounded, at least 1."""
+    return np.maximum(1.0, np.round(size + deviation))
+
+
+def _size_moments(size, sigma):
+    """Exact mean and mean square of ``_whole_sizes(size, sigma * z)`` for a standard normal ``z``, per target."""
+    first, second = np.empty(len(size)), np.empty(len(size))
+    for i, (centre, spread) in enumerate(zip(size, sigma)):
+        if spread == 0:
+            values, weights = _whole_sizes(centre, np.zeros(1)), np.ones(1)
+        else:
+            # Every whole number within 13 spreads of the centre. The chance of rounding to k is the normal
+            # mass between k - 1/2 and k + 1/2; 1 also takes all the mass below it.
+            low = max(1.0, np.floor(centre - 13 * spread))
+            values = np.arange(low, max(low, np.ceil(centre + 13 * spread)) + 2)
+            upper = ndtr((values + 0.5 - centre) / spread)
+            lower = np.where(values == 1, 0.0, ndtr((values - 0.5 - centre) / spread))
+            weights = upper - lower
+        first[i], second[i] = weights @ values, weights @ values**2
+    return first, second
+
+
+def _draw_counts(rate, size, sigma, horizon, n_samples, sample_seed):
+    """Fresh futures of an ``intermittent`` series, shape ``(n_samples, horizon, targets)``: its answer key's sampler."""
+    draw = np.random.default_rng(sample_seed)
+    shape = (n_samples, horizon, len(rate))
+    sizes = _whole_sizes(size, draw.standard_normal(shape) * sigma)
+    return (draw.random(shape) < rate) * sizes
+
+
 # %% ../source/01_synthetic_data.ipynb #01_synthetic_data-13
 @_renamed_keywords(context_length="history_length")
 @dataclass
@@ -229,6 +282,18 @@ class Scenario:
     ``ma1`` accept measurement ``noise``, and their answer key always comes
     from the Kalman filter; that of ``multiplicative_seasonal`` is its
     pattern.
+
+    Three kinds make messier series. ``double_seasonal`` adds a second
+    cycle, ``amplitude2 * sin(2 pi t / period2)``, to the seasonal one.
+    ``outliers`` is white noise around ``mean`` whose history also holds
+    one-off spikes: each step of the history jumps by ``outlier_size``
+    with chance ``outlier_rate``, and the steps to forecast have none, so
+    the answer key is the plain level. ``intermittent`` counts are zero at
+    most steps: each step is nonzero with chance ``rate``, and then it is
+    ``size`` plus noise of ``sigma``, rounded and at least 1. Its targets
+    are independent and its answer key is not Gaussian: a
+    ``SimulationReference`` with the exact mean and variance that draws
+    futures from the counts' own law.
 
     ``history_length`` is the number of steps of history a case holds and
     ``horizon`` the number to forecast. ``context_length`` is the old name of
@@ -335,6 +400,27 @@ class Scenario:
             raise ValueError("Stationary ar1 requires abs(phi) < 1")
         if "period" in resolved and resolved["period"] <= 0:
             raise ValueError("period must be positive")
+        if self.kind == "double_seasonal":
+            if resolved["period2"] <= 0:
+                raise ValueError("period2 must be positive")
+            if resolved["period2"] == resolved["period"]:
+                raise ValueError(
+                    "double_seasonal needs two different periods; for one cycle use seasonal"
+                )
+        for name in ("outlier_rate", "rate"):
+            if name in resolved and np.any((resolved[name] < 0) | (resolved[name] > 1)):
+                raise ValueError(
+                    f"{name} is a chance per step and must be between 0 and 1"
+                )
+        if self.kind == "intermittent":
+            if not np.allclose(correlation, np.eye(dimensions)):
+                raise ValueError(
+                    "intermittent targets are independent; correlation must be 0"
+                )
+            if np.any(resolved["sigma"] > 1e5):
+                raise ValueError(
+                    "intermittent sizes are whole numbers; sigma must be at most 100,000"
+                )
         if self.kind == "seasonal_random_walk" and not (
             resolved["period"] >= 2 and resolved["period"] == int(resolved["period"])
         ):
@@ -366,6 +452,7 @@ class Scenario:
         time = np.arange(length + horizon, dtype=float)[:, None]
         future_steps = np.arange(1, horizon + 1, dtype=float)[:, None]
         temporal_cov = np.eye(horizon)
+        covariance, sampler = None, None
         conditioning: dict[str, Any] = {
             "observed_through": length - 1,
             "known_generator_parameters": True,
@@ -511,6 +598,34 @@ class Scenario:
                 ),
                 np.array([1.0, theta]),
             )
+        elif self.kind == "double_seasonal":
+            signal = (
+                p["mean"]
+                + p["amplitude"] * np.sin(2 * np.pi * time / p["period"])
+                + p["amplitude2"] * np.sin(2 * np.pi * time / p["period2"])
+            )
+            values = signal + noise
+            conditional_mean = signal[length:].copy()
+        elif self.kind == "outliers":
+            # One-off spikes in the history only: the steps to forecast are the plain level plus noise.
+            spikes = rng.random((length, dimensions)) < p["outlier_rate"]
+            values = p["mean"] + noise
+            values[:length] += spikes * p["outlier_size"]
+            conditional_mean = np.broadcast_to(p["mean"], (horizon, dimensions)).copy()
+            conditioning["outliers"] = "history_only"
+        elif self.kind == "intermittent":
+            rate, size, sigma = p["rate"], p["size"], p["sigma"]
+            values = (rng.random(noise.shape) < rate) * _whole_sizes(size, noise)
+            first, second = _size_moments(size, sigma)
+            conditional_mean = np.broadcast_to(
+                rate * first, (horizon, dimensions)
+            ).copy()
+            # Every step is drawn afresh, independent of the history and of the other steps and targets.
+            covariance = np.kron(
+                np.eye(horizon),
+                np.diag(np.maximum(rate * second - (rate * first) ** 2, 0)),
+            )
+            sampler = partial(_draw_counts, rate, size, sigma, horizon)
         else:  # random_walk
             values = np.empty_like(noise)
             values[0] = p["intercept"]
@@ -530,7 +645,6 @@ class Scenario:
                 np.zeros((dimensions, dimensions)),
             )
 
-        covariance = None
         if self.kind in _FILTERED_KINDS or "noise" in p:
             # Measurement noise is drawn after the process shocks, so the hidden
             # path is the same at every noise level for a given seed.
@@ -577,6 +691,19 @@ class Scenario:
             for name, value in p.items()
         }
         resolved_parameters["correlation"] = correlation.tolist()
+        law = dict(
+            mean=conditional_mean,
+            variance=variance,
+            covariance=covariance,
+            index=future_index.copy(),
+            target_names=names,
+            conditioning=conditioning,
+        )
+        reference = (
+            Reference(**law)
+            if sampler is None
+            else SimulationReference(**law, sampler=sampler)
+        )
         manifest = {
             "schema_version": MANIFEST_SCHEMA_VERSION,
             "kind": self.kind,
@@ -586,18 +713,10 @@ class Scenario:
             "target_names": list(names),
             "seed": run_seed,
             "parameters": resolved_parameters,
-            "reference_kind": "analytic_conditional",
-            "conditioning": conditioning.copy(),
+            "reference_kind": reference.kind,
+            "conditioning": reference.conditioning.copy(),
             "array_order": "horizon_major_C",
         }
-        reference = Reference(
-            mean=conditional_mean,
-            variance=variance,
-            covariance=covariance,
-            index=future_index.copy(),
-            target_names=names,
-            conditioning=conditioning,
-        )
         return Case(ForecastTask(history, future_index), observed, reference, manifest)
 
 

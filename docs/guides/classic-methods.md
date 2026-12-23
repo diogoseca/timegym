@@ -100,7 +100,7 @@ four of its models scored:
 ## Rows for what ETS and ARIMA tell apart
 
 The ten rows of the default card cover the book's simplest cases.
-`MORE_PATTERNS` adds four rows, asked for by name, for the distinctions
+`MORE_PATTERNS` adds rows, asked for by name, for the distinctions
 chapters 8 and 9 are built on: a damped trend (section 8.2), a season that
 grows with the level (8.3), short-memory shocks, an MA(1) (9.4), and a season
 that drifts, a seasonal random walk (9.9)
@@ -133,6 +133,34 @@ Holt-Winters' multiplicative method has twelve seasonal factors to estimate
 from ten cycles; a version written for this check scored about 67 at both
 noise levels, so the row's mark comes from its own family, a line times a sine
 wave.
+
+## Rows for messier series
+
+Three more rows of `MORE_PATTERNS` come from chapters 12 and 13: two seasonal
+cycles at once, of 7 and 30 steps (section 12.1), outliers in the history
+that the steps to forecast do not have (13.9), and counts that are zero at
+four steps in five (13.2). With 30 series per cell, the scores at low and high
+noise were:
+
+| Model | Two seasonal cycles | Outliers in the history | Mostly zeros |
+| --- | --- | --- | --- |
+| `MSTL(season_length=[7, 30])` | 70, 71 | 15, 58 | 72, 72 |
+| `AutoETS(season_length=7)` | 4, 31 | 36, 87 | 98, 99 |
+| `AutoARIMA(season_length=7)` | 9, 38 | 59, 94 | 98, 98 |
+| `CrostonClassic()` | 2, 29 | 54, 93 | 99, 98 |
+| `LastValueForecaster()` | 3, 27 | 58, 58 | 53, 54 |
+| Attainable mark | 96, 96 | 98, 98 | 99, 99 |
+
+MSTL, the book's method for several seasons, comes closest on the two cycles,
+70 and 71; a regression on a sine wave for each period, the harmonic
+regression of section 12.1 without its ARIMA errors, reaches 96. No model in
+the table reads past the spikes at low noise, where a spike is sixteen noise
+widths tall, and MSTL's forecast wiggles with them. The book suggests finding
+outliers and replacing those that are errors before fitting; the row's mark
+comes from the median of the history. On the
+counts, Croston's method scores 99 and 98, and so do AutoETS and AutoARIMA:
+the score is by squared error, whose best forecast is the average per step,
+and every model that settles on that average does well.
 
 ## Check the prediction intervals, not only the forecast
 
@@ -321,8 +349,8 @@ on the same data, so that the best of many is not called better by luck
 | 9: ARIMA | `AutoARIMA` as it is. Rows for random walks with and without drift, mean reversion (AR(1)) and irregular cycles (AR(2)); by name, short-memory shocks (MA(1)) and a season that drifts from year to year (`MORE_PATTERNS`, above) |
 | 10: dynamic regression | The straight-line trend and the random walk with drift test the book's question of a deterministic against a stochastic trend |
 | 11: hierarchical series | A check of your own can demand that totals add up ([Metrics and diagnostics](../api/diagnostics.md#your-own-output-checks)); TimeGym generates no hierarchy |
-| 12: advanced methods | `MSTL` for several seasons; a neural network on lagged values with `Pipeline(MLPRegressor(), window_length=12)`; several series at once ([Multivariate forecasting](../../tutorials/06_multivariate_forecasting.ipynb)); Prophet and bagged models through a short class |
-| 13: practical issues | Forecasts within limits: `checks=[within(0, None)]` and `LogTransform`. Averages: the class above. Short series: `history_length=`. Intervals for totals: sample paths and the energy score. A history with empty cells is refused, or kept with `cases_from_series(..., missing="keep")` for a model that reads it, such as statsmodels' `SARIMAX`; no row has outliers |
+| 12: advanced methods | `MSTL` for several seasons, and by name a row with two seasonal cycles (`MORE_PATTERNS`, above); a neural network on lagged values with `Pipeline(MLPRegressor(), window_length=12)`; several series at once ([Multivariate forecasting](../../tutorials/06_multivariate_forecasting.ipynb)); Prophet and bagged models through a short class |
+| 13: practical issues | Forecasts within limits: `checks=[within(0, None)]` and `LogTransform`. Averages: the class above. Short series: `history_length=`. Intervals for totals: sample paths and the energy score. A history with empty cells is refused, or kept with `cases_from_series(..., missing="keep")` for a model that reads it, such as statsmodels' `SARIMAX`. By name, rows with outliers in the history and with counts that are mostly zero (`MORE_PATTERNS`, above) |
 | Python edition: conformal intervals, neural networks, foundation models | `coverage` checks any interval; a neural network goes in as a scikit-learn regressor or a class of your own; a pretrained model is tested in the [ready-made model example](../../examples/ready-made-model.ipynb) |
 
 What TimeGym leaves out on purpose: plots and features that describe a

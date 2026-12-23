@@ -1024,6 +1024,40 @@ class _MA1:
         return out
 
 
+class _Sinusoids(_LeastSquares):
+    """A constant plus one sine wave for each known period, fitted by least squares: harmonic regression.
+
+    The family of several seasonal cycles at once; the amplitudes, phases and level are estimated.
+    """
+
+    def __init__(self, periods):
+        self.periods = tuple(float(period) for period in periods)
+
+    def params(self):
+        """The settings, for the scorecard title."""
+        return {"periods": self.periods}
+
+    def _design(self, steps):
+        columns = [np.ones_like(steps)]
+        for period in self.periods:
+            angle = 2 * np.pi * steps / period
+            columns += [np.sin(angle), np.cos(angle)]
+        return np.column_stack(columns)
+
+
+class _SampleMedian:
+    """Forecast the median of the history at every step: a level that a few one-off spikes barely move."""
+
+    def fit(self, history):
+        """Take the middle value of the history."""
+        self.level_ = float(np.median(_first_series(history)))
+        return self
+
+    def predict(self, future_index):
+        """The median, once per future step."""
+        return np.full(len(future_index), self.level_)
+
+
 # %% ../source/13_scorecard.ipynb #grid-more-rows
 MORE_PATTERNS = {
     pattern.key: pattern
@@ -1089,6 +1123,52 @@ MORE_PATTERNS = {
                 "ma1", n, h, {"mean": 10.0, "theta": 0.8, "sigma": 1.0, "noise": s}
             ),
             _MA1(),
+        ),
+        Pattern(
+            "two_seasons",
+            "Two seasonal cycles",
+            "a 7-step and a 30-step cycle at once + white noise (multiple seasonality)",
+            "Both cycles, any number of steps ahead.",
+            "The noise around them.",
+            lambda s, n, h: Scenario(
+                "double_seasonal",
+                n,
+                h,
+                {
+                    "mean": 10.0,
+                    "amplitude": 2.0,
+                    "period": 7.0,
+                    "amplitude2": 3.0,
+                    "period2": 30.0,
+                    "sigma": s,
+                },
+            ),
+            _Sinusoids((7.0, 30.0)),
+        ),
+        Pattern(
+            "outliers",
+            "Outliers in the history",
+            "noise around a level of 10 whose history jumps by 8 at about 1 step in 20, one step at a time",
+            "The level, read past the spikes.",
+            "The noise. The spikes pull an average up, and the steps to forecast have none.",
+            lambda s, n, h: Scenario(
+                "outliers",
+                n,
+                h,
+                {"mean": 10.0, "sigma": s, "outlier_rate": 0.05, "outlier_size": 8.0},
+            ),
+            _SampleMedian(),
+        ),
+        Pattern(
+            "mostly_zeros",
+            "Mostly zeros (intermittent counts)",
+            "counts that are zero at 4 steps in 5 and about 5 at the others",
+            "The average per step: how much comes, not when.",
+            "Which steps are nonzero and how big they are; the noise is the spread of the sizes.",
+            lambda s, n, h: Scenario(
+                "intermittent", n, h, {"rate": 0.2, "size": 5.0, "sigma": s}
+            ),
+            _SampleMean(),
         ),
     )
 }

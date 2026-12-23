@@ -12,7 +12,8 @@ from timegym.pipeline import _replay_case
 
 DEFAULT_KEYS = ["noise", "level", "trend", "seasonal", "trend_seasonal", "level_shift", "mean_reverting",
                 "cycles", "random_walk", "random_walk_drift"]
-MORE_KEYS = ["damped_trend", "growing_season", "drifting_season", "short_memory"]
+MORE_KEYS = ["damped_trend", "growing_season", "drifting_season", "short_memory", "two_seasons", "outliers",
+             "mostly_zeros"]
 
 
 def history_of(case):
@@ -51,7 +52,7 @@ def test_an_own_pattern_cannot_take_a_more_patterns_key_and_an_unknown_key_names
 def test_a_more_patterns_row_pickles_as_itself_and_its_cases_replay():
     for pattern in MORE_PATTERNS.values():
         assert pickle.loads(pickle.dumps(pattern)) is pattern
-    result = Pipeline(LastValueForecaster()).run(["drifting_season", "short_memory"], instances=1)
+    result = Pipeline(LastValueForecaster()).run(["drifting_season", "short_memory", "mostly_zeros"], instances=1)
     assert pickle.loads(pickle.dumps(result)).scorecard.table.equals(result.scorecard.table)
     for index in range(len(result.report.cases)):
         assert _replay_case(result.report, index).metadata["replay"]["reproduced"]
@@ -96,7 +97,56 @@ def test_the_growing_season_answer_key_is_its_pattern():
     np.testing.assert_allclose(case.reference.variance[:, 0], 0.09)
 
 
+def test_the_two_seasons_answer_key_is_both_cycles():
+    case = Scenario("double_seasonal", 60, 12, {"mean": 2.0, "amplitude2": 3.0, "sigma": 0.4}).generate(seed=1)
+    steps = np.arange(60, 72)
+    np.testing.assert_allclose(case.reference.mean[:, 0],
+                               2.0 + np.sin(2 * np.pi * steps / 7) + 3.0 * np.sin(2 * np.pi * steps / 30))
+    np.testing.assert_allclose(case.reference.variance[:, 0], 0.16)
+
+
+def test_outliers_spike_the_history_only_and_the_answer_key_is_the_level():
+    spiky = Scenario("outliers", 200, 50, {"mean": 3.0, "sigma": 0.1, "outlier_rate": 0.1, "outlier_size": -6.0})
+    clean = Scenario("outliers", 200, 50, {"mean": 3.0, "sigma": 0.1, "outlier_rate": 0.0, "outlier_size": -6.0})
+    case, plain = spiky.generate(seed=2), clean.generate(seed=2)
+    jumps = history_of(case) - history_of(plain)
+    assert set(np.round(jumps, 12)) == {0.0, -6.0} and 10 < np.sum(jumps != 0) < 30
+    np.testing.assert_array_equal(case.observed, plain.observed)
+    np.testing.assert_allclose(case.reference.mean, 3.0)
+    assert case.manifest["conditioning"]["outliers"] == "history_only"
+
+
+def test_intermittent_counts_are_whole_numbers_and_the_answer_key_has_their_exact_moments():
+    scenario = Scenario("intermittent", 400, 8, {"rate": [0.2, 0.5], "size": [5.0, 1.3], "sigma": [1.5, 2.0]},
+                        n_targets=2)
+    case = scenario.generate(seed=3)
+    values = case.task.history.to_numpy()
+    assert np.all(values == np.round(values)) and values.min() == 0 and set(np.unique(values)) - {0} >= {1, 5}
+    assert (values == 0).mean(axis=0)[0] > 0.7
+    rng = np.random.default_rng(0)
+    sizes = np.maximum(1, np.round([5.0, 1.3] + rng.standard_normal((400_000, 2)) * [1.5, 2.0]))
+    draws = (rng.random((400_000, 2)) < [0.2, 0.5]) * sizes
+    np.testing.assert_allclose(case.reference.mean[0], draws.mean(axis=0), rtol=0.01)
+    np.testing.assert_allclose(case.reference.variance[0], draws.var(axis=0), rtol=0.02)
+    assert np.count_nonzero(case.reference.covariance - np.diag(np.diag(case.reference.covariance))) == 0
+    assert case.reference.kind == case.manifest["reference_kind"] == "analytic_moments_simulation"
+    futures = case.reference.sample(20_000, seed=1)
+    assert futures.shape == (20_000, 8, 2) and np.all(futures == np.round(futures))
+    np.testing.assert_allclose(futures.mean(axis=(0, 1)), case.reference.mean[0], rtol=0.03)
+    assert case.reference.quantile((0.5,))[0, 0, 0] == 0.0
+
+
+def test_intermittent_sizes_with_no_spread_are_the_rounded_size():
+    case = Scenario("intermittent", 50, 4, {"rate": 1.0, "size": 2.4, "sigma": 0.0}).generate(seed=0)
+    np.testing.assert_array_equal(case.task.history, 2.0)
+    np.testing.assert_allclose(case.reference.mean, 2.0)
+    np.testing.assert_allclose(case.reference.variance, 0.0, atol=1e-12)
+
+
 @pytest.mark.parametrize("kind, parameters", [
+    ("double_seasonal", {}),
+    ("outliers", {"correlation": 0.5}),
+    ("intermittent", {}),
     ("damped_trend", {"noise": 0.8}),
     ("multiplicative_seasonal", {}),
     ("seasonal_random_walk", {"period": 4, "noise": 0.5}),
@@ -131,6 +181,12 @@ def test_measurement_noise_keeps_the_hidden_path():
     ("multiplicative_seasonal", {"noise": 1.0}, "Unsupported parameters"),
     ("ma1", {"phi": 0.5}, "Unsupported parameters"),
     ("ma1", {"theta": [0.1, 0.2]}, "theta must be scalar"),
+    ("double_seasonal", {"period2": 7.0}, "two different periods"),
+    ("double_seasonal", {"period2": 0.0}, "period2 must be positive"),
+    ("outliers", {"outlier_rate": 1.5}, "outlier_rate is a chance per step"),
+    ("outliers", {"noise": 1.0}, "Unsupported parameters"),
+    ("intermittent", {"rate": [0.1, -0.1]}, "rate is a chance per step"),
+    ("intermittent", {"correlation": 0.3}, "intermittent targets are independent"),
 ])
 def test_settings_a_kind_cannot_take_are_refused(kind, parameters, message):
     with pytest.raises(ValueError, match=message):
@@ -139,9 +195,12 @@ def test_settings_a_kind_cannot_take_are_refused(kind, parameters, message):
 
 def test_the_kinds_have_plain_labels():
     assert {kind: Scenario(kind).display_name for kind in
-            ("damped_trend", "multiplicative_seasonal", "seasonal_random_walk", "ma1")} == {
+            ("damped_trend", "multiplicative_seasonal", "seasonal_random_walk", "ma1", "double_seasonal",
+             "outliers", "intermittent")} == {
         "damped_trend": "Damped trend", "multiplicative_seasonal": "Trend × seasonality + white noise",
-        "seasonal_random_walk": "Seasonal random walk", "ma1": "MA(1)"}
+        "seasonal_random_walk": "Seasonal random walk", "ma1": "MA(1)",
+        "double_seasonal": "Two seasonal cycles + white noise", "outliers": "White noise + outliers in the history",
+        "intermittent": "Intermittent counts"}
 
 
 def test_each_row_family_finds_its_noise_free_answer_key_closely():

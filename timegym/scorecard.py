@@ -206,6 +206,9 @@ _ATTAINABLE = {
     "growing_season": {0.5: 91.3, 2.0: 91.3},
     "drifting_season": {0.5: 99.0, 2.0: 97.5},
     "short_memory": {0.5: 98.4, 2.0: 98.8},
+    "two_seasons": {0.5: 95.8, 2.0: 95.8},
+    "outliers": {0.5: 98.3, 2.0: 98.3},
+    "mostly_zeros": {0.5: 99.2, 2.0: 99.2},
 }
 
 
