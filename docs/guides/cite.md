@@ -29,15 +29,15 @@ same citation, read from
 Seca, D. (2026). *TimeGym: verification and diagnosis for forecasting pipelines*
 (Version 1.27.3) [Computer software]. https://doi.org/10.5281/zenodo.24139652
 
-The 2021 preprint (arXiv version 1, the original prototype):
+The paper (arXiv version 2, 2026):
 
 ```bibtex
-@article{seca2021timegym,
+@article{seca2026timegympaper,
   author = {Seca, Diogo},
-  title = {{TimeGym: Debugging for Time Series Modeling in Python}},
-  year = {2021},
+  title = {{TimeGym: What Can Your Forecaster Learn, and What Is Broken?}},
+  year = {2026},
   doi = {10.48550/arXiv.2105.01404},
-  url = {https://arxiv.org/abs/2105.01404v1},
+  url = {https://arxiv.org/abs/2105.01404v2},
 }
 ```
 
@@ -49,12 +49,15 @@ The manuscript describes how TimeGym scores a forecaster and the studies
 behind it. Its PDF is attached to each
 [GitHub release](https://github.com/diogoseca/timegym/releases), and the
 [latest one](https://github.com/diogoseca/timegym/releases/latest/download/timegym.pdf)
-always has the same address. It is a working paper, not yet published in a
+always has the same address. Version 2 of
+[arXiv:2105.01404](https://arxiv.org/abs/2105.01404v2), the paper cited above,
+is this manuscript as it stood at TimeGym 1.16.1. It is not yet published in a
 journal; its source and figures are in the
 [`paper/`](https://github.com/diogoseca/timegym/tree/main/paper) folder.
 
-The 2021 preprint cited above describes the first prototype. The package has
-changed a lot since then: the home page's
+[Version 1](https://arxiv.org/abs/2105.01404v1) of the same arXiv entry, from
+2021, describes the first prototype. The package has changed a lot since then:
+the home page's
 [If you know the 2021 TimeGym](../../README.md#if-you-know-the-2021-timegym)
 maps the old names to the new.
 
