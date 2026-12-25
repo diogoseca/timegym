@@ -546,6 +546,16 @@ What differs from the plan:
   that added the mutant sources and their digest, before that commit was
   merged. The protocol asks that the set be committed before any mutant is
   executed.
+- **How the two alarms are compared.** The protocol compares the alarm on the
+  distance from the answer key and the alarm on realized error with detection
+  curves and per-case alarm rates, not with counts of Holm rejections, because
+  the Holm families differ in size between the sources. The curves were saved
+  in `results.json`, but the first write-up of the results in the paper
+  compared counts of mutants caught. The paper now draws the curves
+  (`paper/figure_curves.py`) and adds a paired sign test of the two alarms on
+  the mutants' alarm rates at the 5% level, chosen after the results were
+  known; `experiments/render_study3.py` rebuilds those rates from the
+  per-mutant alarm counts and checks them against the saved curves.
 - **Warning counts.** The protocol asks that ConvergenceWarnings be counted
   and reported. Each unit wrote the count with every case, but the runner did
   not add the counts to `results.json`. `experiments/study3_warnings.py`

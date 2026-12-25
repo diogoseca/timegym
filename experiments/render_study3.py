@@ -16,6 +16,8 @@ import json
 from pathlib import Path
 from statistics import stdev
 
+from scipy.stats import binomtest
+
 from timegym.statistics import wilson_interval
 
 from .common import require_conclusion, sha256
@@ -27,6 +29,7 @@ PARTS = ("part-1", "part-2", "part-3", "part-4", "part-5")
 KINDS = ("cosmic_ray", "catalogue", "study2")
 LEARNERS = ("hgb", "mlp_window_standardized", "mlp_raw")
 SCALING_FUNCTIONS = ("fit_scaler", "apply_scaler", "invert_scaler")
+SHARED = {"catalogue", "study2"}
 CHECK_LABELS = {
     "output": "Output checks", "scalar_shift": "Common shift check", "target_shift": "Per-series shift check",
     "calibrated_shift": "Calibrated shift check", "second_implementation": "Second implementation",
@@ -206,6 +209,48 @@ def clean_alarms(learner):
             "conditions": len(learner["clean"]), **level}
 
 
+# Levels k/240 compared on the detection curves, k = 1, ..., CURVE_LEVELS: up to a 10% level.
+CURVE_LEVELS = 24
+CURVE_LEVEL = 12  # 12/240, the 5% level of every calibrated alarm
+
+
+def curve_summary(ridge):
+    """The two alarms on the plan's detection curves, and a paired sign test of the mutants' rates at 5%.
+
+    The plan (part_1.curves) defines each source's curve as the alarm rate of each non-equivalent mutant among
+    its evaluated cases, pooled over the conditions and averaged over the mutants. The rates at the 5% level are
+    rebuilt here from the per-mutant alarm counts and must reproduce the saved curve. The sign test was added
+    after the results were known.
+    """
+    curves = ridge["curves"]
+    out = {"false_alarm": {alarm: curves[alarm]["false_alarm"]["intervals"][str(CURVE_LEVEL)]
+                           for alarm in ("answer_key", "loss")}, "sources": {}}
+    for kind in KINDS:
+        rates = []
+        for source in ridge["sources"]:
+            if not source.get("conditions") or kind not in kinds_of(source):
+                continue
+            rows = {alarm: [row["statistical"][alarm] for row in source["conditions"].values()]
+                    for alarm in ("answer_key", "loss")}
+            cases = {alarm: sum(row["cases"] for row in found) for alarm, found in rows.items()}
+            if cases["loss"] and cases["answer_key"]:
+                rates.append({alarm: sum(row["alarms"] for row in found) / cases[alarm]
+                              for alarm, found in rows.items()})
+        mean = {alarm: sum(rate[alarm] for rate in rates) / len(rates) for alarm in ("answer_key", "loss")}
+        saved = {alarm: curves[alarm]["detection"][kind]["pooled"] for alarm in ("answer_key", "loss")}
+        for alarm in mean:
+            if abs(mean[alarm] - saved[alarm][CURVE_LEVEL - 1]) > 1e-12:
+                raise ValueError(f"The {alarm} detection curve of {kind} does not match its per-mutant alarms")
+        more = sum(rate["answer_key"] > rate["loss"] for rate in rates)
+        less = sum(rate["answer_key"] < rate["loss"] for rate in rates)
+        out["sources"][kind] = {
+            "mutants": len(rates), **mean, "more": more, "less": less, "ties": len(rates) - more - less,
+            "p_value": binomtest(more, more + less, 0.5).pvalue if more + less else 1.0,
+            "above_everywhere": all(key > loss for key, loss in zip(saved["answer_key"][:CURVE_LEVELS],
+                                                                     saved["loss"][:CURVE_LEVELS]))}
+    return out
+
+
 def part_1_summary(records):
     ridge = records["parts"]["part-1"]["ridge"]
     funnel = ridge["funnel"]["cosmic_ray"]
@@ -215,7 +260,7 @@ def part_1_summary(records):
                "not_runnable": funnel["stages"]["run"] - funnel["stages"]["runnable"],
                "screen_misses": sum(ridge["funnel"][kind]["screen_misses"] for kind in KINDS),
                "equivalent_at": {size: row["equivalent"] for size, row in funnel["equivalence_sensitivity"].items()},
-               "subject_lines": records["subject_lines"]}
+               "subject_lines": records["subject_lines"], "curves": curve_summary(ridge)}
     members = [source for source in ridge["sources"] if source.get("conditions") and "cosmic_ray" in kinds_of(source)]
     groups = {"loop": ("predict",), "scaling": ("apply_scaler", "invert_scaler"),
               "lags": ("training_matrix", "prediction_row", "fit_scaler")}
@@ -246,6 +291,14 @@ def part_1_summary(records):
     summary["raised_pairs_output"] = sum(bool(row["decisions"]["output"]["caught"]) for row in raised)
     summary["raised_mutants"] = len({source["id"] for source in members for row in source["conditions"].values()
                                      if row["deterministic"]["second_implementation"]["cases"] == 0})
+    # The generated mutants the output checks flagged: in how many conditions, and how each failed there.
+    flagged = [source for source in members if any(caught_flags(source, "output", "cosmic_ray"))]
+    summary["output_flagged"] = sorted(
+        ({"conditions": sum(caught_flags(source, "output", "cosmic_ray")),
+          "raised_every_case": sum(row["raised"] == row["completed"] > 0 for row in source["conditions"].values()),
+          "no_forecast_every_case": sum(row["raised"] == 0 and row["unevaluable"] == row["completed"] > 0
+                                        for row in source["conditions"].values())}
+         for source in flagged), key=lambda row: row["conditions"])
     return summary
 
 
@@ -284,7 +337,9 @@ def part_2_summary(records):
         "clean_errors": sum(row["errors"] for row in shift),
         "mutants": rate(sum(row["alarms"] for row in decided), sum(row["cases"] for row in decided)),
         "pairs": len(decided), "pairs_unadjusted": sum(row["p_value"] <= 0.05 for row in decided),
-        "evaluated_sources": sum(bool(source.get("conditions")) for source in window["sources"])}
+        "evaluated_sources": sum(bool(source.get("conditions")) for source in window["sources"]),
+        "shared_sources": sum(bool(source.get("conditions")) and SHARED <= kinds_of(source)
+                              for source in window["sources"])}
     rows = {(row["learner"], row["subject"], row["phase"], row["stage"]): row for row in records["warnings"]["part-2"]}
     categories = set(next(iter(rows.values()))) - {"learner", "subject", "phase", "stage", "records",
                                                     "records_with_warnings"}
@@ -378,7 +433,9 @@ def zoo_summary(records):
     groups = {name: [cells[PRETRAINED, (pattern, sd)] for pattern in patterns for sd in noise]
               for name, patterns in PRETRAINING_OVERLAP.items()}
     lowest = min((key for key in marks), key=lambda key: cells[PRETRAINED, key])
+    above = [score - marks[key] for (model, key), score in cells.items() if score > marks[key]]
     return {"models": models, "cells": cells, "marks": marks, "failed": failed, "order": order, "noise": noise,
+            "above_mark": len(above), "above_mark_most": max(above, default=0.0),
             "pretrained": {"revision": pretrained["pretrained_environment"]["resolved_commit"],
                            "torch": pretrained["pretrained_environment"]["torch_version"],
                            "threads": pretrained["pretrained_environment"]["torch_threads"],
@@ -395,6 +452,9 @@ def summarize(records):
             "part_3": part_3_summary(records), "part_4": part_4_summary(records),
             "part_5": part_5_summary(records), "zoo": zoo_summary(records),
             "records": {"mutant_sources": len(records["mutants"]["sources"]), "pythons": pythons,
+                        "mutant_labels": sum(len(source["labels"]) for source in records["mutants"]["sources"]),
+                        # Sources that are both a catalogue mutant and a Study 2 bug (same_source_as in the plan).
+                        "shared_sources": sum(SHARED <= kinds_of(source) for source in records["mutants"]["sources"]),
                         "versions": versions}}
 
 
@@ -464,6 +524,39 @@ def check_study3_conclusions(summary):
                        "catalogue mutants")
     require_conclusion(ray["mutants"] - ray["checks"]["paired"]["any"] == len(first["unpaired"]) == 1,
                        "the paired check missed only the generated mutant that has no evaluable case")
+    curves = first["curves"]
+    for kind in KINDS:
+        row = curves["sources"][kind]
+        require_conclusion(row["above_everywhere"] and row["less"] == 0,
+                           f"for {kind} the answer-key alarm's detection curve lies above the loss alarm's at every "
+                           "level up to 10%, and no mutant has a lower answer-key rate at 5%")
+    require_conclusion(curves["sources"]["cosmic_ray"]["p_value"] < 1e-8
+                       and curves["sources"]["catalogue"]["p_value"] < 0.001
+                       and binomtest(curves["sources"]["study2"]["mutants"], curves["sources"]["study2"]["mutants"],
+                                     0.5).pvalue > 0.05,
+                       "the sign test separates the alarms on the generated and catalogue mutants, and the four "
+                       "Study 2 bugs are too few for it")
+    require_conclusion(all(row["ci95"][0] <= 0.05 <= row["ci95"][1] for row in curves["false_alarm"].values()),
+                       "at the 5% level both alarms fired on the bug-free pipeline about as often as their level")
+    records = summary["records"]
+    require_conclusion(records["shared_sources"] == 3
+                       and records["mutant_labels"] == sum(first["caught"][kind]["generated"] for kind in KINDS)
+                       and records["mutant_sources"] == records["mutant_labels"] - records["shared_sources"],
+                       "three of the four Study 2 bugs are the same code as catalogue mutants, so the three sources "
+                       "hold that many fewer distinct mutants than their sizes add up to")
+    shift = second["calibrated_shift"]
+    window = second["learners"]["mlp_window_standardized"]["caught"]
+    require_conclusion(shift["shared_sources"] == 2
+                       and sum(window[kind]["mutants"] for kind in KINDS) - 2 == shift["evaluated_sources"],
+                       "with the window-standardized perceptron two evaluated Study 2 bugs are the same code as "
+                       "catalogue mutants, so the learners table counts two more than the distinct mutants")
+    flagged = first["output_flagged"]
+    require_conclusion(len(flagged) == ray["checks"]["output"]["any"] == 3
+                       and [row["conditions"] for row in flagged] == [4, 4, 6]
+                       and all(row["raised_every_case"] == 4 for row in flagged[:2])
+                       and flagged[2]["no_forecast_every_case"] == 6,
+                       "the output checks flagged three generated mutants: two that raised an exception on every "
+                       "case of four of the six conditions and one that returned no forecast in any condition")
     groups = first["by_function"]
     require_conclusion(groups["loop"]["scalar_shift"] == groups["loop"]["target_shift"] == groups["loop"]["mutants"]
                        and groups["lags"]["scalar_shift"] == groups["lags"]["target_shift"] == 0
@@ -591,6 +684,8 @@ def check_study3_conclusions(summary):
     zoo = summary["zoo"]
     require_conclusion(zoo["failed"] == 0 and len(zoo["models"]) == 9 and len(zoo["marks"]) == 20,
                        "nine models are scored on the 20 cells and no check failed for any of them")
+    require_conclusion(0 < zoo["above_mark"] <= 0.1 * len(zoo["cells"]) and zoo["above_mark_most"] < 2,
+                       "a few model cells score above their row's attainable mark, none by two points or more")
     groups = zoo["pretrained"]["groups"]
     require_conclusion(zoo["pretrained"]["lowest"][0] in PRETRAINING_OVERLAP["resembling"]
                        and min(groups["resembling"]) < min(groups["not_contained"])
@@ -622,6 +717,8 @@ def study3_macros(summary):
 
     return {
         "ThirdSubjectLines": first["subject_lines"], "ThirdMutantSources": summary["records"]["mutant_sources"],
+        "ThirdZooCells": len(zoo["cells"]), "ThirdZooAboveMark": zoo["above_mark"],
+        "ThirdZooAboveMarkMost": f"{zoo['above_mark_most']:.1f}",
         "ThirdPython": summary["records"]["pythons"][0],
         "ThirdGenerated": first["generated"], "ThirdCrashing": first["not_runnable"],
         "ThirdEquivalent": ray["equivalent"], "ThirdSilent": ray["mutants"],
@@ -678,9 +775,39 @@ def _table(caption, label, columns, head, body, size="small", separation=None):
     return "\n".join(lines)
 
 
+CURVES_FIGURE = r"""\begin{figure}[!t]
+\centering
+% BEGIN VECTOR FIGURE paper-detection-curves
+\input{figures/paper-detection-curves.tikz}
+% END VECTOR FIGURE paper-detection-curves
+\caption{\textbf{Detection curves of the two calibrated alarms}, the
+comparison that Study 3's plan named. Ridge pipeline, six conditions,
+93 evaluation cases each. For each source of mutants and each level
+$k/240$ ($k=1,\ldots,24$), the alarm rate of each mutant that changes a
+forecast, among its evaluated cases and pooled over the conditions, is
+averaged over the mutants; the generated mutant that returns no forecast
+has no evaluated case. Right: the share of the bug-free pipeline's 558
+evaluation cases on which each alarm fired; the gray diagonal is the
+level itself. Solid: alarm on the distance from the answer key; dashed:
+alarm on realized error. As the plan says, the curves are drawn without
+intervals.}
+\label{fig:detection-curves}
+\end{figure}"""
+
+
+def _p_value(value):
+    return "$p<10^{-8}$" if value < 1e-8 else f"$p={value:.1g}$"
+
+
 def mutants_section(first):
     ray, catalogue, bugs = (first["caught"][kind] for kind in KINDS)
     groups, clean = first["by_function"], first["clean"]
+    curves = first["curves"]
+    ray_curve, catalogue_curve, bugs_curve = (curves["sources"][kind] for kind in KINDS)
+    false_alarm = curves["false_alarm"]
+
+    def pair(row):
+        return f"{_percent(row['answer_key'])}\\% against {_percent(row['loss'])}\\%"
 
     def entry(kind, check):
         row = first["caught"][kind]["checks"][check]
@@ -708,7 +835,8 @@ def mutants_section(first):
                "one of six conditions; in parentheses, the mutant--condition pairs caught. A deterministic check "
                "catches a mutant in a condition when it alarms on any of the 93 evaluation cases, a calibrated "
                r"check when its Holm-adjusted test rejects (Section~\ref{sec:third-study}). The counts describe "
-               "these sets of mutants, not a population of real faults.",
+               "these sets of mutants, not a population of real faults. Three of the four Study 2 bugs are the "
+               "same code as catalogue mutants and are counted in both columns.",
                "tab:mutants", "@{}lrrr@{}",
                [r"Check & Cosmic Ray & Catalogue & Study 2 bugs \\",
                 f" & ({ray['mutants']} mutants, {ray['pairs']} pairs) & ({catalogue['mutants']}, "
@@ -725,6 +853,24 @@ def mutants_section(first):
         f"{catalogue['checks']['loss']['any']} catalogue mutants ({catalogue['checks']['answer_key']['pairs']} "
         f"against {catalogue['checks']['loss']['pairs']}), and the Study 2 bugs in "
         f"{bugs['checks']['answer_key']['pairs']} against {bugs['checks']['loss']['pairs']} pairs.",
+        "",
+        "The plan compares the two alarms on detection curves, not on counts of Holm rejections, whose families "
+        r"differ in size between the sources. Figure~\ref{fig:detection-curves} draws them for levels up to 10\%: "
+        "at each level $k/240$, the share of a mutant's evaluation cases on which the alarm fired, averaged over "
+        "the mutants of a source. The answer-key alarm's curve lies above the loss alarm's at every level for all "
+        f"three sources. At the 5\\% level it flagged on average {pair(ray_curve)} of a generated mutant's cases, "
+        f"{pair(catalogue_curve)} for the catalogue mutants and {pair(bugs_curve)} for the Study 2 bugs, while on "
+        f"the bug-free pipeline the two fired on {_percent(false_alarm['answer_key']['rate'])}\\% and "
+        f"{_percent(false_alarm['loss']['rate'])}\\% of the {false_alarm['loss']['n']} evaluation cases. A paired "
+        "sign test on the mutants' rates at that level, added after the results were known, finds the answer-key "
+        f"rate higher for {ray_curve['more']} generated mutants, lower for {ray_curve['less'] or 'none'} and equal "
+        f"for {ray_curve['ties']} (two-sided {_p_value(ray_curve['p_value'])}), and higher for "
+        f"{catalogue_curve['more']} of the {catalogue_curve['mutants']} catalogue mutants and lower for "
+        f"{catalogue_curve['less'] or 'none'} ({_p_value(catalogue_curve['p_value'])}); "
+        f"the {'four' if bugs_curve['mutants'] == 4 else bugs_curve['mutants']} Study 2 bugs are too few for the "
+        "test.",
+        "",
+        CURVES_FIGURE,
         "",
         f"Each shift check caught {ray['checks']['scalar_shift']['any']} of the {ray['mutants']} generated "
         "mutants. Grouped by the function they change, a breakdown made after the results were known, the shift "
@@ -803,7 +949,9 @@ def learners_section(second):
         "",
         "The calibrated shift check kept its level and caught no mutant. On the clean window-standardized "
         f"pipeline it returned FAIL on {_cell(shift['clean'])}\\% of the evaluation cases. On the "
-        f"{shift['evaluated_sources']} evaluated mutants it returned FAIL on {shift['mutants']['count']:,} of "
+        f"{shift['evaluated_sources']} distinct mutants evaluated (Table~\\ref{{tab:learners}} lists "
+        f"{shift['evaluated_sources'] + shift['shared_sources']}, because two of the Study 2 "
+        f"bugs there are the same code as catalogue mutants) it returned FAIL on {shift['mutants']['count']:,} of "
         f"{shift['mutants']['n']:,} cases ({_percent(shift['mutants']['rate'])}\\%); "
         f"{shift['pairs_unadjusted']} of the {shift['pairs']} pairs of a mutant and a condition have an unadjusted "
         f"$p$-value of at most 0.05, no more than its level gives by chance, and none is left after Holm's "

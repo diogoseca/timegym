@@ -124,9 +124,11 @@ def render_tex(results, manifest, followup=None):
             r"in the same way, caught reversed lags or stale state in \AnswerKeySubtleAlarms{} of \SubtleCases{} "
             r"cases outside the seasonal condition, against \LossSubtleAlarms{} for the realized-loss alarm, with "
             r"\AnswerKeyCleanAlarms{} rather than \LossCleanAlarms{} false alarms in \CleanNonSeasonalCases{} clean "
-            "cases. It helps most on the autoregressive conditions, where future noise hides these faults, and "
-            "little on trends and random walks, where the clean pipeline's own estimation error varies too much "
-            "from case to case.")
+            "cases. It helps most on the autoregressive conditions, where future noise hides these faults. On "
+            r"trends and random walks it caught fewer of these cases than the realized-loss alarm "
+            r"(\AnswerKeyTrendWalkAlarms{} against \LossTrendWalkAlarms{} of \TrendWalkSubtleCases{}), with fewer "
+            r"false alarms (\AnswerKeyTrendWalkClean{} against \LossTrendWalkClean{} of \TrendWalkCleanCases{} "
+            "clean cases): there the clean pipeline's own estimation error varies too much from case to case.")
     columns = "C & S & T & N & L" + (" & K" if key_cells else "")
     lines.extend([
         r"\begin{table}[p]\centering\scriptsize",

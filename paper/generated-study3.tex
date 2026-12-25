@@ -9,7 +9,7 @@ Table~\ref{tab:mutants} counts, for each check, the mutants caught in at least o
 
 \begin{table}[htbp]\centering\small
 
-\caption{Study 3, Ridge pipeline: mutants that change a forecast and are caught by each check in at least one of six conditions; in parentheses, the mutant--condition pairs caught. A deterministic check catches a mutant in a condition when it alarms on any of the 93 evaluation cases, a calibrated check when its Holm-adjusted test rejects (Section~\ref{sec:third-study}). The counts describe these sets of mutants, not a population of real faults.}
+\caption{Study 3, Ridge pipeline: mutants that change a forecast and are caught by each check in at least one of six conditions; in parentheses, the mutant--condition pairs caught. A deterministic check catches a mutant in a condition when it alarms on any of the 93 evaluation cases, a calibrated check when its Holm-adjusted test rejects (Section~\ref{sec:third-study}). The counts describe these sets of mutants, not a population of real faults. Three of the four Study 2 bugs are the same code as catalogue mutants and are counted in both columns.}
 
 \label{tab:mutants}
 
@@ -36,6 +36,27 @@ Paired check with the clean pipeline & 43 (215) & 15 (63) & 4 (22) \\
 \bottomrule\end{tabular}\end{table}
 
 The second implementation flagged every mutant in every condition in which the mutant returned a forecast. The 8 pairs it did not flag belong to 2 generated mutants that raise an exception on every case of four conditions, where the output checks report them. The paired check missed one generated mutant, which returns no valid forecast on any case and so leaves nothing to pair; the output checks caught it. The answer-key alarm caught at least as many mutants as the loss alarm in every set: 40 against 37 generated mutants (210 against 186 pairs), 14 against 13 catalogue mutants (55 against 39), and the Study 2 bugs in 20 against 16 pairs.
+
+The plan compares the two alarms on detection curves, not on counts of Holm rejections, whose families differ in size between the sources. Figure~\ref{fig:detection-curves} draws them for levels up to 10\%: at each level $k/240$, the share of a mutant's evaluation cases on which the alarm fired, averaged over the mutants of a source. The answer-key alarm's curve lies above the loss alarm's at every level for all three sources. At the 5\% level it flagged on average 73.9\% against 64.1\% of a generated mutant's cases, 48.5\% against 39.5\% for the catalogue mutants and 65.5\% against 60.9\% for the Study 2 bugs, while on the bug-free pipeline the two fired on 5.9\% and 5.2\% of the 558 evaluation cases. A paired sign test on the mutants' rates at that level, added after the results were known, finds the answer-key rate higher for 28 generated mutants, lower for none and equal for 15 (two-sided $p<10^{-8}$), and higher for 12 of the 15 catalogue mutants and lower for none ($p=0.0005$); the four Study 2 bugs are too few for the test.
+
+\begin{figure}[!t]
+\centering
+% BEGIN VECTOR FIGURE paper-detection-curves
+\input{figures/paper-detection-curves.tikz}
+% END VECTOR FIGURE paper-detection-curves
+\caption{\textbf{Detection curves of the two calibrated alarms}, the
+comparison that Study 3's plan named. Ridge pipeline, six conditions,
+93 evaluation cases each. For each source of mutants and each level
+$k/240$ ($k=1,\ldots,24$), the alarm rate of each mutant that changes a
+forecast, among its evaluated cases and pooled over the conditions, is
+averaged over the mutants; the generated mutant that returns no forecast
+has no evaluated case. Right: the share of the bug-free pipeline's 558
+evaluation cases on which each alarm fired; the gray diagonal is the
+level itself. Solid: alarm on the distance from the answer key; dashed:
+alarm on realized error. As the plan says, the curves are drawn without
+intervals.}
+\label{fig:detection-curves}
+\end{figure}
 
 Each shift check caught 22 of the 44 generated mutants. Grouped by the function they change, a breakdown made after the results were known, the shift checks caught all 11 mutants of the forecasting loop, 11 of the 21 mutants of the two functions that apply and invert the scaling, and none of the 12 mutants of the lag construction and of the scaler fit. The catalogue agrees: the common shift check caught only its two inverse-transform mutants, the per-series check those and the two column swaps, and the other 11 (lag window, lag order, recursion state, horizon index, seasonal period, dropped training rows and a reused feature scaler) passed both.
 
@@ -94,7 +115,7 @@ Paired check with the clean pipeline & 11 / 12 / 3 & 6 / 9 / 3 & 11 / 12 / 3 \\
 
 \bottomrule\end{tabular}\end{table}
 
-The calibrated shift check kept its level and caught no mutant. On the clean window-standardized pipeline it returned FAIL on 27/558 [3.3, 6.9]\% of the evaluation cases. On the 25 evaluated mutants it returned FAIL on 608 of 12,648 cases (4.8\%); 5 of the 136 pairs of a mutant and a condition have an unadjusted $p$-value of at most 0.05, no more than its level gives by chance, and none is left after Holm's correction. With this learner the paired check also caught fewer mutants than with the other two: 6 generated and 9 catalogue mutants, against 11 and 12 with each of the others. Every fit of this learner stopped at its limit of 500 iterations (22,878 convergence warnings on the 558 clean evaluation cases, 41 fits a case); the perceptron on raw lags did so on 888 of its 1,992 clean calibration and evaluation cases, and gradient boosting raised no warning. With gradient boosting the exact shift checks behaved as with Ridge: no alarm on its 1,992 clean cases, 6 of the 12 generated mutants caught, and at most 2 catalogue mutants.
+The calibrated shift check kept its level and caught no mutant. On the clean window-standardized pipeline it returned FAIL on 27/558 [3.3, 6.9]\% of the evaluation cases. On the 25 distinct mutants evaluated (Table~\ref{tab:learners} lists 27, because two of the Study 2 bugs there are the same code as catalogue mutants) it returned FAIL on 608 of 12,648 cases (4.8\%); 5 of the 136 pairs of a mutant and a condition have an unadjusted $p$-value of at most 0.05, no more than its level gives by chance, and none is left after Holm's correction. With this learner the paired check also caught fewer mutants than with the other two: 6 generated and 9 catalogue mutants, against 11 and 12 with each of the others. Every fit of this learner stopped at its limit of 500 iterations (22,878 convergence warnings on the 558 clean evaluation cases, 41 fits a case); the perceptron on raw lags did so on 888 of its 1,992 clean calibration and evaluation cases, and gradient boosting raised no warning. With gradient boosting the exact shift checks behaved as with Ridge: no alarm on its 1,992 clean cases, 6 of the 12 generated mutants caught, and at most 2 catalogue mutants.
 
 No deterministic check alarmed on a clean pipeline (332 cases for each learner and condition). At the 5\% level the loss alarm fired on 30, 28 and 29 of the 558 clean evaluation cases of gradient boosting, the window-standardized perceptron and the raw-lag perceptron, and the answer-key alarm on 17, 32 and 22.
 

@@ -1,0 +1,104 @@
+% Generated vector scene; SVG and PNG use the same plotted geometry.
+\begingroup
+\definecolor{tg18314b}{HTML}{18314b}
+\definecolor{tg626b73}{HTML}{626b73}
+\definecolor{tg808080}{HTML}{808080}
+\definecolor{tgc65c16}{HTML}{c65c16}
+\definecolor{tgc9cdd1}{HTML}{c9cdd1}
+\definecolor{tge1e4e7}{HTML}{e1e4e7}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1bp,y=-1bp]
+\path[use as bounding box] (0,0) rectangle (448,206);
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{9.5bp}{11.4bp}\selectfont\bfseries}] at (12.000,12.000) {At the same level, the answer-key alarm flags a larger share of the bugs' cases};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{7.3bp}{8.76bp}\selectfont}] at (12.000,27.000) {Share of each mutant's evaluation cases flagged, averaged over the mutants of a source; right, false alarms.};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.6bp}{9.12bp}\selectfont\bfseries}] at (34.000,44.000) {Generated mutants};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.6bp}{7.92bp}\selectfont}] at (34.000,55.000) {43 mutants};
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (34.000,166.000) -- (118.000,166.000);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (30.000,166.000) {0\%};
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (34.000,141.000) -- (118.000,141.000);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (30.000,141.000) {25\%};
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (34.000,116.000) -- (118.000,116.000);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (30.000,116.000) {50\%};
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (34.000,91.000) -- (118.000,91.000);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (30.000,91.000) {75\%};
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (34.000,66.000) -- (118.000,66.000);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (30.000,66.000) {100\%};
+\draw[color=tgc9cdd1,line width=0.6bp,line cap=round] (34.000,166.000) -- (118.000,166.000);
+\draw[color=tgc9cdd1,line width=0.5bp,line cap=round] (34.000,166.000) -- (34.000,168.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (34.000,174.000) {0\%};
+\draw[color=tgc9cdd1,line width=0.5bp,line cap=round] (76.000,166.000) -- (76.000,168.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (76.000,174.000) {5\%};
+\draw[color=tgc9cdd1,line width=0.5bp,line cap=round] (118.000,166.000) -- (118.000,168.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (118.000,174.000) {10\%};
+\draw[color=tg808080,line width=0.5bp,line cap=round,dash pattern=on 2bp off 2bp] (76.000,66.000) -- (76.000,166.000);
+\draw[color=tgc65c16,line width=1.25bp,line cap=round] (37.500,99.400) -- (41.000,97.675) -- (44.500,96.345) -- (48.000,95.562) -- (51.500,95.086) -- (55.000,94.732) -- (58.500,93.982) -- (62.000,93.528) -- (65.500,92.723) -- (69.000,92.540) -- (72.500,92.265) -- (76.000,92.098) -- (79.500,91.773) -- (83.000,91.473) -- (86.500,91.198) -- (90.000,90.973) -- (93.500,90.652) -- (97.000,90.219) -- (100.500,90.014) -- (104.000,89.768) -- (107.500,89.623) -- (111.000,89.081) -- (114.500,89.031) -- (118.000,88.785);
+\path[fill=tgc65c16,draw=none] (76.000,92.098) circle[radius=1.6bp];
+\draw[color=tg18314b,line width=1.25bp,line cap=round,dash pattern=on 2bp off 2bp] (37.500,110.103) -- (41.000,107.615) -- (44.500,106.835) -- (48.000,105.677) -- (51.500,105.331) -- (55.000,105.118) -- (58.500,104.668) -- (62.000,104.010) -- (65.500,103.218) -- (69.000,102.738) -- (72.500,102.326) -- (76.000,101.913) -- (79.500,101.509) -- (83.000,101.109) -- (86.500,100.542) -- (90.000,99.950) -- (93.500,99.729) -- (97.000,99.358) -- (100.500,99.212) -- (104.000,98.892) -- (107.500,98.446) -- (111.000,98.366) -- (114.500,97.962) -- (118.000,97.687);
+\path[fill=tg18314b,draw=none] (76.000,101.913) circle[radius=1.6bp];
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tgc65c16,font={\sffamily\fontsize{6.6bp}{7.92bp}\selectfont\bfseries}] at (80.000,86.098) {Answer key};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.6bp}{7.92bp}\selectfont\bfseries}] at (80.000,108.913) {Realized error};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.6bp}{9.12bp}\selectfont\bfseries}] at (134.000,44.000) {Catalogue mutants};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.6bp}{7.92bp}\selectfont}] at (134.000,55.000) {15 mutants};
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (134.000,166.000) -- (218.000,166.000);
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (134.000,141.000) -- (218.000,141.000);
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (134.000,116.000) -- (218.000,116.000);
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (134.000,91.000) -- (218.000,91.000);
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (134.000,66.000) -- (218.000,66.000);
+\draw[color=tgc9cdd1,line width=0.6bp,line cap=round] (134.000,166.000) -- (218.000,166.000);
+\draw[color=tgc9cdd1,line width=0.5bp,line cap=round] (134.000,166.000) -- (134.000,168.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (134.000,174.000) {0\%};
+\draw[color=tgc9cdd1,line width=0.5bp,line cap=round] (176.000,166.000) -- (176.000,168.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (176.000,174.000) {5\%};
+\draw[color=tgc9cdd1,line width=0.5bp,line cap=round] (218.000,166.000) -- (218.000,168.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (218.000,174.000) {10\%};
+\draw[color=tg808080,line width=0.5bp,line cap=round,dash pattern=on 2bp off 2bp] (176.000,66.000) -- (176.000,166.000);
+\draw[color=tgc65c16,line width=1.25bp,line cap=round] (137.500,126.048) -- (141.000,124.411) -- (144.500,122.703) -- (148.000,121.771) -- (151.500,121.042) -- (155.000,120.468) -- (158.500,119.692) -- (162.000,119.094) -- (165.500,118.342) -- (169.000,118.043) -- (172.500,117.768) -- (176.000,117.493) -- (179.500,117.183) -- (183.000,116.657) -- (186.500,116.215) -- (190.000,115.940) -- (193.500,115.630) -- (197.000,114.996) -- (200.500,114.817) -- (204.000,114.471) -- (207.500,114.148) -- (211.000,113.109) -- (214.500,112.894) -- (218.000,112.464);
+\path[fill=tgc65c16,draw=none] (176.000,117.493) circle[radius=1.6bp];
+\draw[color=tg18314b,line width=1.25bp,line cap=round,dash pattern=on 2bp off 2bp] (137.500,136.119) -- (141.000,132.428) -- (144.500,131.221) -- (148.000,130.170) -- (151.500,129.907) -- (155.000,129.728) -- (158.500,128.987) -- (162.000,128.509) -- (165.500,127.840) -- (169.000,127.338) -- (172.500,126.896) -- (176.000,126.502) -- (179.500,126.024) -- (183.000,125.498) -- (186.500,124.793) -- (190.000,124.124) -- (193.500,123.814) -- (197.000,123.348) -- (200.500,123.085) -- (204.000,122.726) -- (207.500,122.344) -- (211.000,122.249) -- (214.500,121.806) -- (218.000,121.520);
+\path[fill=tg18314b,draw=none] (176.000,126.502) circle[radius=1.6bp];
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.6bp}{9.12bp}\selectfont\bfseries}] at (234.000,44.000) {Study 2 bugs};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.6bp}{7.92bp}\selectfont}] at (234.000,55.000) {4 bugs};
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (234.000,166.000) -- (318.000,166.000);
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (234.000,141.000) -- (318.000,141.000);
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (234.000,116.000) -- (318.000,116.000);
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (234.000,91.000) -- (318.000,91.000);
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (234.000,66.000) -- (318.000,66.000);
+\draw[color=tgc9cdd1,line width=0.6bp,line cap=round] (234.000,166.000) -- (318.000,166.000);
+\draw[color=tgc9cdd1,line width=0.5bp,line cap=round] (234.000,166.000) -- (234.000,168.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (234.000,174.000) {0\%};
+\draw[color=tgc9cdd1,line width=0.5bp,line cap=round] (276.000,166.000) -- (276.000,168.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (276.000,174.000) {5\%};
+\draw[color=tgc9cdd1,line width=0.5bp,line cap=round] (318.000,166.000) -- (318.000,168.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (318.000,174.000) {10\%};
+\draw[color=tg808080,line width=0.5bp,line cap=round,dash pattern=on 2bp off 2bp] (276.000,66.000) -- (276.000,166.000);
+\draw[color=tgc65c16,line width=1.25bp,line cap=round] (237.500,105.785) -- (241.000,104.665) -- (244.500,103.858) -- (248.000,103.410) -- (251.500,102.828) -- (255.000,102.201) -- (258.500,101.797) -- (262.000,101.573) -- (265.500,100.991) -- (269.000,100.812) -- (272.500,100.588) -- (276.000,100.453) -- (279.500,100.319) -- (283.000,99.916) -- (286.500,99.602) -- (290.000,99.468) -- (293.500,99.244) -- (297.000,98.796) -- (300.500,98.661) -- (304.000,98.572) -- (307.500,98.392) -- (311.000,97.093) -- (314.500,96.914) -- (318.000,96.556);
+\path[fill=tgc65c16,draw=none] (276.000,100.453) circle[radius=1.6bp];
+\draw[color=tg18314b,line width=1.25bp,line cap=round,dash pattern=on 2bp off 2bp] (237.500,111.206) -- (241.000,107.801) -- (244.500,107.219) -- (248.000,106.860) -- (251.500,106.815) -- (255.000,106.771) -- (258.500,106.323) -- (262.000,106.054) -- (265.500,105.875) -- (269.000,105.606) -- (272.500,105.292) -- (276.000,105.068) -- (279.500,104.799) -- (283.000,104.530) -- (286.500,104.306) -- (290.000,103.858) -- (293.500,103.724) -- (297.000,103.500) -- (300.500,103.276) -- (304.000,102.918) -- (307.500,102.828) -- (311.000,102.783) -- (314.500,102.514) -- (318.000,102.380);
+\path[fill=tg18314b,draw=none] (276.000,105.068) circle[radius=1.6bp];
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.6bp}{9.12bp}\selectfont\bfseries}] at (334.000,44.000) {Bug-free pipeline};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.6bp}{7.92bp}\selectfont}] at (334.000,55.000) {558 clean cases};
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (334.000,166.000) -- (418.000,166.000);
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (422.000,166.000) {0\%};
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (334.000,132.667) -- (418.000,132.667);
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (422.000,132.667) {5\%};
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (334.000,99.333) -- (418.000,99.333);
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (422.000,99.333) {10\%};
+\draw[color=tge1e4e7,line width=0.45bp,line cap=round] (334.000,66.000) -- (418.000,66.000);
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (422.000,66.000) {15\%};
+\draw[color=tgc9cdd1,line width=0.6bp,line cap=round] (334.000,166.000) -- (418.000,166.000);
+\draw[color=tgc9cdd1,line width=0.5bp,line cap=round] (334.000,166.000) -- (334.000,168.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (334.000,174.000) {0\%};
+\draw[color=tgc9cdd1,line width=0.5bp,line cap=round] (376.000,166.000) -- (376.000,168.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (376.000,174.000) {5\%};
+\draw[color=tgc9cdd1,line width=0.5bp,line cap=round] (418.000,166.000) -- (418.000,168.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg626b73,font={\sffamily\fontsize{6.4bp}{7.68bp}\selectfont}] at (418.000,174.000) {10\%};
+\draw[color=tg808080,line width=0.5bp,line cap=round,dash pattern=on 2bp off 2bp] (376.000,66.000) -- (376.000,166.000);
+\draw[color=tg808080,line width=0.6bp,line cap=round,dash pattern=on 2bp off 2bp] (334.000,166.000) -- (418.000,99.333);
+\draw[color=tgc65c16,line width=1.25bp,line cap=round] (337.500,161.221) -- (341.000,156.442) -- (344.500,151.663) -- (348.000,150.468) -- (351.500,146.884) -- (355.000,145.689) -- (358.500,138.521) -- (362.000,134.937) -- (365.500,131.352) -- (369.000,128.963) -- (372.500,126.573) -- (376.000,126.573) -- (379.500,124.184) -- (383.000,120.600) -- (386.500,115.821) -- (390.000,113.431) -- (393.500,111.042) -- (397.000,105.068) -- (400.500,105.068) -- (404.000,99.094) -- (407.500,96.705) -- (411.000,91.926) -- (414.500,91.926) -- (418.000,85.952);
+\path[fill=tgc65c16,draw=none] (376.000,126.573) circle[radius=1.6bp];
+\draw[color=tg18314b,line width=1.25bp,line cap=round,dash pattern=on 2bp off 2bp] (337.500,163.611) -- (341.000,161.221) -- (344.500,157.637) -- (348.000,155.247) -- (351.500,155.247) -- (355.000,152.858) -- (358.500,149.274) -- (362.000,145.689) -- (365.500,142.105) -- (369.000,138.521) -- (372.500,133.742) -- (376.000,131.352) -- (379.500,130.158) -- (383.000,125.379) -- (386.500,117.016) -- (390.000,112.237) -- (393.500,112.237) -- (397.000,103.873) -- (400.500,103.873) -- (404.000,100.289) -- (407.500,95.510) -- (411.000,94.315) -- (414.500,91.926) -- (418.000,90.731);
+\path[fill=tg18314b,draw=none] (376.000,131.352) circle[radius=1.6bp];
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7bp}{8.4bp}\selectfont}] at (226.000,188.000) {Level of the alarm, k/240 (the vertical line marks 12/240, the 5\% level)};
+\end{tikzpicture}%
+}
+\endgroup

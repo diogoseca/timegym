@@ -54,7 +54,7 @@ TABLE_MODEL_LABELS = {
     "gaussian_ar1": "Fitted AR(1)",
 }
 TABLE_SCENARIO_LABELS = {
-    "white_noise": "Noise around a fixed level",
+    "white_noise": "Noise around zero",
     "trend": "Straight-line trend",
     "seasonal": "Repeating seasonal cycle",
     "ar1": "Mean reversion (AR(1))",

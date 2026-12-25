@@ -221,7 +221,7 @@ def test_capability_unavoidable_rejects_seed_dependent_variance(monkeypatch):
 def test_frozen_capability_table_scores():
     pilot, manifest = records('results')
     text = pilot_tex(pilot, manifest, capability_summary(pilot, manifest['protocol']))
-    for line in [r'Noise around a fixed level & 51 S & 51 S & 55 S & 55 S & 99 N & 99 N \\',
+    for line in [r'Noise around zero & 51 S & 51 S & 55 S & 55 S & 99 N & 99 N \\',
                  r'Straight-line trend & 17 F & 50 S & 4 F & 47 S & 39 F & 18 F \\',
                  r'Repeating seasonal cycle & 5 F & 46 S & 55 S & 55 S & 9 F & 91 N \\',
                  r'Mean reversion (AR(1)) & 68 S & 68 S & 40 S & 40 S & 95 N & 95 N \\',
