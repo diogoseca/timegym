@@ -3,7 +3,8 @@ message: >-
   If you use TimeGym, cite the software and record the version and source commit
   or the source fingerprint in your report. The DOI is the Zenodo concept DOI,
   which resolves to the latest release; Zenodo lists each version's own DOI. The
-  manuscript in paper/ is a working paper and has not been published in a journal.
+  manuscript in paper/ is version 2 of arXiv:2105.01404 and has not been published
+  in a journal.
 version: 1.27.3
 date-released: 2026-12-21
 type: software
@@ -34,10 +35,10 @@ abstract: >-
   separately, and saves reports that can be replayed.
 references:
   - type: article
-    title: "TimeGym: Debugging for Time Series Modeling in Python"
+    title: "TimeGym: What Can Your Forecaster Learn, and What Is Broken?"
     authors:
       - family-names: Seca
         given-names: Diogo
-    year: 2021
+    year: 2026
     doi: "10.48550/arXiv.2105.01404"
-    url: "https://arxiv.org/abs/2105.01404v1"
+    url: "https://arxiv.org/abs/2105.01404v2"

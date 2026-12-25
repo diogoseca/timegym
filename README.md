@@ -237,6 +237,8 @@ every renamed call since 1.4.
 Cite the version you used. The DOI
 [10.5281/zenodo.24139652](https://doi.org/10.5281/zenodo.24139652) always
 resolves to the latest release, and Zenodo lists each version's own DOI.
+To cite the paper, use version 2 of
+[arXiv:2105.01404](https://arxiv.org/abs/2105.01404v2), given below.
 [Cite and license](https://diogoseca.github.io/timegym/docs/guides/cite/) also
 links the manuscript, a PDF attached to each GitHub release.
 
@@ -256,15 +258,15 @@ links the manuscript, a PDF attached to each GitHub release.
 Seca, D. (2026). *TimeGym: verification and diagnosis for forecasting pipelines*
 (Version 1.27.3) [Computer software]. https://doi.org/10.5281/zenodo.24139652
 
-The 2021 preprint (arXiv version 1, the original prototype):
+The paper (arXiv version 2, 2026):
 
 ```bibtex
-@article{seca2021timegym,
+@article{seca2026timegympaper,
   author = {Seca, Diogo},
-  title = {{TimeGym: Debugging for Time Series Modeling in Python}},
-  year = {2021},
+  title = {{TimeGym: What Can Your Forecaster Learn, and What Is Broken?}},
+  year = {2026},
   doi = {10.48550/arXiv.2105.01404},
-  url = {https://arxiv.org/abs/2105.01404v1},
+  url = {https://arxiv.org/abs/2105.01404v2},
 }
 ```
 

@@ -75,8 +75,8 @@ def render(metadata: dict) -> str:
              '```', '', f"{apa_names} ({year}). *{metadata['title']}*",
              f"(Version {metadata['version']}) [Computer software]. {url}", '']
     for index, reference in enumerate(metadata.get('references', [])):
-        key = f"{reference['authors'][0]['family-names'].lower()}{reference['year']}timegym"
-        lines.extend(['The 2021 preprint (arXiv version 1, the original prototype):', '', '```bibtex',
+        key = f"{reference['authors'][0]['family-names'].lower()}{reference['year']}timegympaper"
+        lines.extend(['The paper (arXiv version 2, 2026):', '', '```bibtex',
                       bibtex(reference, key if index == 0 else f'{key}{index}', 'article'), '```', ''])
     return '\n'.join([*lines, END])
 
