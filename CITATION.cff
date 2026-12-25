@@ -5,8 +5,8 @@ message: >-
   which resolves to the latest release; Zenodo lists each version's own DOI. The
   manuscript in paper/ is version 2 of arXiv:2105.01404 and has not been published
   in a journal.
-version: 1.27.3
-date-released: 2026-12-21
+version: 1.30.3
+date-released: 2026-12-25
 type: software
 title: "TimeGym: verification and diagnosis for forecasting pipelines"
 authors:
