@@ -20,14 +20,14 @@ same citation, read from
   author = {Seca, Diogo},
   title = {{TimeGym: verification and diagnosis for forecasting pipelines}},
   year = {2026},
-  version = {1.27.3},
+  version = {1.30.3},
   doi = {10.5281/zenodo.24139652},
   url = {https://github.com/diogoseca/timegym},
 }
 ```
 
 Seca, D. (2026). *TimeGym: verification and diagnosis for forecasting pipelines*
-(Version 1.27.3) [Computer software]. https://doi.org/10.5281/zenodo.24139652
+(Version 1.30.3) [Computer software]. https://doi.org/10.5281/zenodo.24139652
 
 The paper (arXiv version 2, 2026):
 
