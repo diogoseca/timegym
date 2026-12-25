@@ -13,7 +13,7 @@ from timegym.pipeline import _replay_case
 DEFAULT_KEYS = ["noise", "level", "trend", "seasonal", "trend_seasonal", "level_shift", "mean_reverting",
                 "cycles", "random_walk", "random_walk_drift"]
 MORE_KEYS = ["damped_trend", "growing_season", "drifting_season", "short_memory", "two_seasons", "outliers",
-             "mostly_zeros"]
+             "mostly_zeros", "unrelated_input"]
 
 
 def history_of(case):
@@ -52,11 +52,59 @@ def test_an_own_pattern_cannot_take_a_more_patterns_key_and_an_unknown_key_names
 def test_a_more_patterns_row_pickles_as_itself_and_its_cases_replay():
     for pattern in MORE_PATTERNS.values():
         assert pickle.loads(pickle.dumps(pattern)) is pattern
-    result = Pipeline(LastValueForecaster()).run(["drifting_season", "short_memory", "mostly_zeros"], instances=1)
+    result = Pipeline(LastValueForecaster()).run(["drifting_season", "short_memory", "mostly_zeros",
+                                                  "unrelated_input"], instances=1)
     assert pickle.loads(pickle.dumps(result)).scorecard.table.equals(result.scorecard.table)
     for index in range(len(result.report.cases)):
         assert _replay_case(result.report, index).metadata["replay"]["reproduced"]
 
+
+
+def test_a_case_from_a_row_this_version_lacks_is_refused_on_replay(monkeypatch):
+    result = Pipeline(LastValueForecaster()).run(["unrelated_input"], instances=1)
+    monkeypatch.setattr(grid, "_WRAPPERS", {})
+    with pytest.raises(ValueError, match="scorecard row 'unrelated_input' that this version of TimeGym does not have"):
+        _replay_case(result.report, 0)
+
+
+def test_the_unrelated_input_row_draws_the_random_walk_rows_series_and_hands_it_another_walk_known_ahead():
+    for noise in (0.5, 2.0):
+        plain = PATTERNS["random_walk"].build(noise, 120, 24).generate(seed=7)
+        case = MORE_PATTERNS["unrelated_input"].build(noise, 120, 24).generate(seed=7)
+        pd.testing.assert_frame_equal(case.task.history, plain.task.history)
+        pd.testing.assert_frame_equal(case.observed, plain.observed)
+        np.testing.assert_array_equal(case.reference.mean, plain.reference.mean)
+        np.testing.assert_array_equal(case.reference.covariance, plain.reference.covariance)
+        assert case.manifest == {**plain.manifest, "kind": "unrelated_input", "wraps": "random_walk"}
+        assert list(case.task.inputs.columns) == ["indicator"] and tuple(case.task.known_ahead) == ("indicator",)
+        assert case.task.inputs.index.equals(plain.task.history.index.append(plain.task.future_index))
+        assert case.task.inputs["indicator"].notna().all()
+    steps = np.diff(case.task.inputs["indicator"].to_numpy())
+    assert abs(steps.std() - 0.5) < 0.1 and abs(steps.mean()) < 0.15
+    row = MORE_PATTERNS["unrelated_input"].build(2.0, 120, 24)
+    pd.testing.assert_frame_equal(row.generate(seed=7).task.inputs, case.task.inputs)
+    assert not row.generate(seed=8).task.inputs.equals(case.task.inputs)
+    assert row.kind == "unrelated_input" and (row.history_length, row.horizon) == (120, 24)
+
+
+class LevelOnInput:
+    """Regress the series on the input, both as they are."""
+
+    def fit(self, history, inputs):
+        self.slope_, self.intercept_ = np.polyfit(inputs["indicator"], history.iloc[:, 0], 1)
+        return self
+
+    def predict(self, future_index, inputs):
+        return self.intercept_ + self.slope_ * inputs["indicator"].to_numpy()
+
+
+def test_a_model_that_leaves_the_input_out_scores_as_on_the_random_walk_row_and_one_that_leans_on_it_loses():
+    plain = Pipeline(LastValueForecaster()).run(["random_walk"]).scorecard.table
+    card = Pipeline(LastValueForecaster()).run(["unrelated_input"]).scorecard.table
+    assert card["score"].tolist() == plain["score"].tolist()
+    assert card["attainable"].tolist() == plain["attainable"].tolist()
+    leaning = Pipeline(LevelOnInput()).run(["unrelated_input"]).scorecard.table
+    assert (leaning["score"] < card["score"] - 10).all()
 
 def test_the_damped_trend_answer_key_without_noise_continues_the_last_step_and_flattens():
     phi, sigma, horizon = 0.9, 0.2, 10

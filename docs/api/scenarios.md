@@ -74,7 +74,8 @@ and fade, giving irregular cycles with no fixed period. It is a known-parameter
 kind but not one of `CORE_KINDS`, so the default suite is unchanged.
 
 The rows of `MORE_PATTERNS` ([More rows by name](scorecard.md#more-rows-by-name))
-use seven more kinds:
+use seven more kinds; the eighth row, `unrelated_input`, draws `random_walk`
+and hands each case an input:
 
 ```text
 damped_trend:             b[t] = phi*b[t-1] + e[t],  level[t] = level[t-1] + b[t],  Y[t] = level[t]

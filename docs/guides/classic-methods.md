@@ -162,6 +162,55 @@ counts, Croston's method scores 99 and 98, and so do AutoETS and AutoARIMA:
 the score is by squared error, whose best forecast is the average per step,
 and every model that settles on that average does well.
 
+## An input that does not help
+
+Section 7.3 warns that two series that wander can look related when they are
+not: a regression of one on the other fits the history and forecasts badly.
+The `unrelated_input` row of `MORE_PATTERNS` builds that case. Its series are
+the random walk row's, seed for seed, and each case hands the model an input
+named `indicator`, another random walk known for the steps to forecast too, as
+a published index would be. The answer key leaves the input out. A model reads
+the input by asking for `inputs` ([Inputs](../api/tasks-and-forecasts.md#inputs)):
+
+```python
+import numpy as np
+from timegym import Pipeline
+
+
+class LevelOnInput:
+    """Regress the series on the input, both as they are."""
+
+    def fit(self, history, inputs):
+        self.slope_, self.intercept_ = np.polyfit(inputs["indicator"], history.iloc[:, 0], 1)
+        return self
+
+    def predict(self, future_index, inputs):
+        return self.intercept_ + self.slope_ * inputs["indicator"].to_numpy()
+
+
+print(Pipeline(LevelOnInput()).run(["unrelated_input"], instances=4).scorecard.table[["noise", "score"]])
+```
+
+With 30 series per cell, the scores at low and high noise were:
+
+| Model | An input that does not help |
+| --- | --- |
+| `LastValueForecaster()` | 98, 76 |
+| Regression of the series on the input (above) | 38, 56 |
+| Regression of the changes on the input's changes | 97, 72 |
+| `Pipeline(Ridge(), window_length=12)`, which reads the input | 66, 78 |
+| The same Ridge on the random walk row, without the input | 86, 92 |
+| Attainable mark | 100, 99 |
+
+A model that leaves the input out, such as the last value or the StatsForecast
+models as TimeGym runs them, scores exactly as on the random walk row. The
+regression on the input as it is loses the most, 38 at low noise. Regressing
+the changes instead, as the book advises for series that wander, finds a small
+weight at low noise and scores 97; at high noise the noise in the changes
+moves the weight and it scores 72, below the last value. Ridge loses 20 and 14
+points to itself on the same series without the input. A test on one stretch
+of real data cannot tell such an input from a useful one; the answer key can.
+
 ## Check the prediction intervals, not only the forecast
 
 A model's intervals are part of what it claims. `coverage` counts how often
@@ -344,7 +393,7 @@ on the same data, so that the best of many is not called better by luck
 | 1 to 4: getting started, graphics, decomposition, features | Looking at the data comes before testing a model. The transformations of section 3.1 are built in: `LogTransform`, `BoxCoxTransform` and `DifferenceTransform` ([Target transforms](../../tutorials/04_target_transforms.ipynb)) |
 | 5: the forecaster's toolbox | The four benchmarks; MAE, RMSE, MASE, RMSSE, the quantile score (`pinball`), the Winkler score (`interval_score`) and CRPS; time series cross-validation with `cases_from_series`, each origin fitted on its own history ([Your own data](your-own-data.md)). MAPE is left out ([Metrics and diagnostics](../api/diagnostics.md)). The error at each step ahead, with intervals: `result.errors_by_step()` ([Metrics and diagnostics](../api/diagnostics.md#how-does-the-error-grow-with-the-steps-ahead)) |
 | 6: judgmental forecasts | `ForecastRun.from_forecasts` scores forecasts made elsewhere, as the [rain example](../../examples/rain.ipynb) scores a weather service's |
-| 7: regression | Trend and season: the class above. Predictors known in advance, such as a promotion plan: an inputs table with `known_ahead=`, handed to a model whose `fit` and `predict` ask for `inputs` ([Inputs](../api/tasks-and-forecasts.md#inputs)) |
+| 7: regression | Trend and season: the class above. Predictors known in advance, such as a promotion plan: an inputs table with `known_ahead=`, handed to a model whose `fit` and `predict` ask for `inputs` ([Inputs](../api/tasks-and-forecasts.md#inputs)). Spurious regression (7.3): the `unrelated_input` row, [above](#an-input-that-does-not-help) |
 | 8: exponential smoothing | `AutoETS` as it is. Rows where simple, Holt's and Holt-Winters' methods are right: noise around a level, random walk, trend, trend and seasonal cycle; by name, a damped trend and a season that grows with the level (`MORE_PATTERNS`, above) |
 | 9: ARIMA | `AutoARIMA` as it is. Rows for random walks with and without drift, mean reversion (AR(1)) and irregular cycles (AR(2)); by name, short-memory shocks (MA(1)) and a season that drifts from year to year (`MORE_PATTERNS`, above) |
 | 10: dynamic regression | The straight-line trend and the random walk with drift test the book's question of a deterministic against a stochastic trend |

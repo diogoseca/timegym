@@ -24,6 +24,14 @@
   kinds behind them are new `Scenario` kinds: `double_seasonal`, `outliers`
   and `intermittent`. An `intermittent` series is whole numbers, so its answer
   key is a `SimulationReference` with the exact mean and variance.
+- A row in `timegym.MORE_PATTERNS` for an input that does not help
+  (`unrelated_input`): the random walk row's own series, seed for seed, each
+  handed an input named `indicator`, another random walk known for the steps
+  to forecast too. The answer key leaves the input out, so a model that
+  ignores it scores exactly as on the random walk row, and a model that
+  leans on it shows what the input cost: a regression of the series on the
+  input scores 38 at low noise, against 98 for the last value. A saved
+  report replays its cases.
 
 ## 1.27.3 — 2026-12-21
 

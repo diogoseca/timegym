@@ -255,7 +255,11 @@ records each case's input names, not their values: `result.metrics` has
 `inputs` and `known_ahead` columns, and a saved report keeps them. It cannot
 tell whether a known-ahead column holds what was known at each origin: the
 plan as it was planned, the weather forecast issued before the origin, not
-the weather that happened, which would hand the model the answers. The
+the weather that happened, which would hand the model the answers. Nor can
+it tell whether an input helps: a column that has nothing to do with the
+series can still look related over a history. The `unrelated_input` row of
+`MORE_PATTERNS` measures what leaning on such an input costs
+([More rows by name](scorecard.md#more-rows-by-name)). The
 examples [Train station riders](../../examples/station-riders.ipynb) (a
 weather table) and [Tomorrow's electricity demand](../../examples/electricity-demand.ipynb)
 (a holiday calendar) use inputs on real data.

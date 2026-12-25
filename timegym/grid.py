@@ -53,7 +53,8 @@ class Pattern:
     with a value for every step, such as a promotion plan, and ``known_ahead``,
     the inputs known for the steps to forecast, reach a model whose ``fit`` or
     ``predict`` has a parameter named ``inputs`` in the same way. The built-in
-    rows tell the forecaster nothing. ``rng`` is a
+    rows tell the forecaster nothing, except ``unrelated_input`` of
+    ``MORE_PATTERNS``, whose input is there to be left out. ``rng`` is a
     NumPy random generator seeded by the scorecard and ``noise`` the column's
     standard deviation, which a pattern may use or ignore. TimeGym builds the
     case and its answer key from these. ``build(noise, history_length,
@@ -1058,6 +1059,45 @@ class _SampleMedian:
         return np.full(len(future_index), self.level_)
 
 
+# %% ../source/13_scorecard.ipynb #grid-more-input
+# The input's steps are as large as the random walk's own, so its moves look like the series' moves.
+_INPUT_STEP_SD = 0.5
+
+
+class _WithUnrelatedInput:
+    """A scenario's cases, each handed an input that has nothing to do with the series.
+
+    The input, a column named ``indicator``, is another random walk, known for the steps to forecast
+    too, like a published index. The series, its answer key and its manifest are the wrapped
+    scenario's, seed for seed, so a model that leaves the input out forecasts and scores exactly as it
+    does on that row. The input comes from a generator of its own, seeded by the same seed. The
+    manifest names this row's kind and, under ``wraps``, the kind it wraps, so a report replays.
+    """
+
+    kind = "unrelated_input"
+
+    def __init__(self, scenario):
+        self.scenario = scenario
+        self.history_length, self.horizon = scenario.history_length, scenario.horizon
+
+    def generate(self, seed=None):
+        """The wrapped scenario's case for ``seed``, handed the input."""
+        case = self.scenario.generate(seed)
+        history, future = case.task.history, case.task.future_index
+        rng = np.random.default_rng(None if seed is None else [int(seed), 1])
+        steps = rng.normal(0.0, _INPUT_STEP_SD, len(history) + len(future))
+        indicator = pd.DataFrame(
+            {"indicator": np.cumsum(steps)}, index=history.index.append(future)
+        )
+        table, known = _input_table(indicator, ["indicator"], history.index, future)
+        task = ForecastTask(history, future, case.task.context, table, known)
+        manifest = {**case.manifest, "kind": self.kind, "wraps": case.manifest["kind"]}
+        return Case(task, case.observed, case.reference, manifest)
+
+
+# The rows that wrap a Scenario, by kind: a report's replay draws the wrapped kind and wraps it again.
+_WRAPPERS = {_WithUnrelatedInput.kind: _WithUnrelatedInput}
+
 # %% ../source/13_scorecard.ipynb #grid-more-rows
 MORE_PATTERNS = {
     pattern.key: pattern
@@ -1169,6 +1209,15 @@ MORE_PATTERNS = {
                 "intermittent", n, h, {"rate": 0.2, "size": 5.0, "sigma": s}
             ),
             _SampleMean(),
+        ),
+        Pattern(
+            "unrelated_input",
+            "An input that does not help (spurious regression)",
+            "a random walk, handed another random walk, known ahead, that has nothing to do with it",
+            "Where it is now, as on the random walk row: the input adds nothing.",
+            "The direction of the next move. A model that leans on the input adds the input's moves to its forecast.",
+            lambda s, n, h: _WithUnrelatedInput(PATTERNS["random_walk"].build(s, n, h)),
+            _LocalLevel(),
         ),
     )
 }

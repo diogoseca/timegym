@@ -1276,7 +1276,22 @@ def _replay_case(report: TestReport, case_index=0):
         or original.get("scenario") != manifest["kind"]
     ):
         raise ValueError("Case identity and scenario manifest disagree")
-    scenario = Scenario(**{key: manifest[key] for key in constructor_keys})
+    drawn = {key: manifest[key] for key in constructor_keys}
+    if "wraps" in manifest:
+        # A scorecard row that hands each case an input, such as MORE_PATTERNS["unrelated_input"], wraps a
+        # kind of series: draw that kind again and wrap it again.
+        from timegym.grid import _WRAPPERS
+
+        if manifest["kind"] not in _WRAPPERS:
+            raise ValueError(
+                f"Case {case_index} comes from a scorecard row {manifest['kind']!r} that this "
+                "version of TimeGym does not have, so it cannot be drawn again and replayed"
+            )
+        scenario = _WRAPPERS[manifest["kind"]](
+            Scenario(**{**drawn, "kind": manifest["wraps"]})
+        )
+    else:
+        scenario = Scenario(**drawn)
     # Metrics asked for by name from timegym.metrics are computed again; your own are left out of the comparison.
     # A report saved by TimeGym 1.14.1 or earlier lists them under "scores".
     requested = saved_metadata.get("metrics", saved_metadata.get("scores"))

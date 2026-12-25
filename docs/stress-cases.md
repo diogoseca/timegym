@@ -56,13 +56,15 @@ errors across draws does not.
 
 ## Rows asked for by name
 
-`MORE_PATTERNS` adds seven rows, not on the default card. Four are for what
+`MORE_PATTERNS` adds eight rows, not on the default card. Four are for what
 exponential smoothing and ARIMA models are built to tell apart: a damped trend
 (`damped_trend`), a season that grows with the level
 (`multiplicative_seasonal`), a season that drifts (`seasonal_random_walk`) and
 shocks that count for one step more (`ma1`, also called MA(1)). Three are
 messier: two cycles at once (`double_seasonal`), one-off spikes in the history
-(`outliers`) and counts that are mostly zero (`intermittent`).
+(`outliers`) and counts that are mostly zero (`intermittent`). One hands the
+model an input that has nothing to do with the series: the random walk with
+another random walk beside it, known ahead (`unrelated_input`).
 `Pipeline(model).run(MORE_PATTERNS)` draws them; [More rows by
 name](api/scorecard.md#more-rows-by-name) says what each one tests.
 
