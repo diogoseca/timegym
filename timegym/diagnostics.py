@@ -1364,6 +1364,12 @@ def _same_cases(label, report, baseline):
     for index, (case, base) in enumerate(zip(report.cases, baseline.cases)):
         # A report saved by TimeGym 1.14.1 or earlier names the history length context_length.
         here, there = _current_manifest(case.manifest), _current_manifest(base.manifest)
+        if "schema_version" in here and "schema_version" in there:
+            # Drawn by TimeGym under other labels, with run(index=...): the same series.
+            here, there = (
+                {key: value for key, value in manifest.items() if key != "index"}
+                for manifest in (here, there)
+            )
         if here == there:
             continue
         keys = sorted(set(here) | set(there), key=str)

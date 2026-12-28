@@ -170,6 +170,16 @@ promotion plan, come the same way in a parameter named `inputs`: `fit` gets
 every column on the history's dates, `predict` the ones known ahead on the
 dates to forecast ([Inputs](../api/tasks-and-forecasts.md#inputs)).
 
+## Try it under dates and on a short history
+
+The scorecard's series are labelled 0, 1, 2, ... and have 120 steps of history,
+so a model that misreads dates can look right on them.
+`Pipeline(model).run(index="D")` puts the same series under daily dates,
+`run(index=1000)` counts them from 1000, and `run(history_length=125)` ends the
+history inside a 12-step cycle.
+[Dates, other numbers and short histories](../api/scorecard.md#dates-other-numbers-and-short-histories)
+shows how to compare two such runs.
+
 ## Next
 
 - [Reading the scorecard](reading-the-scorecard.md): what your model's

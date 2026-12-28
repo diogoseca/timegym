@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Pipeline.run(index=...)`, and the same in `scenario_grid`, puts the
+  generated series under other labels than 0, 1, 2, ...: `index="D"` or `"MS"`
+  gives them dates from 2001-01-01, `index=1000` counts them from 1000, and a
+  pandas Index of your own, such as a `PeriodIndex`, labels them in order. The
+  numbers and the answer key stay the same, so a model that ignores the labels
+  scores the same, and `compare` shows what the labels changed: two scorecards,
+  or two runs on any metric, that differ only in `index` count as the same
+  series. A saved report replays its cases under their labels, except those of
+  an Index of your own, which it does not keep. A new section of the scorecard
+  page,
+  [Dates, other numbers and short histories](docs/api/scorecard.md#dates-other-numbers-and-short-histories),
+  shows how to use it with `history_length` to find bugs that the default
+  series hide.
+
 ## 1.30.3 — 2026-12-25
 
 ### Added

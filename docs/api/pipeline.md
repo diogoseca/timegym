@@ -58,8 +58,9 @@ taken as the requested steps in order. A DataFrame keeps its own index and
 column names, so wrong dates or a wrong series order still fail their checks.
 
 `.run(scenarios=None, seeds=None, *, seed=0, instances=None, cases=None,
-noise_levels=None, history_length=None, horizon=None, keep_data=False,
-simulate_attainable=False, interval_level=None, metrics=None, checks=None)` forecasts
+noise_levels=None, history_length=None, horizon=None, index=None,
+keep_data=False, simulate_attainable=False, interval_level=None, metrics=None,
+checks=None)` forecasts
 every case with a fresh model, checks each forecast and measures its errors,
 and returns a `ForecastRun`. It is the one call for testing a model:
 
@@ -83,6 +84,9 @@ those rows of the scorecard; `noise_levels`, `history_length` and `horizon`
 set its columns and lengths. `Scenario` objects, or anything with
 `generate(seed)` and `kind`, are drawn as they were built, one row each.
 Kinds of series and scenarios you built cannot be mixed in one run.
+`index="D"` puts the same series under daily dates, and `index=1000` counts
+their steps from 1000
+([Dates, other numbers and short histories](scorecard.md#dates-other-numbers-and-short-histories)).
 
 One `seed` drives the whole run: each row is drawn `instances` times (10 by
 default) with seeds `seed, seed + 1, ...`, so the default equals
@@ -238,7 +242,8 @@ source fingerprint, dependency versions and diagnostic settings. Use
 `report.replay_case(case_index=0)` or `python examples/reproduce_report.py report.json`
 to reproduce a supported built-in case. Replay draws the case again from its
 manifest, so it refuses, saying why, a case that was not drawn from a TimeGym
-scenario, such as one cut from your own data, and a report with no pipeline
+scenario, such as one cut from your own data, a case under an `index` of your
+own, which a report does not keep, and a report with no pipeline
 configuration, such as one made by `ForecastRun.from_forecasts`. Keep your data
 and the code that made the forecasts to reproduce those. The script prints the comparison and exits
 with status 1 when the case is not reproduced.

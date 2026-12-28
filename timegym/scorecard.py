@@ -33,7 +33,9 @@ from .grid import (
     PATTERNS,
     GridCell,
     Pattern,
+    _WithIndex,
     _built_in,
+    _checked_index,
     _history_length_of,
     scenario_grid,
 )
@@ -537,11 +539,14 @@ def _consecutive_seed(seeds):
     return seeds[0] if seeds == list(range(seeds[0], seeds[0] + len(seeds))) else None
 
 
-def _run_rows(scenarios, noise_levels=None, history_length=None, horizon=None):
+def _run_rows(
+    scenarios, noise_levels=None, history_length=None, horizon=None, index=None
+):
     """What ``Pipeline.run`` draws, as GridCells, and whether they are the scorecard's kinds of series.
 
     Nothing, keys of ``PATTERNS`` and ``Pattern`` objects give the pattern-by-noise grid. Scenarios you
-    built give one cell each, as built: a row of the scorecard per scenario and one column.
+    built give one cell each, as built: a row of the scorecard per scenario and one column. ``index``
+    relabels the steps of either.
     """
     if isinstance(scenarios, (str, Pattern)):
         scenarios = [scenarios]
@@ -554,6 +559,7 @@ def _run_rows(scenarios, noise_levels=None, history_length=None, horizon=None):
             2 if noise_levels is None else noise_levels,
             history_length=120 if history_length is None else history_length,
             horizon=24 if horizon is None else horizon,
+            index=index,
         )
         return cells, True
     if any(isinstance(entry, (str, Pattern)) for entry in entries):
@@ -575,6 +581,9 @@ def _run_rows(scenarios, noise_levels=None, history_length=None, horizon=None):
             f"{', '.join(given)} set the scorecard's kinds of series; scenarios you built "
             "carry their own"
         )
+    index = _checked_index(index)
+    if index is not None:
+        entries = [_WithIndex(scenario, index) for scenario in entries]
     counts, cells = {}, []
     for scenario in entries:
         kind = str(getattr(scenario, "kind", "scenario"))
