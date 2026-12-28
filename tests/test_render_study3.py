@@ -60,11 +60,11 @@ def test_the_abstract_words_match_the_mutant_counts(summary):
     words = " ".join(abstract.split())
     assert "Comparing with a trusted version of the pipeline caught all or nearly all." in words
     assert macros["ThirdSecondCaught"] == changed and macros["ThirdPairedCaught"] >= 0.95 * changed
-    assert "checks of dates and shapes caught few, and checks that shift the history caught half." in words
+    assert ("checks of dates and shapes caught few, checks that shift the history caught half, and an alarm on the "
+            "distance from the answer key caught most.") in words
     assert 2 * macros["ThirdShiftCaught"] == changed and macros["ThirdOutputCaught"] <= 0.1 * changed
-    assert ("An alarm on the distance from the answer key caught most, and flagged more cases than the same alarm "
-            "on ordinary forecast error, at a similar rate of false alarms.") in words
     assert macros["ThirdKeyCaught"] >= 0.8 * changed
+    # The introduction calls the answer-key alarm sharper than the error alarm.
     assert macros["ThirdCurveKeyGenerated"] > macros["ThirdCurveErrorGenerated"]
     assert abs(float(macros["ThirdCurveKeyClean"]) - float(macros["ThirdCurveErrorClean"])) < 1
     assert "Scorecards of nine forecasting models" in words and len(summary["zoo"]["cells"]) == 9 * 20
