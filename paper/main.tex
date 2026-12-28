@@ -3,26 +3,46 @@
 \usepackage[utf8]{inputenc}
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb,booktabs,array}
+\usepackage{mathptmx}
+\usepackage[scaled=0.9]{helvet}
+\usepackage{microtype}
 \usepackage{xcolor}
 \usepackage{tikz}
 \usepackage{graphicx}
+\usepackage{caption}
 \usepackage{hyperref}
-\hypersetup{colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black}
+\definecolor{ink}{HTML}{18314B}
+\definecolor{link}{HTML}{1F56A0}
+\hypersetup{colorlinks=true,linkcolor=link,citecolor=link,urlcolor=link}
+\captionsetup{font={small,sf},labelfont={bf,color=ink},labelsep=period,justification=raggedright,singlelinecheck=false}
+\captionsetup[table]{position=top,skip=5pt}
 \setlength{\emergencystretch}{3em}
 \renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.7}
 \renewcommand{\textfraction}{0.05}
 \renewcommand{\floatpagefraction}{0.75}
+\renewcommand{\arraystretch}{1.12}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-3.2ex \@plus -1ex \@minus -.2ex}{1.4ex \@plus .2ex}{\normalfont\sffamily\Large\bfseries\color{ink}}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-2.6ex \@plus -.8ex \@minus -.2ex}{.9ex \@plus .2ex}{\normalfont\sffamily\large\bfseries\color{ink}}}
+\renewcommand\paragraph{\@startsection{paragraph}{4}{\z@}{1.6ex \@plus .5ex \@minus .2ex}{-.8em}{\normalfont\sffamily\small\bfseries\color{ink}}}
+% Keep a list on the page of the heading or line that introduces it.
+\@beginparpenalty=10000
+\renewcommand\@openbib@code{\setlength\itemsep{1pt}\setlength\parsep{0pt}}
+\makeatother
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\Cov}{\operatorname{Cov}}
 \newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\head}[1]{\textsf{\textbf{#1}}}
+\newcommand{\lead}[1]{{\sffamily\small\bfseries\color{ink}#1}}
 
 % BEGIN GENERATED MACROS
 \IfFileExists{generated-macros.tex}{\input{generated-macros.tex}}{%
 \PackageError{timegym}{Missing generated-macros.tex}{Run experiments.render_supplement before compiling.}}
 % END GENERATED MACROS
 
-\title{TimeGym: What Can Your Forecaster Learn,\newline and What Is Broken?}
+\title{\sffamily\bfseries\color{ink}TimeGym: What Can Your Forecaster Learn,\\ and What Is Broken?}
 \author{Diogo Seca}
 \date{Working manuscript; versioned identity in the standalone build}
 
@@ -30,299 +50,923 @@
 \maketitle
 
 \begin{abstract}
-A forecast can score well and still be wrong: on the wrong dates, for the
-wrong target, or produced by the wrong algorithm. Its error alone cannot
-tell a software bug from a pattern the model cannot learn or from noise
-nobody could predict. TimeGym is a gym for forecasting pipelines: a Python
-package that tests them on synthetic series whose generating rules are
-known. Every test case therefore comes with an answer key, the best
-forecast that anyone who knew those rules could make from the history, so
-a pipeline's error splits
-into what it missed and what was unpredictable. A scorecard turns that
-split into a score from 0 to 100 on ten kinds of series at low and high
-noise. TimeGym also checks that forecasts carry the requested dates,
-targets and shape, and that they move correctly when the history is
-shifted. Three studies put these checks to work. Four bugs placed by
-hand in a lag-Ridge pipeline all produced well-formed forecasts, and
-fixing one made forecasts worse on a random walk with drift: a correct
-pipeline is not always the more accurate one. Shuffling each step's
-samples separately broke the sample paths but left the CRPS, which scores
-each step on its own, unchanged; joint scores and a covariance check
-caught it. In a study registered before it ran, a mutation tool planted
-bugs in the pipeline's code. Of those that ran and changed the forecasts,
-a second, separately written implementation caught all and a paired
-comparison with the bug-free pipeline nearly all, because both compare
-with a trusted version of the pipeline. Without one, alarms on the distance
-from the answer key or on realized error caught most, each shift check
-half, and the output checks few. The package, the study plans, the saved results and
+A forecasting pipeline can be wrong without failing. Values land four hours
+late, a scaler is never undone, a loop keeps reading old inputs, and out
+comes a forecast of the right shape. Its error alone cannot say whether to
+blame a bug, a model that misses a pattern, or noise that nobody could
+predict. TimeGym, an open-source Python package, pulls the three apart. It
+tests a pipeline on series whose generating rules are known, so every test
+comes with an answer key: the best forecast that anyone who knew those
+rules could make from the history. The distance to that key is the error
+that knowing the rules would have avoided; nobody could avoid the rest. One
+picture scores a pipeline from 0 to 100 on ten kinds of series, and a set of checks looks
+for bugs. We then tested the checks by planting bugs on purpose, by hand
+and, in a study registered before it ran, with a tool that rewrites code.
+Of those that ran and changed the forecasts, checks of dates and shapes
+caught few, and checks that shift the history caught half. An alarm on the
+distance from the answer key caught most, and flagged more cases than the
+same alarm on ordinary forecast error, at a similar rate of false alarms.
+Comparing with a trusted version of the pipeline caught all or nearly all.
+Two results surprised us. Fixing a bug can make forecasts worse: on a
+random walk with drift, the broken loop beat the correct one. And sampled
+futures can be shuffled until no path is realistic without changing their
+CRPS, a standard score for probabilistic forecasts. Scorecards of nine
+forecasting models, from the last value to the pretrained Chronos, show
+where each one stops. The package, the study plans, the saved results and
 the scripts that rerun the studies are open in the GitHub repository
 \href{https://github.com/diogoseca/timegym}{diogoseca/timegym}.
 \end{abstract}
 
-\paragraph{Keywords.} Time series forecasting; software testing; test oracles;
-synthetic data; probabilistic forecasting; mutation testing; reproducibility.
+\section{Introduction}
+
+Figure~\ref{fig:causes} shows three forecasts of a daily cycle. All three
+have the same expected squared error, 4. The first comes from the right
+model, on a very noisy series. The second comes from a model that knows
+nothing of daily cycles. The third comes from the right model with a
+time-zone slip in the code, so that every value lands four hours late. The
+first needs nothing, the second needs a better model, and the third needs
+a debugger. The error does not say which is which.
+
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-causes
+\input{figures/paper-causes.tikz}
+% END VECTOR FIGURE paper-causes
+\caption{\textbf{One error, three causes.} Three forecasts of a daily
+cycle, built so that each has an expected squared error of 4. The answer
+key (black) is the best forecast that the rule behind the series allows.
+It splits the error into a part nobody could avoid (gray) and a part that
+a better forecast would (hatched). A second implementation of the same
+model then tells the wrong model from the bug.}
+\label{fig:causes}
+\end{figure}
+
+This is a daily problem for anyone who maintains a forecasting pipeline,
+because a correct forecaster is expected to be wrong. A web server that
+returns the wrong page has a bug. A forecast that misses may be fine, and
+a bug that adds some error looks like a harder week. Such bugs raise no
+exception: of 1,000 bugs studied in four deep-learning frameworks, 24.3\%
+showed incorrect functionality without a crash~\cite{chen2023toward}.
+
+TimeGym is an open-source Python package that tests forecasting pipelines
+where the right answer is known
+(\url{https://github.com/diogoseca/timegym}). Reinforcement learning has
+gyms, environments with known rules in which agents are trained and
+tested~\cite{brockman2016gym}; TimeGym is one for
+forecasters.\footnote{Unrelated to TSGym~\cite{liang2025tsgym}, which
+searches design choices for deep forecasters, and
+TimeSeriesGym~\cite{cai2025timeseriesgym}, a benchmark for
+machine-learning engineering agents.} It generates series from known
+rules, so every test case comes with an \emph{answer key}: the best
+forecast that anyone who knew those rules could make from the history. The
+key splits a pipeline's error in two. The distance from the forecast to
+the key is \emph{avoidable}. What the key itself gets wrong is
+\emph{unavoidable}, because that noise has not happened yet. A few lines
+of code turn this split into the picture of Figure~\ref{fig:scorecard}:
+
+{\small
+\begin{verbatim}
+    from sklearn.linear_model import Ridge
+    from sklearn.preprocessing import StandardScaler
+    from timegym import Pipeline
+
+    pipeline = Pipeline([StandardScaler(), Ridge()], window_length=24)
+    pipeline.run().scorecard
+\end{verbatim}
+}
 
 \begin{figure}[p]
 \centering
 % BEGIN VECTOR FIGURE paper-scorecard
 \input{figures/paper-scorecard.tikz}
 % END VECTOR FIGURE paper-scorecard
-\caption{\textbf{What a forecaster can and cannot learn.} TimeGym's
-scorecard for the quick-start Ridge pipeline (24 lags, ridge penalty 1,
-standardized lag inputs). Each row is a kind of series, with what can and
-cannot be predicted by design; the columns are low and high noise. A
-cell's score is $100\times$ unavoidable$/$(unavoidable $+$ avoidable)
-error over ten series; 100 matches the answer key. Panels show one series:
-gray dots are observations, the black line is the answer key, blue crosses
-are the forecast. Section~\ref{sec:grades} reads the figure and defines
-its Mistakes column.}
+\caption{\textbf{What a forecaster can and cannot learn, on one page.} The
+scorecard of a Ridge regression on the last 24 values. Each row is a kind
+of series, at low and at high noise. The large number is the score: 100
+means the forecast matches the answer key. The small number after it is
+what the row's own true model scores when it has to be fitted to the same
+short history, and the range is the 95\% interval of the score.
+Section~\ref{sec:grades} reads the figure.}
 \label{fig:scorecard}
 \end{figure}
 
-\section{Introduction}
+The paper makes three contributions: a score that says how much of an
+error could have been avoided (Section~\ref{sec:references}); a set of
+checks for what a score cannot see, with a plain account of what each
+check is blind to (Section~\ref{sec:contracts}); and a test of the checks
+themselves, in three studies that plant bugs in working code and count
+what gets caught (Sections~\ref{sec:protocol} and~\ref{sec:results}). What
+we found:
 
-Reinforcement learning has gyms: standard environments with known rules,
-in which agents are trained and tested~\cite{brockman2016gym}. Forecasting
-benchmarks mostly use real series, where nobody knows the rules and so
-nobody knows the best possible forecast. TimeGym is a gym for forecasting
-pipelines.\footnote{Unrelated to TSGym~\cite{liang2025tsgym}, which
-searches design choices for deep forecasters, and
-TimeSeriesGym~\cite{cai2025timeseriesgym}, a benchmark for
-machine-learning engineering agents; both appeared in 2025.} Its scenarios
-generate series from known rules, so every test case comes with an answer
-key: the best forecast that anyone who knew those rules could make from
-the history. A pipeline's error then splits into two parts, what it missed
-and noise nobody could predict, and a scorecard turns that split into one
-picture (Figure~\ref{fig:scorecard}). TimeGym is open source: the
-package and everything behind the studies in this paper are at
-\url{https://github.com/diogoseca/timegym}.
-
-Consider three failures. A forecast has the wrong number of future steps;
-it fails an output check. A last-value predictor returns
-the required shape but misses a deterministic slope; this can be an honest
-capability limitation. A sample-based predictor retains the correct
-distribution at every future coordinate but corrupts the pairing between
-coordinates; point and marginal uncertainty scores can remain unchanged.
-These failures require different evidence and different remedies.
-
-\begin{table}[t]
-\centering\small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.21\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.46\linewidth}@{}}
-\toprule
-Term used here & Formal name & What it means \\
-\midrule
-Output checks & Forecast contract, output contract & Right number of steps; the requested dates and series, in order; no missing or infinite values; quantiles in order \\[0.3em]
-Answer key & Conditional reference & The best forecast anyone could make knowing the rules but not the future noise; for squared error, the conditional mean \\[0.3em]
-Avoidable error & $\|m-a\|_2^2/K$ & How far the forecast is from the answer key \\[0.3em]
-Unavoidable error & $\operatorname{tr}(\Sigma_F)/K$ & The error the answer key itself makes, because the future noise has not happened yet \\[0.3em]
-Shift check & Declared, behavioral or metamorphic relation & A what-if rule: add 10 to the history and the forecast should rise by 10 \\[0.3em]
-Second implementation & Pseudo-oracle & The same algorithm written again, separately \\
-\bottomrule
-\end{tabular}
-\caption{Plain terms used in this paper and the formal names they stand
-for in the mathematics and the cited literature.}
-\label{tab:terms}
-\end{table}
-
-TimeGym keeps them apart. Its intended use is to test a forecasting
-pipeline before deployment and to reproduce a failure after one. A
-scenario defines a controlled data-generating process (DGP), what the
-forecaster may see, and the answer key held by the evaluator. Output
-checks define a well-formed forecast. A report records which check failed
-or how much avoidable error was observed, together with the case
-configuration and seed, so that the case can be replayed.
-
-The paper makes three contributions.
 \begin{itemize}
-\item A specification of forecasting tests that separates three kinds of
-evidence: output checks, agreement with a known answer key, and shift
-checks that compare a task with a transformed copy of itself
-(Sections~\ref{sec:references} and~\ref{sec:contracts}).
-\item An open-source implementation whose scorecard and reports record
-verdicts, the numbers behind them, and replay information. The
-scorecard's ten kinds of series are built from five Gaussian families, an
-AR(2) for irregular cycles, measurement noise on the autoregressive and
-random-walk rows, and two composite rows (a trend with a cycle, and a
-sudden level shift). The fault studies use the five families only. Composed,
-financial and joint scenarios extend the catalog
-(Appendix~\ref{app:extended}).
-\item Three controlled studies test the checks themselves
-(Sections~\ref{sec:protocol} and~\ref{sec:results}). Bugs that keep the
-output well formed passed every output check, and which shift check sees
-which bug follows from the equivariance the bug preserves. Only the
-separately written implementation caught every bug in every condition;
-outside the seasonal condition, an alarm on the distance from the answer
-key (exploratory) caught about four times as many cases of the two subtle
-bugs as the same alarm on realized error, with about as many false alarms.
-Fixing one bug made forecasts worse on a random walk with drift.
-Shuffling sample paths left the CRPS unchanged while joint scores got
-worse. Holm's correction removed most suite-level false alarms but about
-halved detection of shrunken spread. Study 3, registered before it ran,
-repeats the comparison on mutants generated by a tool and on three other
-learners, repeats on new series the answer-key alarm and a global test for
-suites that the earlier studies had only explored, measures two published
-predictability estimates against the exact answer, and reports two
-designs that failed their own test.
+\setlength{\itemsep}{2pt}
+\item \lead{Every check is blind to something, and you can tell to what.}
+Bugs that kept the output well formed passed every check of dates and
+shapes. A check that shifts the history cannot see a bug that shifts along
+with it.
+\item \lead{The answer key makes a sharper alarm than the error does.} It
+flagged \ThirdCurveKeyGenerated\% of a generated bug's cases on average,
+where the same alarm on forecast error flagged
+\ThirdCurveErrorGenerated\%.
+\item \lead{Fixing a bug can make forecasts worse.} One broken loop beat
+the correct one in \FaultyCloserCases{} of \CasesPerCondition{} random
+walks with drift, for a reason that can be worked out.
+\item \lead{A forecast can keep its CRPS and lose its paths.} Shuffling
+sampled futures leaves this standard score exactly where it was.
+\item \lead{Two ideas failed.} A shift check for randomly trained
+networks had no power, and a verdict that a spread is ``close enough''
+was wrong too often in half of the settings we tried. We report both and
+recommend neither.
 \end{itemize}
 
-TimeGym sits between three lines of work: synthetic benchmarks that map
-what forecasting models can
-learn~\cite{tan2025syntsbench,ghoroghchian2026simpletimebench,sun2026finstressts},
-metamorphic testing of forecasting
-software~\cite{dwarakanath2019metamorphic}, and interface conformance
-tests such as sktime's~\cite{sktimeConformance}. It adds scores stated
-against an answer key, separate checks for point, marginal and joint
-forecasts, and repair rechecks. Section~\ref{sec:related} compares them
-feature by feature.
-
-Table~\ref{tab:terms} lists the plain terms used throughout and the
-formal names they stand for.
-
-\paragraph{What changed since 2021.}
-The 2021 version introduced synthetic challenges for debugging forecasting
-pipelines~\cite{seca2021timegym}. It compared forecasts with the
-noise-free part of the generator using sMAPE, itself an asymmetric
-measure~\cite{goodwin1999asymmetry}, and called that part the optimal
-forecast. Here the answer key depends on what the forecast stands for (a
-mean, a median or a quantile), its loss, and what the forecaster may see,
-so future noise is averaged out rather than treated as known. The 2021
-version also argued that fresh synthetic series make multiple-testing
-corrections unnecessary, and that a pattern learned on synthetic series
-will be learned on real data. Fresh draws do not remove the need for
-those corrections, and synthetic tests speak only about the mechanisms
-they contain. That limit is the one accepted in code verification for
-numerical simulation, where a benchmark with a known solution need not be
-realistic because verification is a mathematical
-exercise~\cite{roache2002code}; whether a model suits a real series is a
-separate question of validation. Everything described here is new work.
-
-\section{Forecasting tasks and answer keys}
+\section{An answer key for every forecast}
 \label{sec:references}
 
-\subsection{What the forecaster sees and what it is asked for}
+The method rests on one idea. If you know the rule that makes a series, you
+know how well anyone could forecast it, and every forecast can be measured
+against that.
 
-Let $Y_t\in\R^D$ denote the target vector and let the observed history be
-$y_{0:L-1}$. The task requests $H$ future steps,
-$Y_{L:L+H-1}$. The forecaster sees this history and
-the forecast indices. In the implemented generators, the evaluator also
-knows the fixed DGP parameters $\theta$. Its reference distribution is
-\begin{equation}
- F_\theta = \mathcal{L}\!\left(Y_{L:L+H-1}
-       \mid Y_{0:L-1}=y_{0:L-1},\theta\right).
-\end{equation}
-Future innovations are integrated out, not exposed to the forecaster.
-The ordinary adapter receives neither the realized future nor the
-answer key, so look-ahead inside a test case cannot occur. Declared change schedules are also known only to the
-evaluator. Controls that are deliberately given this information, to test
-the evaluator itself, are identified separately.
-The leakage that undermines many studies in machine-learning-based
-science~\cite{kapoor2023leakage}, such as normalizing training and test
-rows together~\cite{yang2022data}, arises when users prepare their own
-data, and TimeGym does not test for it. Tuning a model on the suite's own
-seeds is the form of leakage that remains (Section~\ref{sec:broader}).
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-horizon
+\input{figures/paper-horizon.tikz}
+% END VECTOR FIGURE paper-horizon
+\caption{\textbf{How far ahead can anyone see?} Four kinds of series, with
+the exact answer key and the range that holds 90\% of possible futures.
+Below: the error that the key itself makes at each step ahead. A repeating
+cycle can be forecast forever. After about ten steps of mean reversion
+only the average is left. On a random walk the best forecast is a flat
+line, and it gets less certain with every step.}
+\label{fig:horizon}
+\end{figure}
 
-For a conditional-mean forecast, the answer key at lead $h$ and target $d$ is
-$m_{hd}=\E_\theta[Y_{L+h-1,d}\mid y_{0:L-1}]$, with $h=1,\ldots,H$.
-Let $K=HD$, let $\Sigma_F$ be the covariance of the flattened future vector,
-and let $a$ be a forecast based only on the allowed information and
-independent model randomness. Conditional squared-error risk decomposes as
+\subsection{Splitting the error}
+
+A forecaster sees the history $y_{0:L-1}$ of $D$ series and must forecast
+the next $H$ steps, $K=HD$ numbers in all. TimeGym knows the rule that
+generated the series, including its parameters $\theta$, but not the noise
+still to come. For squared error the answer key is therefore the
+conditional mean, $m=\E_\theta[Y\mid y_{0:L-1}]$. Write $\Sigma$ for the
+covariance of the future given the history. For any forecast $a$ made from
+the history, the expected squared error is a sum of two
+parts~\cite{clements1998forecasting}:
 \begin{equation}
- \frac{1}{K}\E_\theta[\|Y-a\|_2^2\mid y_{0:L-1},a]
- = \frac{1}{K}\|m-a\|_2^2 + \frac{1}{K}\operatorname{tr}(\Sigma_F).
+ \frac{1}{K}\,\E_\theta\!\left[\|Y-a\|^2\mid y_{0:L-1},a\right]
+ = \underbrace{\frac{1}{K}\,\|m-a\|^2}_{A,\ \text{avoidable}}
+ + \underbrace{\frac{1}{K}\operatorname{tr}(\Sigma)}_{U,\ \text{unavoidable}} .
  \label{eq:risk}
 \end{equation}
-The first term is the avoidable error: how far the forecast is from the
-answer key. The second is the unavoidable error, from noise no forecaster
-can predict. The scorecard reports their ratio as a score,
+The score is the share of the error that nobody could avoid,
 \begin{equation}
  \mathrm{score}=100\,\frac{U}{U+A},
  \label{eq:score}
 \end{equation}
-where $A$ and $U$ are the avoidable and unavoidable errors averaged over
-the cases of one cell: 100 matches the answer key, and 50 means the
-avoidable error equals the unavoidable one. The ratio $U/(U+A)$ is the
-answer key's expected squared error divided by the forecast's, a relative
-efficiency: the inverse of the relative MSE of Hyndman and
-Koehler~\cite{hyndman2006another} with the answer key as benchmark, in the
-family of MSE skill scores~\cite{murphy1988skill}. Both terms are
-expectations given the history, so the score carries none of the future
-noise that makes ratios of test-set errors unstable. The avoidable error differs
-from realized test-set MSE, which also contains the future noise.
+with $A$ and $U$ averaged over the series of one cell of the scorecard. A
+forecast that matches the key scores 100. At 50, the avoidable error is as
+large as the noise. Both parts are averages over every future the rule
+allows, so the score does not depend on the one future that happened to
+follow.
 
-Avoidable means avoidable by a forecaster that knows the true parameters,
-not by a correct pipeline. The answer key is known only to the evaluator;
-a learned forecaster must estimate structure and parameters from a finite
-history, so the avoidable error includes the cost of that estimation, and
-a nonzero avoidable error alone does not establish an implementation
-fault. The right model fitted to the same history therefore scores below
-100. The sample mean scores about 99 on noise around a fixed level. On a
-random walk with drift and no measurement noise, a forecaster that
-estimates the drift as $(y_{L-1}-y_0)/(L-1)$ has $A/U=(2H+1)/(3(L-1))$
-over leads $1,\ldots,H$: 0.137 at $H=24$ and $L=120$, a score of about
-88. The 24-lag Ridge of Figure~\ref{fig:scorecard} scores
-\ScorecardNoiseScore{} on noise around a fixed level; it loses those
-points to estimating 25 coefficients from 96 rows, not to a pattern it
-cannot learn~\cite{clements1998forecasting}. For a fitted autoregression
-this estimation loss is of order $1/n$ in the history
-length~\cite{fuller1981properties}, and comparisons of nested forecasting
-models adjust for it when the extra parameters are truly
-zero~\cite{clark2007approximately}. The package reports, beside each
-score, the row's attainable mark: what the row's own model family, fitted
-to each history, scores on the same row. It is the score of the right
-model, not a ceiling. Another model can score above it: the mark is
-measured on other draws of the row, and a model that shrinks its
-estimates or brings knowledge from elsewhere can lose less to estimation
-than the right family fitted to the history alone. In the model scorecards of
-Study~3, \ThirdZooAboveMark{} of \ThirdZooCells{} cells score above their row's
-mark, by at most \ThirdZooAboveMarkMost{} points
-(Section~\ref{sec:results-zoo}).
+A score of 100 is not what a correct pipeline should expect. The key knows
+$\theta$; a forecaster has to estimate it from a short history, and the
+cost of that estimation is part of $A$. TimeGym therefore prints a second
+number beside each score: what the row's own true model gets when it is
+fitted to the same history. Fitting a mean to 120 values costs one point,
+so the mark is 99. Fitting the drift of a random walk costs about twelve
+(Appendix~\ref{app:key}). The mark is a yardstick, not a ceiling: among
+the \ThirdZooCells{} model scores of Section~\ref{sec:models},
+\ThirdZooAboveMark{} exceed it, by at most \ThirdZooAboveMarkMost{}
+points.
 
-For level $q\in(0,1)$, the answer key is instead the marginal conditional
-quantile $F_{\theta,hd}^{-1}(q)$, evaluated using pinball loss. A median
-forecast corresponds to absolute error. Conditional means and medians
-coincide in the five core Gaussian families. They generally differ in the
-asymmetric price and jump distributions; what the forecast stands for must
-remain explicit.
-Marginal quantiles do not determine the joint distribution of trajectories.
+When a forecast stands for a median or a quantile instead of a mean, the
+key is the median or the quantile, scored with the loss that
+matches~\cite{gneiting2011point}. When a forecast is a set of sampled
+futures, the key is the whole distribution
+(Section~\ref{sec:joint-spread}).
 
-\subsection{Kinds of series}
+% Declared here so that it lands on the page of Section 3.
+\begin{table}[t]
+\centering\small
+\caption{\textbf{Eight comparisons, eight blind spots.} The shift
+check for each series and the second implementation were written for the
+studies. The rest is in the package, the two alarms as its function
+\code{rank\_alarm}. An asterisk marks checks that need series with known
+rules.}
+\label{tab:checks}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.21\linewidth}>{\raggedright\arraybackslash}p{0.43\linewidth}>{\raggedright\arraybackslash}p{0.29\linewidth}@{}}
+\toprule
+\head{Check} & \head{Compares the forecast with} & \head{Cannot see} \\
+\midrule
+Output checks & What was asked for: dates, series, shape, finite values, quantiles in order & Wrong values in the right shape \\\addlinespace[2.5pt]
+Shift all series & The forecast from the same history plus 10, which should be 10 higher & Bugs that shift along with the history \\\addlinespace[2.5pt]
+Shift each series & The same, with a different shift for each series & The same, except swapped series \\\addlinespace[2.5pt]
+Error alarm & Forecast errors of a trusted version on other cases & Damage smaller than the noise \\\addlinespace[2.5pt]
+Answer-key alarm* & Distances from the key of a trusted version on other cases & Damage smaller than the usual cost of estimation \\\addlinespace[2.5pt]
+Paired check* & The trusted version on the same series & Changes that bring the forecast no further from the key \\\addlinespace[2.5pt]
+Second implementation & The same algorithm, written again & Mistakes that both versions share \\\addlinespace[2.5pt]
+Joint-spread check* & Futures drawn from the true rule & Errors in the center of the forecast \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-Figure~\ref{fig:scorecard} shows the kinds of series at work;
-Table~\ref{tab:families} gives the five core Gaussian families, and
-Table~\ref{tab:scorecard-settings} the settings of the scorecard's ten
-rows.
-Let $\epsilon_t\stackrel{\mathrm{iid}}{\sim}\mathcal{N}(0,\Omega)$, where
-$\Omega=\operatorname{diag}(\sigma)R\operatorname{diag}(\sigma)$ and $R$
-is a valid target-correlation matrix. Innovations are independent across
-time but can be correlated across targets. Vector operations in
-Table~\ref{tab:families} are componentwise, and $\phi$ is scalar.
+\subsection{How far ahead can anyone see?}
+
+The unavoidable part is not a constant, and its shape says what a
+forecaster should attempt (Figure~\ref{fig:horizon}). What matters is what
+a shock does after it lands. Around a fixed level, a trend or a seasonal
+cycle, a shock is gone at the next step, so the pattern can be extended as
+far as anyone likes. In a mean-reverting series a shock fades. On a random
+walk it never does, and the uncertainty grows without limit. Irregular
+cycles sit in between: each shock rings on for a swing or two, so the next turn can be forecast and
+later ones hardly.
+
+This settles arguments that an error alone leaves open. A flat forecast of
+a random walk looks lazy and is optimal. A lively forecast of pure noise
+looks clever, and every wiggle in it is a mistake.
+
+All of these keys are exact. For the simple rules they are textbook
+formulas; when measurement noise hides the state of the process, a Kalman
+filter gives them~\cite{kalman1960new}. Appendix~\ref{app:key} lists the
+equations and settings.
+
+\subsection{Reading a scorecard}
+\label{sec:grades}
+
+Figure~\ref{fig:scorecard} is the scorecard of a plain Ridge regression.
+On pure noise it scores \ScorecardNoiseScore{} where 99 is attainable. It
+loses those points to its own appetite: it estimates 25 coefficients from
+96 rows, and finds small patterns in noise that has none. It extends
+trends and cycles well. It fails when the level jumps, because the older
+history sits at the old level and pulls the forecast down. On a random
+walk with drift it misreads the slope. The last column names such mistakes
+by splitting the avoidable error into an offset, a drift and a wrong shape
+(Appendix~\ref{app:scorecard}).
+
+None of this is a bug. A low score tells you what the model does not know,
+and the mark beside it tells you whether knowing more would help. The
+bands are rules of thumb: 90 or more nails it, 70 is good, 40 struggles,
+and below 40 fails. With ten series per cell a score moves between seeds
+by about \ScorecardNoiseSD{} points on noise and by up to
+\ScorecardMaxSD{} on random walks, so a close call needs more series
+(\code{run(instances=30)}).
+
+\section{Checks that see what a score cannot}
+\label{sec:contracts}
+
+A low score does not say why it is low. In Figure~\ref{fig:causes} the
+wrong model and the time-zone slip both score 25. Finding the slip takes a
+comparison with something other than the future. Software testing calls
+this the oracle problem: how do you test a program when nobody can say
+what its output should have been~\cite{weyuker1982testing,barr2015oracle}?
+The usual answer is to find something else to compare with.
+Table~\ref{tab:checks} lists our checks, what each one compares the
+forecast with, and what it cannot see.
+
+\paragraph{Output checks} ask whether the forecast is well formed. They
+always run, and a forecast that fails one is not scored.
+
+\paragraph{Shift checks} ask a what-if question. Add 10 to the whole
+history, and the forecast should rise by 10. This is a metamorphic
+relation, a known link between the outputs of two related
+runs~\cite{segura2016survey,chen2018metamorphic}. Dwarakanath et al.\ used
+such relations to test a forecasting
+application~\cite{dwarakanath2019metamorphic}. A shift check needs no answer key and no
+future, so it also works on real data. What it can see follows from
+algebra: a pipeline that reads its lags backwards does so on the shifted
+history too, and the two forecasts still differ by exactly 10.
+
+\paragraph{Alarms} ask whether a number is unusually large. Run a trusted
+version of the pipeline on $n$ cases and keep the numbers
+$\ell_1,\ldots,\ell_n$: forecast errors for one alarm, distances from the
+answer key for the other. For a new case with number $\ell$, compute
+\begin{equation}
+ p=\frac{1+\#\{i:\ell_i\geq\ell\}}{n+1}
+ \qquad\text{and raise the alarm when } p\leq 0.05 .
+ \label{eq:loss-rank}
+\end{equation}
+If nothing has changed, the new case is just one more draw from the same
+pool, so the alarm is false at most 5\% of the time, whatever the
+distribution of the numbers. This is the rank argument behind conformal
+prediction~\cite{lei2018conformal}.
+
+\paragraph{The paired check} removes the remaining luck by running two
+versions on the same series and asking whether the new one is further from
+the key than chance allows (a one-sided sign-flip test). In the
+package, \code{scorecard.save\_baseline} stores the trusted version and
+\code{scorecard.compare} runs the test.
+
+\paragraph{The joint-spread check} applies to sampled futures. It draws
+fresh futures from the true rule and asks whether the forecaster's samples
+spread and move together as those do (Section~\ref{sec:joint-spread}).
+
+Each check ends in one of five verdicts: pass, fail, can't tell, does not
+apply, or crashed. ``Can't tell'' is a real answer. A large distance from
+the key can come from a weak model or from a bug, and TimeGym does not
+guess. Every report stores the settings and the seed, so any case can be
+drawn again.
+
+\section{Testing the checks}
+\label{sec:protocol}
+
+Who checks the checks? We plant bugs in a working pipeline and count which
+check notices. This is mutation analysis, a standard way to grade a test
+suite: change a correct program in small ways and see how many of the
+changed copies, the mutants, the tests catch~\cite{jia2011analysis}.
+Table~\ref{tab:studies} shows the three studies.
+
+\begin{table}[t]
+\centering\small
+\caption{\textbf{Three studies, with less and less choice left to us.} In
+the third a tool chose most of the bugs, and the plan was public before
+the study ran.}
+\label{tab:studies}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.13\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}@{}}
+\toprule
+ & \head{Study 1} & \head{Study 2} & \head{Study 3} \\
+\midrule
+Question & Does each check do what it claims? & Which checks see a bug inside the code? & Do the answers hold for bugs that we did not pick? \\\addlinespace[2.5pt]
+Bugs & 8 ways to damage a finished forecast & 4 placed by hand in the code & \ThirdGenerated{} generated by a tool, 16 written by hand, and the 4 of Study 2 \\\addlinespace[2.5pt]
+Pipeline & Exact answer keys, damaged on purpose & Ridge on six lags, forecasting step by step & The same kind of Ridge pipeline, gradient boosting, and two neural networks \\\addlinespace[2.5pt]
+Series & 64 per bug & 64 per bug in each of 6 conditions & 93 per bug in each of 6 conditions \\\addlinespace[2.5pt]
+Plan & Fixed before the run & Fixed before the run & Published before the run, with the outcomes we expected \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The six conditions are pairs of series: noise around two different levels,
+two kinds of mean reversion, opposing trends, seasonal cycles, and random
+walks with drift. Each case is an independent series with one forecast,
+and the model is fitted anew on each. The alarms were calibrated on other
+series from the bug-free pipeline: 128 per condition in Study 2 and 239 in
+Study 3. In Study 3 a check \emph{catches} a bug when, in at least one
+condition, it flags more cases than its own false alarms can explain.
+
+Figure~\ref{fig:bugs} shows the four bugs of Study 2 at work. None raises an
+error, and each returns a forecast with the right dates, shape and names. The
+first two could pass for a weak model and a cautious one.
+
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-bugs
+\input{figures/paper-bugs.tikz}
+% END VECTOR FIGURE paper-bugs
+\caption{\textbf{Four bugs that raise no error.} The first seasonal test
+case of Study 2: two series forecast by the correct code (black) and by the
+same code with one bug planted.}
+\label{fig:bugs}
+\end{figure}
+
+In Study 3 the bugs come from Cosmic Ray~\cite{cosmicray2026}, a tool that
+rewrites one operator, constant or statement at a time. The \ThirdSubjectLines-line
+pipeline, its second implementation and all the mutants were committed
+before any mutant was run. Analyses that we chose after seeing results
+are marked \emph{exploratory}. Appendix~\ref{app:methods} gives the full
+designs, and Appendix~\ref{sec:results-full} every table.
+
+\section{What we found}
+\label{sec:results}
+
+Five results say what the checks see, two say where they stop working, and
+two turn the answer key on nine models and on a published bound.
+
+\subsection{Every check is blind to something}
+
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-check-matrix
+\input{figures/paper-check-matrix.tikz}
+% END VECTOR FIGURE paper-check-matrix
+\caption{\textbf{No check sees everything.} Share of cases that each check
+flags, for damaged outputs (Study 1) and for bugs in the code (Study 2).
+The ``no bug'' rows are false alarms. A dash means that the check was not
+run. The answer-key alarm was added to Study 2 after its results were known
+(exploratory).}
+\label{fig:matrix}
+\end{figure}
+
+Most cells of Figure~\ref{fig:matrix} say 0\% or 100\%, and that is the
+point: what a check can see is decided by what it compares. The output
+checks catch every malformed forecast and none of the bugs inside the code.
+The joint-spread check catches the two kinds of damage that leave every
+output well formed. The shift checks catch exactly the bugs that the
+algebra says they can, and miss the others on every case. The second
+implementation catches everything, as it must, since any change beyond
+rounding error counts. Its price is writing the algorithm twice.
+
+The two alarms are the interesting columns, because nothing decides their
+numbers in advance. Reading the lags backwards or reusing old inputs does
+modest damage, and the noise hides most of it. Leaving out the seasonal
+condition, where both alarms catch everything, the error alarm flagged
+\LossSubtleAlarms{} of \SubtleCases{} such cases and the answer-key alarm
+\AnswerKeySubtleAlarms, with \LossCleanAlarms{} and \AnswerKeyCleanAlarms{}
+false alarms in \CleanNonSeasonalCases{} clean cases. The gain is in noisy
+and mean-reverting series. On trends and random walks it disappears:
+the answer-key alarm flagged \AnswerKeyTrendWalkAlarms{} of
+\TrendWalkSubtleCases{} cases and the error alarm \LossTrendWalkAlarms,
+because the pipeline's own estimation error varies too much there from case
+to case.
+
+\subsection{Bugs that a tool chose give the same order}
+
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-mutants
+\input{figures/paper-mutants.tikz}
+% END VECTOR FIGURE paper-mutants
+\caption{\textbf{The same order of checks for bugs nobody picked.} Top:
+what became of the \ThirdGenerated{} generated bugs. Below: each column is
+one bug, and it is filled where the check caught it in at least one of six
+conditions. Generated bugs on the left, bugs written by hand on the
+right, without the one of 16 that changes no forecast.}
+\label{fig:mutants}
+\end{figure}
+
+A fair objection to Study 2 is that we picked the bugs. In Study 3 a tool
+picked them (Figure~\ref{fig:mutants}). Of its \ThirdGenerated{} mutants,
+\ThirdCrashing{} crash on every input, and \ThirdEquivalent{} never change
+the forecast. The other \ThirdSilent{} are the dangerous ones, and the
+checks line up as before: output checks catch \ThirdOutputCaught, each
+shift check \ThirdShiftCaught, the error alarm \ThirdLossCaught, the
+answer-key alarm \ThirdKeyCaught, the paired check \ThirdPairedCaught, and
+the second implementation all \ThirdSecondCaught. The one bug that the
+paired check misses returns no valid forecast at all, so there is nothing
+to pair, and the output checks catch it.
+
+The shift checks catch half of the generated bugs but only
+\ThirdCatalogueShiftCaught{} and \ThirdCatalogueSeriesShiftCaught{} of the
+\ThirdCatalogueSilent{} written by hand. The difference is where the bugs
+sit. Shift checks caught all \ThirdLoopMutants{} bugs in the forecasting
+loop, \ThirdScalingShiftCaught{} of \ThirdScalingMutants{} in the scaling,
+and none of \ThirdLagMutants{} in the code that builds the lags and fits
+the scaler (exploratory). The bugs we wrote by hand sit mostly in the
+lags. So a shift check tests how a forecast is put together,
+not which past values the model reads.
+
+\subsection{The answer key makes a sharper alarm}
+
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-detection-curves
+\input{figures/paper-detection-curves.tikz}
+% END VECTOR FIGURE paper-detection-curves
+\caption{\textbf{Same rule, same cases, better signal.} Share of cases
+flagged by the alarm on the distance from the answer key (solid, circles)
+and by the alarm on realized error (dashed, squares), as the level of the
+alarm varies. Averages over the bugs of each group, pooled over six
+conditions; one generated bug gives no usable forecast to score. Right: false alarms on the bug-free pipeline, on a finer
+scale; the dotted diagonal is the level itself.}
+\label{fig:detection-curves}
+\end{figure}
+
+Both alarms use the rule of Equation~\eqref{eq:loss-rank}, and differ only
+in the number they watch. Study 3 named their comparison in advance, over a
+range of alarm levels (Figure~\ref{fig:detection-curves}). The answer-key
+alarm is above the error alarm at every level, for all three groups of
+bugs. At the 5\% level it flags on average \ThirdCurveKeyGenerated\% of a
+generated bug's cases against \ThirdCurveErrorGenerated\%, and
+\ThirdCurveKeyCatalogue\% against \ThirdCurveErrorCatalogue\% for the bugs
+written by hand. It is better for \ThirdSignMore{} generated bugs, worse
+for none, and level for \ThirdSignTies{} (exploratory). False alarms are
+close: \ThirdCurveKeyClean\% and \ThirdCurveErrorClean\%.
+
+The reason is Equation~\eqref{eq:risk}. The error alarm must find a bug
+through noise that has nothing to do with it; the distance from the key
+has that noise averaged out. Comparing with a trusted version on the same
+series removes one more source of noise, the luck of the history, and the
+paired check catches nearly everything. Most teams already have such a
+version: the last release they trusted.
+
+\subsection{Fixing a bug can make forecasts worse}
+
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-repair
+\input{figures/paper-repair.tikz}
+% END VECTOR FIGURE paper-repair
+\caption{\textbf{The broken loop wins.} Random walks with drift,
+\CasesPerCondition{} cases. The bug makes the forecasting loop reuse old
+inputs, so it repeats its first step. Left: the correct loop drifts away
+from the answer key and the broken one hardly does. Right: each mark is
+one case; above the diagonal, the buggy code is closer to the key.}
+\label{fig:repair}
+\end{figure}
+
+A step-by-step forecaster feeds each forecast back in as the newest input.
+In one of the Study 2 bugs the loop forgets to, and so repeats its first
+step. Fixing that bug should help, and in five of the six conditions it
+does on average. On random walks with drift the fix makes the squared error
+\emph{larger}, by \RepairDeltaMean{} on average (95\% interval
+\RepairDeltaLow{} to \RepairDeltaHigh); only \RepairImproved{} of
+\CasesPerCondition{} forecasts improve. This is not an unlucky draw of the
+future. Measured against the answer key, where no future noise enters, the
+broken code is closer in \FaultyCloserCases{} of \CasesPerCondition{}
+cases (Figure~\ref{fig:repair}).
+
+The reason is an old one. When a series is close to a random walk, least
+squares underestimates how strongly it depends on its own
+past~\cite{kendall1954note,dickey1979distribution}. Here the fitted lag
+weights of the two series sum to \OwnLagSumFirst{} and \OwnLagSumSecond{}
+on average, where the truth is 1. The correct loop pulls the
+forecast back a little at every step, and the pulls compound~\cite{marcellino2006comparison,chevillon2007direct}.
+The broken loop pulls once.
+
+So ``is the code right?'' and ``is the forecast good?'' are two questions,
+and neither answers the other. If the team in this example judged the fix
+by its error, it would put the bug back.
+
+\subsection{A forecast can keep its CRPS and lose its paths}
+\label{sec:joint-spread}
+
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-dependence
+\input{figures/paper-dependence.tikz}
+% END VECTOR FIGURE paper-dependence
+\caption{\textbf{A shuffle that step-by-step scores cannot see.} Left:
+five sampled futures of a random walk. Middle: the same samples, shuffled
+separately at each step. The values at every step are the same and so is
+the band that holds 90\% of them, but no path looks like the series any
+more. Right: how three scores respond in Study 1 as more of the samples
+are shuffled (lower is better, zero is no change).}
+\label{fig:dependence}
+\end{figure}
+
+Many forecasters now return sampled futures instead of one line. The usual
+score for them, the CRPS, looks at one step at a time. So take a good set
+of futures and shuffle the samples separately at each step
+(Figure~\ref{fig:dependence}). Every step keeps exactly the same values,
+and the CRPS cannot change. But no single path makes sense any more, and
+anything that depends on several steps at once, such as the range for next
+week's total, is now wrong.
+
+Scores that look at whole paths do respond: the energy score and the
+variogram score both get worse as more samples are
+shuffled~\cite{gneiting2008assessing,scheuerer2015variogram}. The
+joint-spread check flagged all 64 shuffled forecasts, and all 64 whose
+spread had been cut to a quarter. It compares the covariance of the
+forecaster's samples with that of fresh samples from the true rule, by the
+same kind of rank rule as the alarms (Appendix~\ref{app:joint}). Its
+limit is the null hypothesis: it tests whether samples come from the true
+rule. A sampler given the true parameters should pass; a fitted model will
+fail once it draws enough samples.
+
+\subsection{A shift check needs a model that follows shifts}
+
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-learners
+\input{figures/paper-learners.tikz}
+% END VECTOR FIGURE paper-learners
+\caption{\textbf{Three other learners.} Left: the largest miss when the
+history of a bug-free pipeline is raised by 10. Ridge and gradient
+boosting follow the shift to rounding error; neither neural network does.
+Right: bugs caught with each learner, in at least one of six conditions.}
+\label{fig:learners}
+\end{figure}
+
+Do these results depend on Ridge? We swapped in gradient boosting and two
+small neural networks (Figure~\ref{fig:learners}). With gradient boosting,
+the pattern carries over. With the networks the shift check fails on a
+pipeline that has no bug. The network on scaled lags follows a shift
+only up to the randomness of its training; the one on raw lags does not
+follow it at all. So try a shift check on the clean pipeline before trusting it on a
+changed one.
+
+We also tried to rescue the check for the first network. A calibrated
+version asks only whether the shifted forecast looks like one more
+training run. It kept its promise on
+false alarms, \ThirdCalibratedCleanPercent\% on clean cases, and flagged
+\ThirdCalibratedMutantPercent\% of the cases with bugs, which is to say
+that it saw nothing. We do not recommend it. The same network also blunts
+the paired check, which catches \ThirdWindowPairedCaught{} and
+\ThirdWindowCataloguePairedCaught{} of \ThirdLearnerMutants{} generated
+and hand-written bugs, against \ThirdOtherPairedCaught{} and
+\ThirdOtherCataloguePairedCaught{} for the other two learners. A likely
+reason, which we did not test, is that its forecasts vary so much between
+training runs that a bug must do more damage to stand out.
+
+\subsection{One suite, two questions, and a verdict to avoid}
+
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-measurement
+\input{figures/paper-measurement.tikz}
+% END VECTOR FIGURE paper-measurement
+\caption{\textbf{Checking the arithmetic of many checks.} Left: suites of
+four joint-spread checks flagged by three rules; the dotted line is the
+5\% that a rule should give without a bug. Right: a verdict designed to be
+wrong at most 5\% of the time. Each mark is one of \ThirdMarginCells{}
+settings. FAIL keeps to the design; WITHIN\_TOLERANCE does not.}
+\label{fig:measurement}
+\end{figure}
+
+A test suite runs many checks, and each has a small chance of a false
+alarm. With four checks at 5\% each, \ThirdCleanRawSuites{} of
+\ThirdSuites{} suites without a bug raised at least one
+(Figure~\ref{fig:measurement}, left). The usual cure is Holm's
+correction~\cite{holm1979multiple}. It works, and it costs: when the
+spread was too small everywhere, Holm noticed in only
+\ThirdSpreadHolmSuites{} of \ThirdSuites{} suites. Fisher's
+test, which pools the four $p$-values into one~\cite{fisher1932statistical},
+noticed in all of them, with \ThirdCleanFisherSuites{} false alarms in
+\ThirdSuites. The two rules answer different questions. Use Fisher for
+``did anything fail?'' and Holm for ``which one?''.
+
+A check that finds nothing has not shown that all is well. We tried to
+build a verdict that would, WITHIN\_TOLERANCE, for a spread close enough to
+the truth. Placed exactly on the edge of the tolerance, where it should be
+returned at most about 5\% of the time, it came back too often in
+\ThirdWithinAbove{} of \ThirdMarginCells{} settings, and in up to
+\ThirdWithinHighest{} of \ThirdRepetitions{} repetitions
+(Figure~\ref{fig:measurement}, right). It is not in the package.
+
+\subsection{Where nine forecasting models stop}
+\label{sec:models}
+
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-models
+\input{figures/paper-models.tikz}
+% END VECTOR FIGURE paper-models
+\caption{\textbf{Nine models, twenty limits.} Scores out of 100 at low and
+high noise, over 30 series per cell. The first column is the attainable
+score; a darker cell is closer to it. The rows are mechanisms, not a
+sample of real series, so column averages would mean little and we give
+none.}
+\label{fig:models}
+\end{figure}
+
+Figure~\ref{fig:models} puts nine common models through the scorecard with
+fixed settings. No check failed for any of them, and each has its own
+signature. At low noise, gradient boosting scores \ThirdZooBoostingTrend{} on a
+straight line, since a tree cannot predict a value it has never seen, and
+\ThirdZooBoostingShift{} on a level shift, where Theta scores
+\ThirdZooThetaShift. ETS handles trends and seasons and scores
+\ThirdZooEtsCycles{} on irregular cycles, where \ThirdZooCyclesMark{} is
+attainable. The last value, the simplest forecast there is,
+scores \ThirdZooLastWalk{} on a random walk, and the neural network
+\ThirdZooPerceptronWalk.
+
+Chronos, a model pretrained on many series~\cite{ansari2024chronos}, scores
+\ThirdZooChronosNoise{} on pure noise and \ThirdZooChronosReversion{} on
+noisy mean reversion without being fitted to either. Its lowest score,
+\ThirdZooChronosTrend, is on a clean straight line, although linear trends
+are part of the synthetic data it was trained on. We rank nothing here. A
+model that fails on random walks is fine for a business that has none.
+
+\subsection{Can predictability be measured without the key?}
+
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-bound
+\input{figures/paper-bound.tikz}
+% END VECTOR FIGURE paper-bound
+\caption{\textbf{A published bound, checked against the exact answer.} The
+spectral bound of Feng et al.\ divided by the true unavoidable error, over
+200 series per row: 1 is exact. It is close where the series has a stable
+spectrum, and about \ThirdSpectralTrend{} times too high on a clean trend.
+The theory does not cover random walks (asterisks).}
+\label{fig:bound}
+\end{figure}
+
+On real data there is no answer key, and several methods try to estimate
+the unavoidable error from the series alone. Synthetic series let us grade
+them. A recent spectral bound~\cite{feng2026beyond} does well where its
+assumptions hold, with medians of \ThirdSpectralLowest{} to
+\ThirdSpectralHighest{} times the exact value on stationary series
+(Figure~\ref{fig:bound}). On a clean trend it is about
+\ThirdSpectralTrend{} times too high, because it counts the climb of the
+line as unpredictable. Weighted permutation
+entropy~\cite{garland2014model,pennekamp2019intrinsic} gives no error in
+the units of the series, but it puts the twenty rows in roughly the right
+order once their scale is removed (rank correlation \ThirdEntropyRho).
+
+\section{Related work}
+\label{sec:related}
+
+None of the ingredients here is new. We add their combination: one answer
+key that both scores a forecaster and helps to debug it, and a measured
+account of which check sees which bug.
+
+\paragraph{Synthetic benchmarks} ask what models can learn. SynTSBench
+derives a theoretical optimum for each synthetic task and reports it beside
+the raw errors~\cite{tan2025syntsbench}. SimpleTimeBench uses elementary
+patterns to diagnose foundation
+models~\cite{ghoroghchian2026simpletimebench}. FinStressTS compares
+forecasters on simulated financial stress~\cite{sun2026finstressts}. They
+compare models. TimeGym tests one pipeline, code included, against the
+optimum (Table~\ref{tab:positioning}).
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{\textbf{What each work is for.} \checkmark: yes; (\checkmark): in
+part, explained in Appendix~\ref{app:related}; --: not reported. As read
+from each paper and, for sktime, from the source of its conformance
+suite.}
+\label{tab:positioning}
+\newcommand{\yes}{\checkmark}
+\newcommand{\partly}{(\checkmark)}
+\newcommand{\no}{--}
+\newcommand{\work}[1]{\makebox[1.8em][l]{\rotatebox{50}{\textsf{#1}}}}
+\begin{tabular}{@{}p{0.46\linewidth}cccccc@{}}
+ & \work{SynTSBench} & \work{SimpleTimeBench} & \work{FinStressTS} & \work{Dwarakanath et al.} & \work{sktime checks} & \work{\textbf{TimeGym}} \\
+\toprule
+Compares a set of trained models & \yes & \yes & \yes & \no & \no & \partly \\
+Tests the software of one pipeline & \no & \no & \no & \yes & \yes & \yes \\
+\addlinespace
+Synthetic series with known rules & \yes & \yes & \yes & \no & \partly & \yes \\
+Real series & \partly & \yes & \no & \yes & \no & \partly \\
+Financial mechanisms & \partly & \partly & \yes & \no & \no & \yes \\
+\addlinespace
+Best possible forecast for each case & \yes & \partly & \partly & \no & \no & \yes \\
+Scores stated against that forecast & \no & \no & \no & \no & \no & \yes \\
+Probabilistic forecasts scored & \no & \partly & \yes & \no & \no & \yes \\
+Joint dependence checked & \no & \no & \partly & \no & \no & \yes \\
+\addlinespace
+Output or interface checks & \no & \no & \no & \partly & \yes & \yes \\
+What-if (metamorphic) relations & \no & \no & \no & \yes & \no & \yes \\
+Bugs planted to test the checks & \no & \no & \no & \yes & \no & \yes \\
+Previously unknown bugs reported & \no & \no & \no & \yes & \no & \no \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Testing without an oracle} is a classic problem of software
+engineering. Comparing with a second implementation goes back to
+1981~\cite{davis1981pseudo}, and testing known relations between runs is
+now a field of its own~\cite{segura2016survey,chen2018metamorphic}. The
+closest work to ours tests a forecasting application with 19 such
+relations and found eight unknown issues in
+it~\cite{dwarakanath2019metamorphic}, which our planted bugs cannot match.
+We add the answer key, sampled futures, and a count of what each check
+misses. The conformance suite of sktime tests far more of an estimator's
+interface~\cite{sktimeConformance}, but not whether the forecast makes
+sense.
+
+\paragraph{Statistics} has done this for its own software. Programs for
+Bayesian inference are validated on data simulated from known
+parameters~\cite{geweke2004getting,cook2006validation,talts2020validating}.
+The answer key applies the same idea to forecasts. It is also what
+simulation studies of forecasting methods have long scored
+against~\cite{clements1998forecasting}, and the score of
+Equation~\eqref{eq:score} is a skill score~\cite{murphy1988skill} with the
+best possible forecast as its reference.
+
+\paragraph{The 2021 version} of this paper introduced synthetic challenges
+for debugging forecasting pipelines~\cite{seca2021timegym}. It scored
+forecasts with sMAPE against the noise-free part of the generator. That
+part is not always the best forecast: on a random walk, past noise belongs
+in it. The answer key replaces it, and everything
+else in this paper is new. Appendix~\ref{app:related} continues the
+comparison with related work.
+
+\section{Limitations}
+\label{sec:discussion}
+
+\begin{itemize}
+\setlength{\itemsep}{3pt}
+\item \lead{The bugs are planted.} We chose those of Studies 1 and 2; a
+tool generated most of Study 3's, but from one short pipeline that we
+wrote. Generated mutants have been found about as detectable as real
+faults~\cite{andrews2005mutation}, yet some real faults resemble no
+mutant~\cite{just2014mutants}. Our counts say which checks see which bugs,
+not how often a bug will be caught in practice.
+\item \lead{One author wrote both versions.} The second implementation
+builds its lags, scales and solves differently, but independent versions
+of a program still share mistakes~\cite{knight1986experimental}, and
+ours may too.
+\item \lead{The answer key exists only for series we generate.} The
+scorecard says what a pipeline can learn about ten mechanisms. It does not
+say how the pipeline will do on your sales. Our one real series is
+AirPassengers, on which undoing a planted scaling bug more than halved the
+error at each of four dates (Table~\ref{tab:real}). Real data still needs
+its own test, with forecasts from several points in
+time~\cite{tashman2000out}.
+\item \lead{The studies use Gaussian noise and short horizons.} The
+package also has jumps, changing volatility and hidden regimes
+(Appendix~\ref{app:extended}); no study here covers them.
+\item \lead{A suite can be overfitted.} Tune a model against the scorecard
+and it will learn the scorecard. Draw new series for each evaluation
+(\code{seed=None}), and keep some kinds of series out of the tuning.
+\end{itemize}
+
+\section{Conclusion: how to use this}
+
+A forecasting error mixes three things that call for three different
+responses. Where the rules are known, they can be told apart. For a team
+with a pipeline to look after, our results come down to a short routine.
+
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item \lead{Run the output checks on every forecast.} They need no
+calibration, and nothing else catches a wrong date as cheaply.
+\item \lead{Read the scorecard against the attainable score.} A wide gap
+on one kind of series shows what the pipeline cannot do. Decide whether your
+data contains that kind.
+\item \lead{Keep the last version you trusted, and compare every change
+with it on the same series.} In our studies only writing the algorithm twice caught more.
+\item \lead{Do not judge a fix by the error.} Correct code can forecast
+worse. If it does, the model needs work, not the bug.
+\item \lead{If you use whole paths, check whole paths.} A good CRPS says
+nothing about them.
+\end{enumerate}
+
+\section*{Code and data availability}
+
+The package, the study plans, all saved results and the scripts that
+produce every figure and table are at
+\url{https://github.com/diogoseca/timegym}. Its \code{experiments/README.md}
+explains how to rerun each study and what differed from each plan;
+Appendix~\ref{app:records} lists versions and records.
+
+% The standalone builder renders references.bib into a BibTeX-free inline list.
+{\footnotesize
+\bibliographystyle{plain}
+\bibliography{references}
+}
+
+\clearpage
+\appendix
+
+\section{The answer key in detail}
+\label{app:key}
+
+\paragraph{What the key conditions on.} Let $Y_t\in\R^D$ be the target
+vector. The key is a functional of the conditional law
+\begin{equation}
+ F_\theta=\mathcal{L}\!\left(Y_{L:L+H-1}\mid Y_{0:L-1}=y_{0:L-1},\,\theta\right).
+\end{equation}
+Future noise is averaged out, never shown to the forecaster; neither is
+the key, so a forecaster cannot look ahead inside a test case. Leakage in
+a user's own data~\cite{kapoor2023leakage}, such as scaling training and
+test rows together~\cite{yang2022data}, is outside what TimeGym tests. For
+a quantile at level $q$ the key is $F_{\theta,hd}^{-1}(q)$, scored with
+the pinball loss~\cite{gneiting2011quantiles}; a median goes with the
+absolute error.
+
+\paragraph{What the score is.} $U/(U+A)$ is the expected squared error of
+the key divided by that of the forecast: the inverse of the relative MSE
+of Hyndman and Koehler~\cite{hyndman2006another} with the key as the
+benchmark, in the family of MSE skill scores~\cite{murphy1988skill}. The
+avoidable error differs from test-set MSE, which also contains the future
+noise.
+
+\paragraph{Why a correct model scores below 100.} It has to estimate
+$\theta$. The mean of $L$ values has $A/U=1/L$. On a random walk with
+drift and no measurement noise, estimating the drift as
+$(y_{L-1}-y_0)/(L-1)$ gives $A/U=(2H+1)/(3(L-1))$, which is 0.137 at
+$H=24$ and $L=120$, a score of about 88. For a fitted autoregression the
+loss is of order $1/n$ in the length of the
+history~\cite{fuller1981properties}, and comparisons of nested models
+correct for it~\cite{clark2007approximately}. The attainable score is
+measured on 200 other series of the row, so a model can exceed it by
+chance, by shrinking its estimates, or by bringing knowledge from
+elsewhere.
+
+\paragraph{The kinds of series.} Table~\ref{tab:families} gives the five
+core families with Gaussian innovations
+$\epsilon_t\sim\mathcal{N}(0,\Omega)$, independent over time and possibly
+correlated across series. A trend and a random walk with drift can look
+alike; they differ in whether shocks persist. The AR(1) history starts
+from its stationary law and the random walk from a fixed value. For white
+noise, trend and seasonality the future steps are independent given the
+history, with covariance $\Omega$ each. For the AR(1), with
+$B_{hk}=\phi^{h-k}\mathbf{1}_{k\leq h}$, the future covariance is
+$(BB^\top)\otimes\Omega$; for the random walk the block $(h,j)$ is
+$\min(h,j)\,\Omega$. Marginal quantiles follow from the mean, the variance
+and the normal quantile.
 
 \begin{table}[!htb]
 \centering\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.15\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.18\linewidth}>{\raggedright\arraybackslash}p{0.16\linewidth}>{\raggedright\arraybackslash}p{0.15\linewidth}@{}}
+\caption{\textbf{The five core families.} Rule, answer key $m_h$ at step
+$h$, and unavoidable error, for a scalar innovation variance $\sigma^2$.}
+\label{tab:families}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\linewidth}>{\raggedright\arraybackslash}p{0.35\linewidth}>{\raggedright\arraybackslash}p{0.34\linewidth}@{}}
 \toprule
-Kind of series & Equation; answer key & Predictable & Unpredictable by design & Unavoidable error as the horizon grows \\
+\head{Kind of series} & \head{Rule and answer key} & \head{Unavoidable error as $h$ grows} \\
 \midrule
-Noise around a fixed level & $Y_t=\mu+\epsilon_t$; $m_h=\mu$ & The level & Every wiggle around it & Flat at $\sigma^2$ \\[0.5em]
-Straight-line trend & $Y_t=b+ct+\epsilon_t$; $m_h=b+c(L+h-1)$ & The line, any number of steps ahead & The noise around the line & Flat at $\sigma^2$ \\[0.5em]
-Repeating seasonal cycle & $Y_t=\mu+A\sin(2\pi t/p)+\epsilon_t$; the same curve at $t=L+h-1$ & The repeating shape, any number of steps ahead & The noise around the cycle & Flat at $\sigma^2$ \\[0.5em]
-Mean reversion (AR(1)): shocks fade & $Y_t=\mu+\phi(Y_{t-1}-\mu)+\epsilon_t$, $|\phi|<1$; $m_h=\mu+\phi^h(y_{L-1}-\mu)$ & The pull back to the average: at $\phi=0.8$ a gap halves in about three steps & New shocks; after about ten steps only the average is left & Rises from $\sigma^2$ towards $\sigma^2/(1-\phi^2)$, $2.8\sigma^2$ at $\phi=0.8$ \\[0.5em]
-Random walk: shocks never fade (optional drift) & $Y_t=Y_{t-1}+c+\epsilon_t$; $m_h=y_{L-1}+hc$ & Where it is now, plus the drift per step & The direction of the next move & Grows without limit: $h\sigma^2$ \\
+Noise around a fixed level & $Y_t=\mu+\epsilon_t$;\quad $m_h=\mu$ & Flat at $\sigma^2$ \\\addlinespace[2.5pt]
+Straight-line trend & $Y_t=b+ct+\epsilon_t$;\quad $m_h=b+c(L+h-1)$ & Flat at $\sigma^2$ \\\addlinespace[2.5pt]
+Repeating seasonal cycle & $Y_t=\mu+A\sin(2\pi t/p)+\epsilon_t$; the same curve at $t=L+h-1$ & Flat at $\sigma^2$ \\\addlinespace[2.5pt]
+Mean reversion (AR(1)) & $Y_t=\mu+\phi(Y_{t-1}-\mu)+\epsilon_t$;\quad $m_h=\mu+\phi^h(y_{L-1}-\mu)$ & Rises from $\sigma^2$ to $\sigma^2/(1-\phi^2)$, $2.8\,\sigma^2$ at $\phi=0.8$ \\\addlinespace[2.5pt]
+Random walk, with or without drift & $Y_t=Y_{t-1}+c+\epsilon_t$;\quad $m_h=y_{L-1}+hc$ & Grows without limit: $h\sigma^2$ \\
 \bottomrule
 \end{tabular}
-\caption{The five core Gaussian families under the scorecard's names:
-their answer keys (the conditional mean $m_h$ at lead $h$), what can and
-cannot be predicted by design, and the unavoidable error at lead $h$ for
-a scalar innovation variance $\sigma^2$.}
-\label{tab:families}
 \end{table}
 
 \begin{table}[!htb]
 \centering\footnotesize
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.67\linewidth}@{}}
+\caption{\textbf{The ten rows of the scorecard}
+(\code{timegym.grid.PATTERNS}). Each history has 120 steps and each
+forecast 24. The two columns are noise levels with standard deviation 0.5
+and 2: the white noise of the first six rows, and the measurement noise
+added to the last four, whose shocks keep the standard deviation given. A
+cell averages 10 series by default (30 in Figure~\ref{fig:models}), and
+the attainable score is scored on 200 further series.}
+\label{tab:scorecard-settings}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.69\linewidth}@{}}
 \toprule
-Row & Rule and settings \\
+\head{Row} & \head{Rule and settings} \\
 \midrule
 Pure noise & White noise around 0 \\
 Noise around a fixed level & White noise around 10 \\
@@ -336,733 +980,276 @@ Random walk & Shock s.d.\ 0.5, plus measurement noise \\
 Random walk with drift & Drift 0.1 per step, shock s.d.\ 0.5, plus measurement noise \\
 \bottomrule
 \end{tabular}
-\caption{The scorecard's ten rows as the package draws them
-(\code{timegym.grid.PATTERNS}). Each history has 120 steps and each
-forecast 24. The two columns are noise levels with standard deviation 0.5
-and 2: the white noise of the first six rows, and the measurement noise
-added to each observation of the last four, whose shocks keep the
-standard deviation given. A cell averages 10 series by default (30 in the
-model scorecards of Study~3), and each row's attainable mark is scored on
-200 further series.}
-\label{tab:scorecard-settings}
 \end{table}
 
-\paragraph{Shocks that vanish, fade, or stay.}
-In the first three rows of Table~\ref{tab:families} a shock does not carry
-into later observations. Mean reversion is, for positive $\phi$, the
-discrete-time Ornstein--Uhlenbeck process; a random walk is the same
-equation with $\phi=1$. Its drift $c$ is an expected change per step, and
-$c=0$ does not prevent an individual path from wandering upward or
-downward. A trend and a random walk with drift therefore differ in whether
-shocks persist and how uncertainty grows, not in a visible slope.
+\paragraph{Irregular cycles and measurement noise.} In the AR(2)
+$Y_t=\mu+\phi_1(Y_{t-1}-\mu)+\phi_2(Y_{t-2}-\mu)+\epsilon_t$ with
+$\phi_1=2r\cos(2\pi/P)$ and $\phi_2=-r^2$, a shock rings with period $P$
+and fades by $r$ per step~\cite{yule1927method}. In the last four rows of
+Table~\ref{tab:scorecard-settings} the forecaster sees $Y_t$ plus
+independent noise, so the state is hidden. These are linear Gaussian
+state-space models, and a Kalman filter gives the exact mean and
+covariance of the future~\cite{kalman1960new}. We check every key against
+simulation and against small cases worked by hand. Missing values, outside
+inputs and irregular sampling are not covered.
 
-The AR(1) history starts from the stationary law
-$Y_0\sim\mathcal{N}(\mu,\Omega/(1-\phi^2))$; the random walk starts at
-a specified deterministic intercept. For white noise, trend, and
-seasonality, future covariance blocks are
-$\Cov(Y_{L+h-1},Y_{L+j-1}\mid y)=\mathbf{1}_{h=j}\Omega$.
-For AR(1), define the lower-triangular innovation map
-$B_{hk}=\phi^{h-k}\mathbf{1}_{k\leq h}$, for $h,k=1,\ldots,H$.
-The full covariance is $(BB^\top)\otimes\Omega$, using horizon-major
-flattening. For a random walk, covariance block $(h,j)$ is
-$\min(h,j)\Omega$. The conditional marginal quantiles are
-\begin{equation}
- Q_{hd}(q)=m_{hd}+\sqrt{(\Sigma_F)_{(h,d),(h,d)}}\,\Phi^{-1}(q).
-\end{equation}
-Zero innovation variance gives a deterministic answer key.
+\subsection{Other scenarios in the package}
+\label{app:extended}
 
-\paragraph{Cycles and measurement noise.}
-The scorecard adds two constructions to these families. The first is an
-AR(2),
-$Y_t=\mu+\phi_1(Y_{t-1}-\mu)+\phi_2(Y_{t-2}-\mu)+\epsilon_t$. With
-$\phi_1^2+4\phi_2<0$ its characteristic roots are complex, so a shock
-rings as a damped oscillation instead of fading
-monotonically~\cite{yule1927method}: a damping factor $r$ per step and a
-period of $P$ steps give $\phi_1=2r\cos(2\pi/P)$ and $\phi_2=-r^2$, and
-the scorecard uses $r=0.95$ and $P=16$. The cycles are irregular because
-every new shock moves their phase and size. The second construction is
-measurement noise. On the AR(1), AR(2), and random-walk rows the forecaster
-sees $X_t=Y_t+\eta_t$ with independent
-$\eta_t\sim\mathcal{N}(0,\tau^2)$, so the current state of the process is
-hidden; the innovation scale is fixed and the noise level sets $\tau$.
-These are linear Gaussian state-space models, so the answer key stays
-exact: a Kalman filter over the history gives the conditional mean and
-covariance of the future observations~\cite{kalman1960new}, and $\tau=0$
-recovers the formulas above. The two remaining scorecard rows, a trend
-with a seasonal cycle and a sudden level shift, use the composite scenario
-of Appendix~\ref{app:extended} with fresh Gaussian noise, whose answer key
-is its deterministic part.
+The package has further scenarios that no study here uses. The
+\code{composite} scenario adds trend, cycle and jumps, and can change its
+parameters at a set step, a change of the generating
+law~\cite{gama2014drift}; the trend-plus-cycle and level-shift rows come
+from it. The financial scenarios are jump
+diffusion~\cite{merton1976jumps},
+GARCH~\cite{engle1982autoregressive,bollerslev1986garch}, also with
+constant correlation between several series~\cite{bollerslev1990ccc}, and
+Markov switching, whose key filters the hidden regime from past
+returns~\cite{hamilton1989regimes}. Their quantiles are Monte Carlo
+estimates with a recorded seed. With jumps the regime filter is
+approximate and the joint-spread check does not apply; shared jumps and
+shared regimes are implemented, separate ones are not. The equations are
+in \code{docs/scenario-equations.md} and the limits in
+\code{docs/stress-cases.md}.
 
-Reference validation compares analytic quantities with conditional
-simulations and tests boundary cases such as zero noise and correlation
-validity. Simulation agreement is an implementation check; it is not an
-independent proof when simulator and reference share code. Algebraic
-checks and explicit small cases are therefore also needed. Missingness,
-exogenous covariates, and irregular sampling are outside the implemented
-scenario scope.
+\section{The scorecard and the checks in detail}
 
-\section{Output checks and reports}
-\label{sec:contracts}
+\subsection{Bands, mistakes and precision}
+\label{app:scorecard}
 
-\subsection{What a run checks}
+The band edges at 90, 70 and 40 correspond to an avoidable error of 0.11,
+0.43 and 1.5 times the unavoidable one. A forecast that crashes or fails
+an output check scores zero. For a cell below 70, each forecast's distance
+from the key splits exactly into a constant offset, a straight-line drift
+and the remaining shape, whose mean squares add up to the avoidable error.
+The scorecard names a part that carries at least a quarter of it (a tenth
+for a drift large enough to see against the noise). An offset with the
+same sign in 80\% of the series is reported as too high or too low.
 
-The first six questions of Table~\ref{tab:checks} are output checks and are always asked: a forecast that
-fails one is not compared with the answer key. The avoidable error is
-measured whenever the scenario has an answer key. The shift check and the
-joint-spread check run on request. A model can break the shift check by
-design, for example through regularization, clipping, or features of the
-absolute level, and its per-series form exists only in the Study 2 code;
-the joint-spread check needs sample paths and an exact sampler
-(Section~\ref{sec:joint-spread}). Each check
-ends in one of five verdicts: pass, fail, can't tell
-(\code{INCONCLUSIVE}), not applicable (\code{UNSUPPORTED}), or crashed
-(\code{ERROR}). A model exception is not silently converted into a
-numerical loss, and a kind of output the model does not return is
-recorded as such instead of being counted as a pass.
-
-\begin{table}[t]
-\centering\small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.29\linewidth}>{\raggedright\arraybackslash}p{0.35\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}@{}}
-\toprule
-Check & Question it answers & Example failure it catches \\
-\midrule
-Runs without errors & Do fit and predict finish? & An exception inside the model \\[0.3em]
-Forecasts the requested dates & Are the dates the requested ones, in order? & Dates shifted one step early \\[0.3em]
-Returns every series, in order & Are the series the requested ones, in order? & Two series labels swapped \\[0.3em]
-Right number of steps and series & Is the shape right, for points, quantiles and samples? & One step short; sample axes transposed \\[0.3em]
-No missing or infinite values & Are all values finite? & A NaN \\[0.3em]
-Quantiles in order & Do the quantiles never cross? & The 90\% quantile below the 10\% one \\[0.3em]
-Shift check & Add $c$ to the history: does the forecast rise by $c$? & Inverse scaling left out \\[0.3em]
-Per-series shift check (experimental) & Shift each series by a different amount: does each forecast follow its own? & Two series' values swapped under correct labels \\[0.3em]
-Avoidable error & How far is the forecast from the answer key? & Misses the trend (scored 0--100) \\[0.3em]
-Joint spread matches the answer key & Do sample paths spread and move together like the true future? & Spread shrunk; paths shuffled \\
-\bottomrule
-\end{tabular}
-\caption{What a run checks. The first six rows are the output checks,
-under the titles the package reports.}
-\label{tab:checks}
-\end{table}
-
-Point values have shape $(H,D)$, marginal quantiles $(H,D,Q)$ at strictly
-increasing levels in $(0,1)$, and sample trajectories $(S,H,D)$; every
-sample index denotes one complete joint future across both horizon and
-target axes. Exact shapes prevent accidental NumPy broadcasting from
-silently changing what the forecast stands for. The output checks catch
-an explicitly displaced date or a reversed list of series names. Values
-shifted internally under apparently correct labels pass them; catching
-those takes an answer key or a shift check.
-
-\subsection{Grades, seeds, and reports}
-\label{sec:grades}
-
-The scorecard grades capability without calling it a bug. It turns a
-cell's avoidable error into a score from 0 to 100
-(Equation~\eqref{eq:score}) and a band: 90 or more nails it, 70 good, 40
-struggles, below 40 fails. The edges at 90, 70 and 40 correspond to an
-avoidable error of 0.11, 0.43 and 1.5 times the unavoidable one. With ten
-instances a cell's score varies between seeds by about
-\ScorecardNoiseSD{} points on the noise rows and by up to
-\ScorecardMaxSD{} on the random-walk rows (bootstrap over 30 instances of
-the Figure~\ref{fig:scorecard} pipeline, an exploratory addition in
-\code{experiments/results-v2-followup/}), so a band is indicative when the
-score lies within a few points of its edge. The
-underlying diagnostic still returns \code{INCONCLUSIVE}, because no
-single tolerance separates a weak model from a faulty one. A forecast
-that crashes or fails an output check scores zero.
-Coverage computed across one path's dependent horizon-target coordinates
-is also descriptive; it does not establish calibration.
-
-For a cell scoring below 70, the Mistakes column of
-Figure~\ref{fig:scorecard} names what dominates its avoidable error. Each
-forecast's error against the answer key splits exactly into a constant
-offset, a straight-line drift over the horizon and the remaining shape,
-and their mean squares add up to the avoidable error. A part that carries
-at least a quarter of it is named (a tenth for a drift large enough to see
-against the noise), and an offset with the same sign in 80\% of instances
-is reported as too high or too low. In Figure~\ref{fig:scorecard} the
-Ridge pipeline nails no row: it loses \ScorecardNoiseLoss{} points on pure
-noise to estimating 24 lags, fails the level shift at low noise because
-older history at the old level pulls its forecast down, and misjudges the
-drift of a random walk. The two noise rows score the same because the
-pipeline is shift and scale equivariant; a model that is not would score
-them differently.
-
-\code{Pipeline(model).run()} runs the scenario grid and returns the
-scorecard (\code{result.scorecard}) together with a machine-readable report
-(\code{result.report}). With \code{keep\_data=True} it also keeps every
-series and forecast, so a forecast plot and an error plot describe the same
-execution without refitting. The same call takes any list of scenarios, or
-cases cut from real data, which have no answer key and so no scorecard.
-Each run takes one seed:
-instance $i$ of every kind of series uses \code{seed + i}, so the noise
-levels are a paired comparison, and \code{seed=None} draws a fresh seed
-and records it.
-Setting a seed in a test is often a workaround for flakiness, not a
-solution~\cite{dutta2022seed}; TimeGym records seeds so that a case can be
-replayed, and the studies calibrate their alarms over many seeds. Reproducibility requires more than a seed: the
-case parameters, model identification, forecast dimensions, implementation
-and environment versions, diagnostic settings, and all outcomes must be
-retained. Experiment artifacts record these together with the generated
-results. These metadata do not make external training code
-deterministic.
-
-\subsection{A reproducible diagnosis and repair workflow}
-
-A failed
-case can be regenerated from its recorded scenario
-configuration. Reproduction establishes that a property fails under those
-conditions; investigating and modifying the implementation remain explicit
-developer actions.
-
-The numbers behind a verdict determine the next action. A horizon or date
-mismatch is a failed output check. A covariance rejection is evidence
-against the specified sampling law under the stated Monte Carlo null. A
-failed shift check contradicts that relation, provided the
-transformation preserves the model's intended task. A large avoidable
-error without such a failure is a capability observation. A useful
-repair recheck repeats the original case, its transformed counterpart
-when applicable, and clean controls, retaining failures as well as passes.
+Instance $i$ of every row uses seed $s+i$, so the two noise levels are a
+paired comparison. The spread between seeds quoted in
+Section~\ref{sec:grades} is a bootstrap over 30 instances of the pipeline
+of Figure~\ref{fig:scorecard} (exploratory). Fixing a seed is often a
+workaround for a flaky test~\cite{dutta2022seed}; TimeGym records seeds so
+that a case can be drawn again.
 
 \subsection{The joint-spread check}
-\label{sec:joint-spread}
+\label{app:joint}
 
-The check reported as ``Joint spread matches the answer key'' is an
-optional Monte Carlo test of the ensemble covariance. It runs when a
-reference covariance, an exact conditional sampler, and at least 20 joint
-sample paths with $K\geq2$ are available. Study 1 uses
-analytical covariance; for CCC-GARCH cross-moments the target is an
-independently estimated, fixed matrix (Appendix~\ref{app:extended}). Let $\widehat\Sigma_X$ use the
-usual $S-1$ denominator. The discrepancy is
+Let $\widehat\Sigma_X$ be the covariance of $S$ sampled futures. The
+discrepancy is
+$T(X)=\|\widehat\Sigma_X-\Sigma\|_F/\|\Sigma\|_F$. Draw $B$ calibration
+sets $X_1,\ldots,X_B$ of $S$ futures from the true rule and compute
 \begin{equation}
- T(X)=\frac{\|\widehat\Sigma_X-\Sigma_F\|_F}{\|\Sigma_F\|_F}.
-\end{equation}
-A zero reference norm is reported as \code{UNSUPPORTED}. Draw $B$
-independent calibration ensembles, each containing $S$ independent paths
-from the same conditional law, and calculate
-\begin{equation}
- p_{\mathrm{MC}}=\frac{1+\sum_{b=1}^{B}
-                \mathbf{1}\{T(X_b)\geq T(X)\}}{B+1}.
+ p_{\mathrm{MC}}=\frac{1+\#\{b:T(X_b)\geq T(X)\}}{B+1}.
  \label{eq:mc}
 \end{equation}
-Under the null that the submitted ensemble itself consists of independent
-draws from that reference law, the $B+1$ statistics are exchangeable.
-The Monte Carlo rank rule therefore controls the per-check rejection
-probability at the attainable discrete levels, with conservative treatment
-of ties~\cite{hope1968montecarlo}.
-Study 1 uses $B=99$ and rejects when $p_{\mathrm{MC}}\leq0.05$.
-Insufficient rank resolution for the requested level is
-\code{INCONCLUSIVE}. No adjustment across multiple cases is automatic.
+If the submitted futures are independent draws from the same rule, the
+$B+1$ statistics are exchangeable and the check rejects at most at its
+level~\cite{hope1968montecarlo}. It needs at least 20 sampled futures,
+$K\geq2$ and an exact sampler. Checks aimed at one kind of
+miscalibration separate it better than omnibus rank
+histograms~\cite{allen2024assessing}; this one aims at spread and
+dependence. A test built on the whitened distance would be
+minimax optimal~\cite{cai2013optimal}; we claim nothing of the kind for
+$T$. A check that does not reject has not shown that two covariances are
+equal.
 
-This is a reference-sampling consistency check, not a test of all forms of
-forecast calibration.
-Calibration checks targeted at one kind of error (location, scale or
-dependence) largely separate that error, where omnibus multivariate rank
-histograms do not~\cite{allen2024assessing}; this check targets scale and
-dependence together, and the coordinate shuffle of Study 1 is a
-dependence-only defect. Failure to reject does not establish equality of covariance
-or distributions. In particular, an ensemble generated by deterministic
-quadrature, dependent Monte Carlo, or a learned parameter estimate does
-not satisfy the stated null merely because it is a useful forecast.
-Its intended use is to test a sampler's code with the true parameters
-injected, as software for Bayesian inference is validated
-(Section~\ref{sec:related}).
-A fitted model's ensemble is expected to fail it once the sample is large.
-The Gaussian reference is fully specified in Study 1, which makes
-null simulation feasible but limits direct application to real data.
-The statistic $T$ is a plug-in Frobenius distance, scaled by the norm of
-the reference covariance and calibrated by Monte Carlo. For Gaussian data
-and a known reference $\Sigma_F$, a U-statistic test of the whitened
-squared distance $\|\Sigma_F^{-1/2}\Sigma_X\Sigma_F^{-1/2}-I\|_F^2$ is
-minimax rate optimal when the dimension grows at most in proportion to
-the sample size~\cite{cai2013optimal}. That result is for the whitened
-distance; for the relative distance used here no such optimality is
-claimed. Study 3 tests a decision built on an unbiased estimate of the
-relative distance (Section~\ref{sec:third-study}).
+\subsection{Scores for sampled futures}
 
-\subsection{Scores and a dependence counterexample}
-
-\begin{figure}[!t]
-\centering
-% BEGIN VECTOR FIGURE paper-dependence
-\input{figures/paper-dependence.tikz}
-% END VECTOR FIGURE paper-dependence
-\caption{\textbf{A marginally identical forecast can have different joint dependence.}
-The first predefined Study 1 case (seed 10000), with 128 exact-reference
-samples and their fully coordinate-permuted counterparts. The first-horizon
-target-pair clouds change, while the displayed marginal empirical CDFs
-coincide; all 16 horizon--target marginal sample sets are exactly unchanged.}
-\label{fig:dependence}
-\end{figure}
-
-
-All reported scores are losses, so lower is better. Point results include
-realized MSE and the avoidable error. Marginal quantiles
-use pinball loss. Ensemble CRPS is averaged over individual horizon-target
-coordinates. For flattened ensemble paths $x^{(s)}\in\R^K$ and observation
-$y$, the empirical energy score is
+For sampled futures $x^{(1)},\ldots,x^{(S)}\in\R^K$ and an outcome $y$, we
+use the energy and variogram scores
 \begin{equation}
- \widehat{\mathrm{ES}} = \frac1S\sum_s\|x^{(s)}-y\|_2
- -\frac{1}{2S^2}\sum_{s,r}\|x^{(s)}-x^{(r)}\|_2.
+ \widehat{\mathrm{ES}}=\frac1S\sum_s\|x^{(s)}-y\|
+ -\frac{1}{2S^2}\sum_{s,r}\|x^{(s)}-x^{(r)}\|,
+ \quad
+ \widehat{\mathrm{VS}}=\binom K2^{-1}\sum_{i<j}\Big(|y_i-y_j|^{\frac12}-
+ \frac1S\sum_s|x_i^{(s)}-x_j^{(s)}|^{\frac12}\Big)^{2}.
 \end{equation}
-The implementation includes diagonal sample pairs and scores the finite
-empirical distribution; it is not the fair-ensemble estimator. Euclidean
-norms are not divided by $K$. The variogram score uses $p=1/2$, the
-setting that discriminated best among variogram scores and against the
-energy score in a recent simulation
-comparison~\cite{alexander2024evaluating}, and equal weights over distinct
-unordered coordinates:
-\begin{equation}
- \widehat{\mathrm{VS}}_{p} = \binom K2^{-1}
- \sum_{i<j}\left(|y_i-y_j|^p-
-       \frac1S\sum_s|x_i^{(s)}-x_j^{(s)}|^p\right)^2,
- \qquad K\geq2.
-\end{equation}
-The score is undefined at $K=1$. Scores are not compared across dimensions
-or normalizations as if they shared one scale. Variogram scores are not
-strictly proper over unrestricted joint distributions and cannot detect
-all defects.
+The power $1/2$ discriminated best among variogram scores in a recent
+comparison~\cite{alexander2024evaluating}. The variogram score is not
+strictly proper and cannot see every defect. The shuffle of
+Figure~\ref{fig:dependence} draws a separate permutation $\pi_k$ for each
+coordinate and sets $\tilde{x}^{(s)}_k=x^{(\pi_k(s))}_k$. It reorders the
+values of a coordinate without changing them, so every score that treats
+coordinates one at a time stays the same.
 
-To construct a controlled dependence defect, choose a separate permutation
-$\pi_k$ of $\{1,\ldots,S\}$ for each flattened coordinate $k$ and set
-\begin{equation}
- \widetilde{x}^{(s)}_k=x^{(\pi_k(s))}_k.
- \label{eq:permutation}
-\end{equation}
-Shuffling each coordinate's samples separately reorders, but does not
-change, the values at that coordinate, so every per-coordinate statistic,
-including the average CRPS, is unchanged; only the pairing between
-coordinates changes. Independent random
-permutations tend to disrupt the dependence in a correlated ensemble,
-although a finite permutation need not eliminate it entirely. This
-identity (Figure~\ref{fig:dependence}) gives marginal diagnostics a negative control that can be run.
-If the reference itself factorizes across coordinates, independent
-permutations do not create the same population dependence defect.
+\section{How the studies were run}
+\label{app:methods}
 
-\section{Controlled evaluation protocol}
-\label{sec:protocol}
+Each protocol fixed its parameters, seeds and tolerances before its
+evaluation run. The independent unit is a generated series; several steps
+or targets of one series are never counted as separate
+cases~\cite{arcuri2011practical}. Calibration and evaluation series are
+disjoint. Rates carry Wilson 95\% intervals and paired differences
+$t$ intervals. The 64 cases of Studies 1 and 2 were not chosen for
+a target precision, as they should have
+been~\cite{morris2019using,koehler2009assessment}; they give intervals of
+about $\pm10$ to $\pm12$ points. Study 3 chose its sizes so that no
+interval is wider than $\pm10$.
 
-\subsection{Three studies and their questions}
+\subsection{Study 1: damaged outputs}
 
-Three controlled studies evaluate the checks themselves. Study 1 corrupts
-exact answer-key forecasts, permutes ensemble
-coordinates, runs unmodified baselines, and repairs one preprocessing
-fault. Study 2 inserts internal regressions into a fitted pipeline and
-evaluates covariance checks under multiplicity. Every fault in those two
-studies was chosen by hand to exercise an implemented check. Study 3
-lets a mutation tool choose the faults, replaces Ridge with three other
-learners, and puts to a declared test four points that the first two
-studies explored or left open. Each study's parameters,
-seeds, transformations, and tolerances are fixed in its own protocol
-before its evaluation run; the exploratory follow-up to Study 2
-(protocols 2.1 and 2.2) was chosen afterwards and is labelled wherever it
-is used. Study 3's protocol also states the outcome it expects wherever
-one could be predicted, and was merged into the repository before any of
-its runs.
-The studies ask:
-\begin{description}
-\item[RQ1 (Study 1).] Does the score separate patterns a model cannot
-learn from noise nobody can predict, and does that separation hold across
-noise levels?
-\item[RQ2 (Study 1).] Do the output checks and the covariance check
-detect the corruptions, how often do they alarm on clean forecasts, and
-does removing a corruption restore the clean result? The last part is a
-check of the harness.
-\item[RQ3 (Study 1).] Do joint scores respond when every marginal sample
-distribution is preserved?
-\item[RQ4 (Study 2).] Which checks detect internal regressions that
-pass the output checks, and does restoring the intended algorithm
-lower forecast loss?
-\item[RQ5 (Study 2).] How do raw and Holm-adjusted covariance decisions
-trade suite-level false alarms against power?
-\item[RQ6 (Study 3).] Which checks catch mutants that a tool generates
-in a lag-regression pipeline, and do they compare as the hand-placed
-bugs did?
-\item[RQ7 (Study 3).] Do the checks carry over to learners other than
-Ridge, once each learner's response to a shift is classified on its clean
-pipeline?
-\item[RQ8 (Study 3).] Declared in advance, does a global test answer
-whether a suite contains any failure, and Holm's procedure which condition
-failed?
-\item[RQ9 (Study 3).] Can a joint-spread decision with a margin declare a
-spread close enough, at a known error rate?
-\item[RQ10 (Study 3).] How close do two published model-free
-predictability estimates come to the exact unavoidable error?
-\item[RQ11 (Study 3).] What scorecards do commonly used forecasting
-models get?
-\end{description}
+Study 1 uses 64 series of a bivariate AR(1) with coefficient 0.8 and
+innovation correlation 0.7, 120 observations, $H=8$ and 128 sampled
+futures. Each corruption is applied to the exact answer key. Six break the
+output format; two keep it, by shrinking the deviations of the samples to
+a quarter or by shuffling them. The error alarm of this study is a rough
+one, the 95th percentile of 16 development cases, and the joint-spread
+check uses $B=99$. A separate sweep scores three simple models (last
+value, seasonal naive, fitted AR(1)) on five kinds of series, and a last
+part plants one scaling bug in a mean forecaster, on white noise and on
+AirPassengers. We did not run the sktime conformance tests or the
+synthetic benchmarks of Table~\ref{tab:positioning} for comparison.
 
-The unit of replication is an independently generated scenario-seed
-case. Multiple horizons and targets within one case are not treated as
-independent replications. Each case fixes one forecast origin. Where a
-model is fitted (the capability sweep and Study 2), it is refitted per
-case, a fixed-origin design with recalibration in Tashman's terms; for a
-single real series, rolling origins over multiple test periods are more
-efficient~\cite{tashman2000out}, and ordinary $K$-fold cross-validation is
-valid for purely autoregressive models with uncorrelated
-errors~\cite{bergmeir2018note}. Independent synthetic cases replace neither
-procedure. Calibration cases and evaluation seeds are disjoint; held-out
-seeds provide new stochastic draws, not held-out mechanisms. Reports retain
-misses, unsupported cases, exceptions, and clean false alarms. Statistical
-uncertainty is computed over independent cases, as recommended for
-randomized procedures~\cite{arcuri2011practical}, and each protocol records
-its exact convention with the results.
-
-The 64 cases per condition were not chosen from a target precision, as
-is recommended~\cite{morris2019using,koehler2009assessment}. They give a
-95\% interval of about $\pm$10 points at a rate of 22\% and $\pm$12 points
-near 50\%: enough to separate 63 of 64 from 30 of 64, not to rank checks
-that differ by a few cases. Study 3 chose its sizes from a target
-precision (Section~\ref{sec:third-study}).
-
-\subsection{Study 1: output corruptions and dependence permutation}
-
-Study 1 uses 64 evaluation seeds (10000--10063), disjoint from development
-seeds 0--15. Its fault and dependence experiments use one bivariate AR(1)
-task with a history of 120 observations, $H=8$, $D=2$, and $S=128$
-samples; the AR(1) coefficient is 0.8 and the innovation correlation is
-0.7. Each corruption is applied to the exact reference forecast, one at a
-time, and the clean, faulty, and repaired variants use the same generated
-case. Answer-key forecasts use information known only to the evaluator;
-they test the mechanics of evaluation and
-are not counted as learned forecasting achievements. Repair means removing
-the specified corruption and rerunning the same checks.
-
-Six output corruptions displace the forecast index, swap target labels,
-truncate the horizon, insert a nonfinite point, cross quantiles, or
-transpose the sample axes. These are intentionally direct violations of
-the output checks; detecting them tests that the checks are implemented
-correctly, not that they find subtle bugs. Two further
-mutations shrink ensemble variation or permute trajectory coordinates.
-They retain well-formed outputs and exercise the reference-covariance
-check.
-
-The output checks provide a baseline for malformed outputs. A
-conventional realized-loss threshold, calibrated on separate clean cases,
-supplies a second comparison. Its cutoff, the empirical 95th percentile of
-16 development cases, is a rough baseline; Study 2's conformal rule
-(Equation~\eqref{eq:loss-rank}) is the calibrated one. We do not report a head-to-head comparison
-with sktime conformance tests or the recent synthetic benchmarks.
-
-The sample-dependence experiment begins with correct conditional paths,
-applies Equation~\eqref{eq:permutation}, and compares the resulting
-paired marginal and joint scores. Clean and corrupted paths share the
-same empirical marginals by construction. The question is the response
-of the evaluation measures to the known mutation, rather than the
-relative performance of learned probabilistic models.
-
-The unmodified last-value, seasonal-naive (period 12), and fitted Gaussian
-AR(1) baselines illustrate capability limitations without intentionally
-inserted software defects. A separate preprocessing example omits inverse
-scaling in a standardized historical-mean predictor and rechecks a declared
-shift-equivariance relation after restoring that step, first on synthetic
-white noise and then on one real series.
-
-\subsection{Study 2: implementation regressions and calibrated loss alarms}
+\subsection{Study 2: four bugs inside a pipeline}
 \label{sec:implementation-study}
 
-Study 2 moves the injected faults inside a fitted forecasting pipeline. A
-six-lag recursive lag-Ridge predictor uses an unpenalized intercept, penalty 1, and standardized targets.
-Four branches reverse the prediction-time lag order, retain stale
-recursive state, omit inverse target scaling, or silently swap the two
-numeric target columns while preserving their labels. Each changes an
-implementation operation and returns a well-shaped forecast.
-Bugs of this kind are a documented class. Tambon et al. call a bug silent
-when it leads to wrong behavior without a crash, a hang or an error
-message; among 1,168 closed issues labelled as Keras bugs in the
-TensorFlow repository they found 77 reproducible silent bugs, most often a
-wrong calculation~\cite{tambon2024silent}. In a study of 1,000 bugs in four
-deep-learning frameworks, 24.3\% showed incorrect functionality without a
-crash, a symptom the authors tie to the test oracle
-problem~\cite{chen2023toward}. The repair
-is the clean implementation fitted to the identical history.
+The pipeline is a recursive Ridge on six lags of two series, with penalty
+1 and standardized targets. Four bugs are placed in it: the lags are
+reversed at prediction time, the recursive state is not updated, the
+target scaling is not undone, or the two target columns are swapped under
+correct labels. All four are silent in the sense of Tambon et al., who
+found 77 reproducible silent bugs among 1,168 closed Keras
+issues~\cite{tambon2024silent}. Each of the six conditions has 64
+evaluation series and 128 calibration series.
 
-Six fixed conditions cover white noise with unequal target locations,
-positive and negative AR(1), opposing trends, seasonality, and random
-walks with drift. Every condition has 64 evaluation cases and 128 separate
-clean calibration cases.
+The common shift is 10 and the per-series shifts are 7 and $-11$. The
+second implementation is a separate NumPy solve of the normal equations in
+the original units; it sees neither the future nor the generating
+parameters. Numerical comparisons use an absolute tolerance of $10^{-8}$
+and a relative one of $10^{-7}$. The false-alarm bound of
+Equation~\eqref{eq:loss-rank} is an average over calibration samples, not a
+promise for the one drawn.
 
-Five checks ask different questions: the output checks; the shift check
-with a common shift of 10; the per-series shift check with
-shifts $(7,-11)$; agreement with a separately written NumPy
-lag-Ridge, the second implementation; and a calibrated realized-MSE alarm. The common
-shift uses the public diagnostic. Per-series shifts and implementation
-agreement are experimental checks. The NumPy implementation constructs
-its own lag columns and solves augmented normal equations with an
-unpenalized intercept in the original target units. It receives neither
-the future nor generator parameters and checks algorithm agreement, not
-forecast optimality. Numerical comparisons use fixed absolute tolerance
-$10^{-8}$ and relative tolerance $10^{-7}$.
+What the deterministic checks see can be derived in advance. The pipeline
+refits its scalers on the shifted history, so reversing the lags or
+freezing the state leaves a shift of 10 intact. Swapping the columns
+survives a common shift but not unequal ones, and a missing inverse
+transform breaks both. A second implementation at a tolerance of $10^{-8}$
+flags any change. Only the alarms and the losses are measurements.
 
-For each condition let $\ell_1,\ldots,\ell_n$, $n=128$, be realized MSEs
-from clean calibration cases and let $\ell$ be the evaluation-case MSE.
-The split-calibration rank rule is
-\begin{equation}
- p_{\mathrm{loss}}=\frac{1+\sum_{i=1}^n\mathbf{1}\{\ell_i\geq\ell\}}{n+1},
- \qquad \text{alarm if }p_{\mathrm{loss}}\leq0.05.
- \label{eq:loss-rank}
-\end{equation}
-Equivalently, reject above calibration order statistic
-$\lceil(n+1)(1-0.05)\rceil$, with conservative ties. For a fixed clean
-algorithm under the same case-generating condition, calibration and test
-losses are exchangeable, yielding a marginal finite-sample rejection
-bound by the split-conformal rank argument~\cite{lei2018conformal}.
-This probability averages over calibration and test samples. It does not
-guarantee a 5\% rejection probability conditional on the one calibration
-sample actually drawn. The reported Wilson intervals condition on that
-frozen calibration sample; no common threshold is pooled across conditions.
+The study also runs 64 suites of four joint-spread checks each (two kinds
+of white noise, a negative AR(1), and a correlated random walk with drift;
+$H=6$, $D=2$, 64 futures, $B=199$) on exact samples, on samples with half
+of the draws shuffled, and on samples with their spread multiplied by
+0.75. Holm's correction covers the four checks of a suite. With $B=199$
+two of its four thresholds act slightly stricter than stated, which costs
+only power~\cite{phipson2010permutation,jockel1986finite}. On independent
+targets the shuffle changes nothing, so a rejection there is a false
+alarm.
 
-Each faulty case is paired with the clean run on the same case. We retain
-new alarms, lost alarms, misses, and clean-minus-faulty losses, rather
-than interpreting an unpaired fault alarm rate as diagnostic improvement.
-Loss intervals use case-level paired differences within a condition.
-Restoring agreement with the clean algorithm need not improve realized
-loss on every noisy future.
+Two exploratory additions were chosen on 13 November 2026, after the
+results were known: the answer-key alarm, the bootstrap of
+Section~\ref{sec:grades} and the fitted coefficients of the repair example
+(protocol 2.1); and Fisher's, Simes'~\cite{simes1986improved} and
+Hochberg's~\cite{hochberg1988sharper} procedures and the paired sign-flip
+check with \PairedFlips{} flips (protocol 2.2).
 
-\paragraph{What each check can see.} A shift relation detects exactly the
-faults that break the equivariance it states. This pipeline refits its lag
-and target scalers on the shifted history, so reversing the lag window or
-freezing the recursive state leaves the forecast translation equivariant:
-neither shift check can detect them, whatever the data. Swapping the target
-columns commutes with a common shift but not with unequal shifts, and
-omitting the inverse scaling breaks both. A second implementation compared
-at a tolerance of $10^{-8}$ flags any change to the output. The counts in
-columns C, S, T and N of Table~\ref{tab:supplement-complete} therefore
-confirm predictions; the calibrated loss alarm, the exploratory answer-key
-alarm and the paired losses are the measured results.
-
-\subsection{Study 2: covariance conditions and multiplicity}
-
-Study 2 also evaluates 64 independent four-task suites. Each
-suite contains factorized white noise, correlated white noise, negative
-AR(1), and a correlated random walk with drift, with $H=6$, $D=2$, $S=64$, and
-$B=199$ null ensembles per check. Clean reference samples are paired with
-a partial coordinate shuffle and with a 0.75 multiplier on deviations
-from the conditional mean. The shuffle permutes half the sample indices
-within each coordinate while preserving its complete empirical marginal.
-
-For each variant, the four condition-specific tests form one declared
-family. We report individual rejections, any raw rejection in a suite,
-and any rejection after Holm's step-down adjustment~\cite{holm1979multiple}.
-With sorted valid null $p$-values, Holm compares the $j$th value against
-$0.05/(4-j+1)$ and stops at the first non-rejection. Its family-wise
-guarantee concerns this fixed family.
-With $B=199$ the $p$-values are multiples of 0.005, so the first two
-thresholds, 0.0125 and 0.0167, act as 0.010 and 0.015; the last two are
-attained exactly, and $B=239$ would make all four exact. The
-$(1+\cdot)/(B+1)$ form keeps each $p$-value valid, which matters once
-several are combined, and the only penalty for a small $B$ is a loss of
-power~\cite{phipson2010permutation}; J\"ockel bounds the power of a Monte
-Carlo test against that of the exact test~\cite{jockel1986finite}.
-The factorized white-noise shuffle is a negative control: independent
-coordinates remain independent under these sample permutations, so a
-rejection is a false alarm rather than successful defect detection.
-A second exploratory record, chosen on 13 November 2026 after the Study 2
-results and the follow-up were known (protocol 2.2), adds two analyses
-that read only stored values and refit nothing: beside Holm, Hochberg's step-up
-procedure~\cite{hochberg1988sharper}, Simes' global
-test~\cite{simes1986improved} and Fisher's
-combination~\cite{fisher1932statistical} of the four $p$-values of each
-suite; and, for each bug and condition of
-Section~\ref{sec:implementation-study}, a one-sided sign-flip test with
-\PairedFlips{} flips of whether the faulty branch is further from the answer key
-than the clean one on the same series, with Holm's correction across the
-pairs.
-
-\subsection{Study 3: generated mutants, other learners, and four further questions}
+\subsection{Study 3: generated bugs, other learners, further questions}
 \label{sec:third-study}
 
-Study 3 was registered before it ran. Its protocol (3.0) fixes the
-pipeline under test, the sources of mutants, the checks, the decision
-rules, the seeds and, where an outcome could be predicted, the
-expectation. After it was merged, three commits each wrote one recorded
-value into it: the registration, the fingerprint of the generated
-mutants, and the revision of the pretrained model.
-Table~\ref{tab:plan-changes} lists what else differed from the plan. Sizes follow from a
-target precision: 93 evaluation cases per condition and 93 suites give
-every Wilson 95\% interval a half-width of at most 10 points, and 381
-repetitions give at most 5. Every rank check uses 239 calibration values,
-so that $p$-values are multiples of $1/240$ and Holm's four thresholds are
-attained exactly.
+The protocol (3.0) was merged into the public repository before any run.
+It fixed the pipeline, the bugs, the checks, the decision rules, the seeds
+and, where we could predict one, the expected outcome.
+Table~\ref{tab:plan-changes} lists what differed from it. Every rank check
+uses 239 calibration values, so that all thresholds are met exactly.
 
-\paragraph{Mutants (RQ6).}
-Mutation analysis makes many small changes to a correct program and
-counts the changed copies, the mutants, that a test
-notices~\cite{jia2011analysis}. The program here, the subject, is a
-lag-regression pipeline written for the study on the model of Study 2's
-clean branch: six lags of two series and a seasonal lag of 12,
-standardized inputs and targets, Ridge with penalty 1, recursive
-forecasting and the inverse transform, in \ThirdSubjectLines{} lines
-without argument validation, so that a mutant acts on the forecasting
-computation. It was committed and fingerprinted, with a separately written
-second implementation, before any mutant existed. Mutants come from three
-sources, reported separately: every mutant that Cosmic Ray
-8.9.0~\cite{cosmicray2026} generates with its standard operators; a
-catalogue of 16 time-series mutants written for the study (a lag window
-off by one or including the target, reversed lag order, a recursion state
-that is not updated, a horizon index off by one, swapped columns, a scaler
-reused across histories, an inverse transform skipped or applied twice, a
-seasonal period off by one, and training rows dropped from the wrong end);
-and the four Study 2 bugs rewritten on this subject. Three of those four
-are the same code as catalogue mutants (the reversed lag order, the
-recursion state that is not updated and the skipped inverse transform);
-they are counted in both sources, which therefore hold
-\ThirdMutantSources{} distinct mutants. All sources were
-generated, and their fingerprints committed, before any was executed. A
-mutant that returns no forecast on any of 24 fixed inputs is not runnable;
-one whose forecasts agree with the clean pipeline's on all 24, within the
-tolerances of Study 2, is counted as equivalent; the others are evaluated.
+\paragraph{Bugs.} The pipeline has six lags of two series and a seasonal
+lag of 12, standardized inputs and targets, Ridge with penalty 1,
+recursive forecasts and the inverse transform, in \ThirdSubjectLines{}
+lines. Bugs come from three sources: every mutant that Cosmic Ray 8.9.0
+generates with its standard operators; a catalogue of 16 time-series bugs
+written for the study (a lag window off by one or including the target,
+reversed lags, a state that is not updated, a horizon index off by one,
+swapped columns, a scaler reused across histories, an inverse transform
+skipped or applied twice, a seasonal period off by one, training rows
+dropped from the wrong end); and the four bugs of Study 2. Three of those
+four are the same code as catalogue bugs, so the sources hold
+\ThirdMutantSources{} distinct bugs. A mutant that returns no forecast on
+any of 24 screening inputs counts as crashing, and one that agrees with
+the clean pipeline on all 24 as equivalent.
 
-Each evaluated mutant runs in the six conditions of Study 2, with 93
-evaluation cases and 239 clean calibration cases per condition, under
-seven checks: the five of Study 2; the alarm on the distance from the
-answer key, exploratory in Study 2 and declared here; and a paired check,
-a one-sided sign-flip test with 9,999 flips of whether the mutant is
-further from the answer key than the clean pipeline on the same series. A
-deterministic check catches a mutant in a condition when it alarms on at
-least one case, a rule that the run validates by verifying that the check
-never alarms on the clean pipeline there. A calibrated alarm catches a
-mutant when an exact test of its alarm count rejects after Holm's
-adjustment across the mutants of its source in that condition. That test
-is beta-binomial, not binomial: given the calibration sample actually
-drawn, a clean pipeline's alarm probability is not 5\% but
-$\mathrm{Beta}(12,228)$ distributed, and the binomial tail would
-understate the chance of ten alarms in 93 clean cases by half (0.018
-against 0.039). Because the sources differ in size, so do their Holm
-families; the sources are compared on what was caught of each, not pooled.
+\paragraph{Decisions.} A deterministic check catches a bug in a condition
+when it alarms on at least one of 93 series; the run verified that it never
+alarms on the clean pipeline. A calibrated alarm catches a bug when an
+exact beta-binomial test of its count rejects after Holm's correction
+across the bugs of one source. The beta-binomial allows for the
+calibration sample actually drawn: a clean pipeline's alarm rate given
+that sample varies around 5\%, and a binomial test would understate the
+chance of ten alarms in 93 clean cases by half (0.018 against 0.039). The
+paired check is a one-sided sign-flip test with 9,999 flips.
 
-\paragraph{Learners beyond Ridge (RQ7).}
-Three learners replace Ridge in the subject, which then runs without its
-scaling step: histogram gradient boosting on raw lags, a perceptron with
-one hidden layer of 32 units on lags standardized within each window, and
-the same perceptron on raw lags. Both perceptrons draw a new training seed
-at every fit. A shift check is meaningful only for a learner that follows
-a shift, so each learner is first classified on its clean pipeline, on 96
-cases: \emph{exact} if the public shift check passes on every case;
-\emph{in distribution} if a calibrated shift check fails no more often
-than its level allows; \emph{not applicable} otherwise. The calibrated
-check, written for this study, refits the learner 39 times on the
-unshifted history and once on the history plus 10. It fails when at most
-one of the 39 refits lies as far from the first fit as the shifted
-forecast, moved back by 10, does: a rank test at level 0.05, valid on
-every case if shifting the history changes the forecast only as a new
-training seed would. Each learner then receives the four Study 2 bugs, the
-16 catalogue mutants and \ThirdLearnerMutants{} generated mutants taken in
-a seeded order, under the checks that apply to its class. No second
-implementation exists for these learners.
+\paragraph{Other learners.} Three learners replace Ridge, without its
+scaling step: histogram gradient boosting on raw lags, and a perceptron
+with one hidden layer of 32 units on lags standardized within each window
+or on raw lags. Both perceptrons draw a new training seed at every fit.
+Each learner is first classified on its clean pipeline: \emph{exact} if
+the shift check passes on all 96 cases, \emph{in distribution} if a
+calibrated shift check fails no more often than its level allows, and
+\emph{not applicable} otherwise. The calibrated check refits the learner
+39 times on the original history and once on the shifted one, and fails
+when at most one of the 39 refits lies as far from the first fit as the
+shifted forecast does. Each learner then gets \ThirdLearnerMutants{}
+generated bugs, the catalogue and the Study 2 bugs. No second
+implementation exists for them.
 
-\paragraph{Suites and a margin (RQ8, RQ9).}
-The covariance suites of the previous subsection are repeated on 93 new
-suites with $B=239$ and the two questions declared in advance: Fisher's
-combination~\cite{fisher1932statistical} for whether a suite contains any
-failure, Holm's procedure for which condition failed. The check of
-Section~\ref{sec:joint-spread} can only reject. A decision that could also
-declare a spread close enough needs an estimate with an interval. The
-decision tested here takes an unbiased estimate $T$ of the squared
-relative distance
-$D^2=\|\Sigma_X-\Sigma_F\|_F^2/\|\Sigma_F\|_F^2$~\cite{cai2013optimal,chen2010tests},
-a leave-one-out (jackknife) standard error
-$\mathrm{se}$~\cite{efron1981jackknife,arvesen1969jackknifing}, and a
-one-sided test on each side of the squared margin:
-FAIL when $T-1.645\,\mathrm{se}$ exceeds it,
-WITHIN\_TOLERANCE when $T+1.645\,\mathrm{se}$ lies below it, and
-INCONCLUSIVE otherwise. The second is the upper of the two one-sided
-tests of equivalence testing~\cite{schuirmann1987comparison}; the lower
-one is not needed, because a squared distance cannot be negative. A simulation with 381 repetitions per cell
-measures the three verdict rates in the four covariance conditions, for
-margins of 0.25 and 0.4375 (the exact distance of Study 2's spread
-multiplier 0.75), 64 and 256 paths, and true distances from zero to 1.5
-times the margin, with the spread too narrow or too wide. Before the run
-the protocol expected each one-sided verdict in at most about 5\% of
-repetitions at a distance equal to the margin.
+\paragraph{Suites and a margin.} The suites of Study 2 are repeated on
+\ThirdSuites{} new suites with $B=239$, with Fisher's and Holm's rules
+declared in advance for the two questions. The margin verdict uses an
+unbiased estimate $T$ of the squared relative distance between two
+covariances~\cite{cai2013optimal,chen2010tests} and a jackknife standard
+error~\cite{efron1981jackknife,arvesen1969jackknifing}. It says FAIL when
+$T-1.645\,\mathrm{se}$ exceeds the squared margin, WITHIN\_TOLERANCE when
+$T+1.645\,\mathrm{se}$ lies below it, as in equivalence
+testing~\cite{schuirmann1987comparison}, and otherwise can't tell. It ran
+with \ThirdRepetitions{} repetitions per setting.
 
-\paragraph{Predictability estimates and model scorecards (RQ10, RQ11).}
-On 200 series of each of the scorecard's 20 cells, two model-free
-estimates are compared with the exact unavoidable error of the answer
-key: the spectral bound of Feng et al.~\cite{feng2026beyond}, computed as
-their paper defines it from the last 24 observations and the 24 realized
-future values, and weighted permutation entropy~\cite{garland2014model}
-of the 120 observations with word length 3, a measure used for intrinsic
-predictability~\cite{pennekamp2019intrinsic}. The protocol expected the
-bound to be close to the exact value on the stationary rows and off where
-the predictable part is deterministic. Finally, nine models are scored on
-the default grid with 30 series per cell: the last value and the seasonal
-naive forecast; ETS, automatic ARIMA and Theta from
-StatsForecast~\cite{statsforecast2026}; the subject with gradient boosting
-and with the window-standardized perceptron; the pretrained Chronos model
-(small, at a pinned revision)~\cite{ansari2024chronos}; and context
-parroting~\cite{zhang2026context}, a baseline without training that copies
-what followed the most similar earlier stretch of the history.
-Hyperparameters are fixed for every row. Beside each score stands the
-row's attainable mark: the score of the row's own model family fitted to
-each history, which is what a correctly specified model reaches when it
-has to estimate its parameters from 120 observations. No ranking of the
-models is claimed.
+\paragraph{Predictability and model scorecards.} On 200 series of each
+scorecard cell, the spectral bound of Feng et al.~\cite{feng2026beyond} is
+computed as their paper defines it, from the last 24 observations and the
+24 realized future values, and weighted permutation entropy from the 120
+observations with word length 3. The nine models of
+Figure~\ref{fig:models} are the last value; the seasonal naive forecast;
+ETS, automatic ARIMA and Theta from
+StatsForecast~\cite{statsforecast2026}; gradient boosting and the
+window-standardized perceptron on lags; the small pretrained Chronos at a
+fixed revision~\cite{ansari2024chronos}; and context parroting, which
+copies what followed the most similar earlier
+stretch~\cite{zhang2026context}. No setting was tuned.
 
 \begin{table}[!htb]
 \centering\footnotesize
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.56\linewidth}>{\raggedright\arraybackslash}p{0.38\linewidth}@{}}
+\caption{\textbf{What differed from Study 3's published plan.} Details of
+each change are in \code{experiments/README.md}.}
+\label{tab:plan-changes}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.55\linewidth}>{\raggedright\arraybackslash}p{0.39\linewidth}@{}}
 \toprule
-What differed from the plan & What it changes \\
+\head{Change} & \head{Effect} \\
 \midrule
-The parts ran as Parts 3, 5, 4, the model scorecards, 1 and 2, not in
-the listed order. & Nothing: no part reads the output of another. \\[0.3em]
-The first runs of Parts 1 and 2 and of the boosting model's scorecard
-used four threads per process; the runners were fixed, Part 2 was
-restarted, and Part 1 and all eight local scorecards were run again. &
-Nothing: every result file of the reruns is identical to the first, byte
-for byte. \\[0.3em]
-Part 2's runner was given an option to continue a stopped run. &
-Nothing: a run of Part 1 stopped and continued wrote an identical
-record. \\[0.3em]
-Parts 1 and 2 ran from the commit that added the mutant sources and
-their fingerprint, before it was merged. & None for the plan's rule: the
-mutants were committed before any of them ran. \\[0.3em]
-Warning counts were tallied after the runs from records that are not
-kept. & Their table is not covered by a manifest. \\[0.3em]
-The local model scorecards name a later commit than the registered one.
-& Nothing: the package is the same in both. \\[0.3em]
-The pretrained model ran with PyTorch from PyPI, a build that includes
-GPU libraries, instead of the CPU-only build, after one call of its
-wrapper on a hand-made series. & It ran on the CPU with one thread; the
-records list the build. \\[0.3em]
-The plan compares the two calibrated alarms on detection curves; the
-first report of the results compared counts of mutants caught. & The
-curves are drawn (Figure~\ref{fig:detection-curves}), beside the
-counts. \\[0.3em]
-Three analyses were chosen after the results were known: the grouping
-of mutants by function, the reading of the margin decision's interval,
-and a sign test of the two alarms on the mutants' rates. & Each is
-labelled as such where it is reported. \\
+The parts ran in another order (3, 5, 4, the scorecards, 1, 2). & None: no part reads another's output. \\\addlinespace[2.5pt]
+Some first runs used four threads per process; the runners were fixed and those runs repeated. & None: the repeated files are identical, byte for byte. \\\addlinespace[2.5pt]
+Part 2's runner gained an option to continue a stopped run. & None: a run of Part 1 stopped and continued wrote the same record. \\\addlinespace[2.5pt]
+Parts 1 and 2 ran from the commit with the bugs and their fingerprint before it was merged. & None for the rule: the bugs were committed before any ran. \\\addlinespace[2.5pt]
+Warning counts were tallied from records that are not kept. & No manifest covers their table. \\\addlinespace[2.5pt]
+The local scorecards name a later commit than the registered one. & None: the package is the same in both. \\\addlinespace[2.5pt]
+Chronos ran on a PyTorch build with GPU libraries, on the CPU with one thread, after one trial forecast on a hand-made series. & The records list the build. \\\addlinespace[2.5pt]
+The first report compared the alarms by bugs caught, not by the curves that the plan names. & Figure~\ref{fig:detection-curves} now draws the curves. \\\addlinespace[2.5pt]
+Three analyses were chosen after the results: bugs grouped by function, the reading of the margin's interval, and the sign test of the two alarms. & Each is marked as exploratory. \\
 \bottomrule
 \end{tabular}
-\caption{What differed from Study 3's registered plan, in short;
-\code{experiments/README.md} gives the details of each change.}
-\label{tab:plan-changes}
 \end{table}
 
-\section{Results}
-\label{sec:results}
+\section{Full results}
+\label{sec:results-full}
+
+This appendix is generated from the saved records. It gives the counts
+behind every figure, study by study.
 
 % BEGIN GENERATED RESULTS
 \IfFileExists{generated-results.tex}{\input{generated-results.tex}}{%
 \PackageError{timegym}{Missing generated-results.tex}{Run experiments.render_results before compiling.}}
 % END GENERATED RESULTS
-
-\begin{figure}[!t]
-\centering
-% BEGIN VECTOR FIGURE paper-diagnostic-evidence
-\input{figures/paper-diagnostic-evidence.tikz}
-% END VECTOR FIGURE paper-diagnostic-evidence
-\caption{\textbf{Diagnostic blind spots and the limits of repair.}
-Top: alarm counts from four internal lag-Ridge regressions over six
-conditions, \CasesPerCondition{} cases each (\CasesPerRow{} per row).
-Asterisks mark experiment-only checks; the dagger marks the exploratory
-alarm on the distance from the answer key (protocol 2.1). Bottom: the
-paired change in realized MSE when stale recursion is corrected on the
-random walk with drift. Table~\ref{tab:supplement-complete} gives the
-counts per condition.}
-\label{fig:diagnostic-evidence}
-\end{figure}
 
 % BEGIN GENERATED SUPPLEMENT
 \IfFileExists{generated-supplement.tex}{\input{generated-supplement.tex}}{%
@@ -1074,636 +1261,138 @@ counts per condition.}
 \PackageError{timegym}{Missing generated-study3.tex}{Run experiments.render_study3 before compiling.}}
 % END GENERATED STUDY3
 
-\section{Related work and positioning}
-\label{sec:related}
+\section{More related work}
+\label{app:related}
 
-\subsection{The oracle problem}
+\paragraph{Notes to Table~\ref{tab:positioning}.} ``In part'' means the
+following. SynTSBench validates on real data in an appendix and has one
+stock-price simulator. SimpleTimeBench describes the ideal forecast of each
+process without scoring against it, uses the CRPS only on real data, and
+includes geometric Brownian motion and heavy-tailed noise. FinStressTS has
+the true conditional distribution but scores against realized values, and
+judges dependence through the CRPS of a cross-sectional sum. Dwarakanath et
+al.\ test how degenerate inputs are handled. sktime generates unstructured
+noise to exercise the interface. TimeGym scores any number of models but
+ranks none, and uses one real series. The comparison runs both ways:
+FinStressTS covers more financial mechanisms, Dwarakanath et al.\ found
+unknown bugs, and sktime tests refitting, updating and persistence, which
+we do not. Real financial evaluation also needs market constraints and
+transaction costs~\cite{hu2026fintsb}.
 
-Testing a forecasting pipeline is an instance of the test oracle problem.
-Weyuker called a program non-testable when no oracle exists or the oracle
-is too costly to use, and listed the remedies that remain available: a
-partial oracle, tests on simplified data with known results, and known
-properties of the output~\cite{weyuker1982testing}. Davis and Weyuker
-had already proposed the pseudo-oracle, an independently produced implementation of the
-same specification whose outputs are compared with those of the program
-under test, within a tolerance for numerical programs~\cite{davis1981pseudo}.
-Guderlei and Mayer extended metamorphic relations to programs with random
-output by comparing the output distributions of related executions with
-hypothesis tests~\cite{guderlei2007statistical}. The oracle problem is
-surveyed by Barr et al.~\cite{barr2015oracle}, metamorphic testing by
-Segura et al. and Chen et al.~\cite{segura2016survey,chen2018metamorphic},
-and the testing of machine-learning systems by Zhang
-et al.~\cite{zhang2022machine}. Metamorphic relations for machine-learning
-classifiers go back to Xie et al.~\cite{xie2011testing}, and oracle issues
-specific to machine learning are reviewed in~\cite{seca2021review}.
-In these terms the output checks are a partial oracle, the synthetic
-scenarios are simplified data with known results, the shift checks are
-known properties, the second implementation is a pseudo-oracle, and the
-covariance check and the calibrated loss alarm are statistical test
-oracles.
+\paragraph{Oracles.} Weyuker's remedies for programs without an oracle are
+partial oracles, simplified data and known
+properties~\cite{weyuker1982testing}: here the output checks, the synthetic
+series and the shift checks. Relations between the output distributions of
+random programs can be tested as hypotheses~\cite{guderlei2007statistical},
+as our alarms do. Metamorphic relations for machine learning go back to
+classifiers~\cite{xie2011testing}, and the oracle problem in machine
+learning is surveyed in~\cite{zhang2022machine,seca2021review}. Over 4,430
+mutants of linear regression, relations that shift the target caught fewer
+bugs than relations on the inputs~\cite{luu2021testing}, in line with our
+shift checks. In hydrology, even the sign of a learned response can depend
+on the training data~\cite{reichert2024metamorphic}, so a relation must be
+established for a learner before it is used. Shift checks are also
+properties in the sense of property-based
+testing~\cite{claessen2000quickcheck}, whose simplest checks were the most
+effective in a study of 40 Python projects~\cite{ravi2025empirical}.
 
-Pham et al.'s CRADLE detects bugs in deep-learning libraries by comparing
-the outputs of different backends~\cite{pham2019cradle}.
-Comparing nominally identical algorithms across libraries is harder: in a
-differential test of classifiers from four frameworks, configurations
-that are the same in another framework often could not be
-determined~\cite{herbold2023differential}. Tolerance-based
-assertions are common in those libraries' test suites and a recurring
+\paragraph{Second implementations and tolerances.} CRADLE finds bugs by
+comparing the backends of deep-learning
+libraries~\cite{pham2019cradle}. Across libraries it is often unclear which
+settings match~\cite{herbold2023differential}; the same study applied no
+correction for multiple tests and accepted 5\% false positives in each.
+Numerical assertions with tolerances are common in such libraries and a
 source of flaky tests~\cite{nejadgholi2019study,dutta2020detecting}, and
-the bound of such an assertion can be chosen by trading fault detection
-against flakiness~\cite{xia2023balancing}; the
-explicit \code{INCONCLUSIVE} outcome keeps a tolerance choice from being
-reported as a verdict. Shift checks are properties in the sense of
-property-based testing, stated beside the code and checked on generated
-inputs~\cite{claessen2000quickcheck}; here the scenario generators supply
-those inputs.
+their bounds can be tuned~\cite{xia2023balancing}. Correct versions that
+decide on finite-precision comparisons can still
+disagree~\cite{brilliant1989consistent}. Versions written separately fail
+together more often than independence
+predicts~\cite{knight1986experimental,brilliant1990analysis,eckhardt1985theoretical};
+forcing them to differ in method lowers that risk in
+theory~\cite{littlewood1989conceptual}. An analytical solution can expose
+an error that two implementations share~\cite{kanewala2014testing}, which
+is why we use both.
 
-Statistics has a close precedent. Software for Bayesian inference is
-validated by simulating data from known parameters and checking that the
-software's output ranks those parameters
-uniformly~\cite{geweke2004getting,cook2006validation,talts2020validating,modrak2025simulation}.
-Talts et al. replaced the earlier quantile test, which raises false
-alarms on finite, correlated samples, with rank
-statistics~\cite{talts2020validating}.
-TimeGym's answer keys and covariance rank check apply the same idea to
-forecasts: the data come from a known law, so the software's output can be
-compared with what that law implies.
-Tests of sampler code show the same two limits found here: a buggy
-algorithm can still make sensible-looking predictions, and the
-integration test that detects a bug gives no indication of where it
-is~\cite{grosse2014testing}.
+\paragraph{Mutants and real bugs.} In a corpus of 357 real faults, 73\%
+were coupled to common mutants and 17\% to none~\cite{just2014mutants}.
+Hand-seeded faults have been found harder to detect than real
+ones~\cite{andrews2005mutation}. For deep learning, mutation operators
+have been derived from real
+faults~\cite{humbatova2020taxonomy,humbatova2021deepcrime}, and a mutant
+counts as caught only against the variation between training
+runs~\cite{jahangirova2020empirical}. We found no study of the bugs of a
+forecasting library.
 
-A review of testing for scientific software found no empirical study of
-how well pseudo-oracles and analytical solutions detect subtle faults, and
-notes that an analytical solution can expose an error that two
-implementations share~\cite{kanewala2014testing}. The answer keys and the
-second implementation are complementary for that reason.
+\paragraph{Testing samplers and simulations.} Simulation-based
+calibration~\cite{talts2020validating,modrak2025simulation} improved on
+earlier quantile tests, which raise false alarms on correlated samples. A
+buggy sampler can still give sensible predictions, and the test that finds
+the bug does not say where it is~\cite{grosse2014testing}. In numerical
+simulation, a benchmark with a known solution need not be realistic,
+because verification is a mathematical exercise~\cite{roache2002code}. We
+take the same view of our series.
 
-
-\subsection{Controlled tasks, conformance, and metamorphic testing}
-
-SynTSBench connects configurable temporal
-features to model capability, irregularity robustness, and theoretical
-performance boundaries~\cite{tan2025syntsbench}: it derives a theoretical
-optimum for each synthetic task and reports it beside the models' raw
-errors. SimpleTimeBench uses elementary patterns and leading covariates
-to diagnose time-series foundation
-models~\cite{ghoroghchian2026simpletimebench}; it describes the ideal
-forecast for each process and scores models against naive baselines.
-SynForecast, a library of 32 controllable generators released in November
-2026, covers the generator side alone: it reports no optimal forecast for
-its series~\cite{sprangers2026synforecast}.
-
-For the financial scenarios in the catalog
-(Appendix~\ref{app:extended}), the direct prior work is
-FinStressTS~\cite{sun2026finstressts}, a synthetic benchmark published in
-2026 that compares 15 forecasting models on 30 environments built from
-six mechanism families, including conditional volatility, heavy tails,
-regime switching, and jumps. It is prior work for those scenarios only:
-TimeGym dates from 2021~\cite{seca2021timegym}, and the two differ in use
-(Table~\ref{tab:positioning}). Real financial evaluation
-also needs target-specific protocols; FinTSB includes market constraints
-and transaction costs~\cite{hu2026fintsb}.
-
-Dwarakanath et al. specified 19 metamorphic relations for a forecasting
-application, reported eight previously unknown issues, and evaluated
-mutation detection in a reference LSTM~\cite{dwarakanath2019metamorphic}.
-This is the direct methodological predecessor of the shift checks, and it
-includes evidence on actual application defects that our studies of
-placed faults do not provide. TimeGym adds answer keys and separate
-checks for marginal and joint forecasts to that testing workflow; it does
-not introduce forecasting metamorphic testing, and it implements far
-fewer relations.
-Metamorphic tests of machine-learning models in hydrology found that the
-magnitude and even the sign of the response to a modified input can
-depend on the training data~\cite{reichert2024metamorphic}, so a relation
-has to be established for a learner before it is used as a check.
-
-The sktime
-\code{check\_estimator} utility runs tests appropriate to an estimator's
-unified interface~\cite{sktimeConformance}. It exercises that interface
-on unstructured noise series and does not judge what the forecast says.
-TFB standardizes evaluation pipelines to make forecasting comparisons
-more consistent and reproducible~\cite{qiu2024tfb}. TimeGym can sit beside
-these checks: an API can be well formed while an application-specific
-transformation fails a shift check.
-Production checklists for machine-learning systems are written as
-assertions and scored~\cite{breck2017test}; TimeGym supplies
-forecasting-specific assertions for the model evaluation stage of that
-workflow~\cite{amershi2019software}.
-
-\begin{table}[t]
-\centering\small
-\newcommand{\yes}{\checkmark}
-\newcommand{\partly}{(\checkmark)}
-\newcommand{\no}{--}
-\newcommand{\work}[1]{\makebox[1.8em][l]{\rotatebox{55}{#1}}}
-\begin{tabular}{@{}p{0.46\linewidth}cccccc@{}}
-\toprule
- & \work{SynTSBench} & \work{SimpleTimeBench} & \work{FinStressTS} & \work{Dwarakanath et al.} & \work{sktime conformance} & \work{TimeGym} \\
-\midrule
-\multicolumn{7}{@{}l}{\emph{Use}} \\
-Compares a set of trained models & \yes & \yes & \yes & \no & \no & \partly \\
-Tests the software of one pipeline or estimator & \no & \no & \no & \yes & \yes & \yes \\
-\addlinespace
-\multicolumn{7}{@{}l}{\emph{Data}} \\
-Synthetic series with known rules & \yes & \yes & \yes & \no & \partly & \yes \\
-Real series & \partly & \yes & \no & \yes & \no & \partly \\
-Financial mechanisms & \partly & \partly & \yes & \no & \no & \yes \\
-\addlinespace
-\multicolumn{7}{@{}l}{\emph{Scoring}} \\
-Best possible forecast for each case & \yes & \partly & \partly & \no & \no & \yes \\
-Scores stated against that forecast & \no & \no & \no & \no & \no & \yes \\
-Probabilistic forecasts scored & \no & \partly & \yes & \no & \no & \yes \\
-Joint dependence checked & \no & \no & \partly & \no & \no & \yes \\
-\addlinespace
-\multicolumn{7}{@{}l}{\emph{Software checks}} \\
-Output or interface checks & \no & \no & \no & \partly & \yes & \yes \\
-What-if (metamorphic) relations & \no & \no & \no & \yes & \no & \yes \\
-Injected faults & \no & \no & \no & \yes & \no & \yes \\
-Previously unknown bugs reported & \no & \no & \no & \yes & \no & \no \\
-\bottomrule
-\end{tabular}
-\caption{What each work is for and what it can do, as read from each
-paper and, for sktime, from the source of its conformance suite.
-\checkmark: yes; (\checkmark): in part; --: not reported. In part means:
-SynTSBench validates on real datasets in an appendix and has one
-stock-price simulator; SimpleTimeBench describes each process's ideal
-forecast without scoring against it, uses the CRPS only on real datasets,
-and includes geometric Brownian motion and heavy-tailed noise; FinStressTS
-has the true conditional distribution but scores against realized values,
-and judges dependence through the CRPS of the cross-sectional sum;
-Dwarakanath et al. test how degenerate inputs are handled; sktime
-generates unstructured noise to exercise the interface; TimeGym scores
-any number of models on the same scorecard but ranks none, and uses one
-real series.}
-\label{tab:positioning}
-\end{table}
-
-Table~\ref{tab:positioning} compares the works by use and capability, and
-the comparison runs in both directions. FinStressTS covers more financial
-mechanisms than TimeGym's catalog and benchmarks models on them, which
-no study here does; Dwarakanath et al. report previously unknown issues in
-an application, where every fault here was placed by hand or by a tool;
-and the sktime suite covers far more of
-an estimator's interface, including refitting, updating, and persistence,
-than TimeGym's six output checks.
-
-\subsection{Statistical foundations}
-
-Point forecasts must be scored with a loss that matches what they stand
-for: squared error for the mean, absolute error for the median, and the
-pinball loss for a
-quantile~\cite{gneiting2011point,gneiting2011quantiles}. Probabilistic
-forecasts should be as sharp as possible while staying
-calibrated~\cite{gneiting2007probabilistic,gneiting2014probabilistic},
-and proper scoring rules reward both at once~\cite{gneiting2007proper}.
-TimeGym computes the averaged CRPS~\cite{matheson1976scoring}, the energy
-score~\cite{gneiting2008assessing} and the variogram score, which responds
-to errors in dependence~\cite{scheuerer2015variogram}. The CRPS
+\paragraph{Scores.} Forecasts should be as sharp as possible while staying
+calibrated~\cite{gneiting2007probabilistic,gneiting2014probabilistic}, and
+proper scoring rules reward both~\cite{gneiting2007proper}. The CRPS goes
+back to Matheson and Winkler~\cite{matheson1976scoring}. Its
 decomposition~\cite{hersbach2000decomposition}, weighted
-CRPS~\cite{gneiting2011comparing}, multivariate rank
-histograms~\cite{gneiting2008assessing} and conditional coverage
-tests~\cite{christoffersen1998evaluating} are outside its scope.
+versions~\cite{gneiting2011comparing} and conditional coverage
+tests~\cite{christoffersen1998evaluating} are not covered. The
+sMAPE of the 2021 version is itself
+asymmetric~\cite{goodwin1999asymmetry}. Predictability has been measured as
+a ratio of expected losses~\cite{diebold2001measuring}, and the exact
+optimum has been reported for linear Gaussian
+systems~\cite{akram2026transformers}.
 
-Scoring forecasts against the forecast implied by a known generating
-process is standard in simulation studies of forecasting
-methods~\cite{clements1998forecasting}, and generators with controllable
-features exist for evaluating them~\cite{kang2020gratis,gilpin2021chaos}.
-A naive forecast, as in MASE and skill
-scores~\cite{hyndman2006another,murphy1988skill}, removes the scale of a
-series. An estimated floor, such as a spectral bound~\cite{feng2026beyond}
-or permutation entropy~\cite{pennekamp2019intrinsic}, removes
-unpredictability as far as the series reveals it
-(Section~\ref{sec:results-predictability} measures both against the exact
-value), and predictability itself has been measured as a ratio of expected
-losses~\cite{diebold2001measuring}. An exact optimum removes it entirely,
-and has been reported for one model class at a time: the Kalman filter on
-linear-Gaussian systems~\cite{akram2026transformers} and SynTSBench's
-theoretical optimum~\cite{tan2025syntsbench}.
-None of these ingredients is new: the oracle types, metamorphic relations,
-financial stress mechanisms, and proper scores all have the precedents
-cited above. TimeGym states every score of a test suite against the exact
-optimum of each scenario, on stationary and non-stationary series alike,
-and pairs the score with software checks.
+\paragraph{Synthetic and real data.} Generators with controllable features
+include GRATIS~\cite{kang2020gratis}, chaotic
+systems~\cite{gilpin2021chaos} and
+SynForecast, which reports no optimal forecast for its
+series~\cite{sprangers2026synforecast}. Conclusions from synthetic data need not carry over. Methods for
+causal discovery can rank differently on synthetic and on empirical
+data~\cite{gentzel2019case}, a change-point benchmark was built from real
+series for that reason~\cite{vandenburg2020evaluation}, and even
+collections of real series differ from the series people
+have~\cite{spiliotis2020forecasting}. Adding daily cycles to
+SynForecast's training data cut the error of two models on real hourly
+series by 43\% to 63\%~\cite{sprangers2026synforecast}: a missing
+mechanism explained most of the failure at that frequency. Choosing scenarios after seeing
+results can lead to overoptimistic
+studies~\cite{pawel2024pitfalls}, which is why Study 3 was registered.
 
-\section{Discussion}
-\label{sec:discussion}
+\paragraph{Practice.} TFB standardizes evaluation to make model comparisons
+fair~\cite{qiu2024tfb}. Production checklists for machine learning are
+written as assertions~\cite{breck2017test}, and TimeGym supplies some for
+the evaluation stage of that workflow~\cite{amershi2019software}. On real
+series, cross-validation is valid for purely autoregressive models with
+uncorrelated errors~\cite{bergmeir2018note}.
 
-\subsection{What the checks establish}
+\section{Records and versions}
+\label{app:records}
 
-For RQ1, the score falls where a forecast misses something the history
-determines, not where the noise is large (Table~\ref{tab:capability} and
-Figure~\ref{fig:scorecard}). The separation is built into the score by the
-answer key (Equation~\eqref{eq:risk}); these results show that it reads
-as intended on the families tested, not how the score ranks models on
-real series.
+Every result is drawn from saved records, following published
+advice on reporting forecasting
+research~\cite{makridakis2018objectivity}; Figures~\ref{fig:causes}
+to~\ref{fig:horizon} and the paths of Figure~\ref{fig:dependence} are
+computed when they are drawn. Studies 1 and 2 ran with Python
+\StudyPython, NumPy \StudyNumPy, pandas \StudyPandas{} and SciPy
+\StudySciPy, and Study 2 with scikit-learn \StudySklearn. Study 2 took
+\StudySklearnFits{} scikit-learn fits, \StudyNumPySolves{} solves of the
+second implementation, and \StudyCovarianceChecks{} joint-spread checks
+with \StudyCalibrationEnsembles{} calibration sets. Study 3 ran on Linux
+with Python \ThirdPython{} and the same library versions, on one thread
+per process; the StatsForecast models and Chronos had their own
+environments, which the records list.
 
-Study 1 confirms the mechanics (RQ2): every corruption
-was detected, and repaired outputs reproduced the clean control exactly,
-including its false alarms.
-Simple checks are not weak ones: in a mutation study of 40 Python
-projects, property-based tests that look for exceptions, collection
-membership or types were the most effective
-kind~\cite{ravi2025empirical}.
-
-For probabilistic forecasts (RQ3), marginal-preserving permutations isolate a
-blind spot without relying on a noisy difference in marginal quality.
-
-For RQ4 (Figure~\ref{fig:diagnostic-evidence} and
-Table~\ref{tab:supplement-complete}), reversing lags and retaining stale
-state pass both shift checks, as the equivariance each bug preserves
-predicts (Section~\ref{sec:implementation-study}). A weak showing for target shifts
-has precedent: over 4,430 mutants of linear-regression code, relations
-that shift the dependent variable detected fewer faults than relations on
-the inputs~\cite{luu2021testing}. Agreement with a separately
-written second implementation is more discriminating in this corpus, but
-requires a second specification of the intended algorithm.
-Where no second implementation exists,
-the answer key itself can serve as the check: the exploratory answer-key
-alarm caught \AnswerKeySubtleAlarms{} of \SubtleCases{} reversed-lag and
-stale-state cases outside the seasonal condition, where the loss alarm
-caught \LossSubtleAlarms{}. The answer key can also grade a change.
-Paired on the same series, a one-sided sign-flip test of the avoidable
-error, with Holm's correction across the \PairedPairs{} pairs of bug and
-condition, flagged \PairedFlagged{} as worse than the clean pipeline
-(exploratory, protocol 2.2). The three it did not flag are the two
-conditions where reversing the lags leaves the error almost unchanged,
-white noise and opposing trends, and the stale state on the random walk
-with drift, where the faulty branch is closer to the answer key. A team's
-last trusted version can stand in for the clean pipeline: it is a second
-implementation that already exists.
-
-The repair counterexample further separates verification from model
-selection. Correcting the stale-state regression restores the declared
-recursive algorithm, while the random-walk condition with drift favors the faulty
-variant's realized loss. The mechanism is known. Near a unit root,
-least-squares lag coefficients are biased towards mean
-reversion~\cite{kendall1954note,dickey1979distribution}; here the fitted
-own-lag coefficients sum to \OwnLagSumFirst{} and \OwnLagSumSecond{} on
-average. The correct recursion compounds that bias over the horizon,
-while the stale branch repeats its one-step value, close to the naive
-random-walk forecast. The faulty branch is also closer to the answer key
-(clean-minus-faulty avoidable error $+$\ReferenceDeltaMean{}, paired 95\%
-interval \ReferenceDeltaLow{}--\ReferenceDeltaHigh{}; \FaultyCloserCases{}
-of \CasesPerCondition{} cases), so the effect is not future noise.
-Iterated multi-step forecasts are known to suffer when the one-step model
-is biased~\cite{marcellino2006comparison,chevillon2007direct}. A score can therefore reward a specification
-violation, just as a conforming model can forecast poorly.
-
-For RQ5, the covariance results (Tables~\ref{tab:supplement-familywise}
-and~\ref{tab:supplement-covariance}) also show why per-check rejection and
-suite-level false alarms must be reported separately, together with the
-power lost after multiplicity adjustment. Holm answers which condition
-failed. Whether a suite contains any failure is a different question,
-answered by one global test. In an exploratory analysis of the stored
-$p$-values (protocol 2.2), Fisher's combination of the four independent
-$p$-values detected the shrunken spread in \FisherSpreadSuites{} of
-\SuitesPerVariant{} suites, against \HolmSpreadSuites{} for Holm, with
-\FisherCleanSuites{} false alarms in \SuitesPerVariant{} clean suites
-against \HolmCleanSuites{} (for Fisher's combination, 95\% interval
-\FisherCleanLow{}\% to \FisherCleanHigh{}\%, against a nominal
-\SuiteAlphaPercent{}\%).
-Hochberg's procedure and Simes' test detected \HochbergSpreadSuites{} and
-\SimesSpreadSuites{}, with \HochbergCleanSuites{} and \SimesCleanSuites{}
-clean false alarms. Herbold and Tunkel took the opposite position in a
-differential test of machine-learning libraries: they applied no
-correction, because one would depend on the number of tests executed, and
-so accepted a 5\% false-positive rate for each
-test~\cite{herbold2023differential}.
-
-Study 3 put the selection of faults in a tool's hands (RQ6,
-Table~\ref{tab:mutants}). The order of the checks that Study 2 found on
-four hand-placed bugs holds on the \ThirdSilent{} generated mutants that
-ran and changed the forecasts: the output checks caught \ThirdOutputCaught{}, each shift check
-\ThirdShiftCaught{}, the loss alarm \ThirdLossCaught{}, the answer-key
-alarm \ThirdKeyCaught{}, the paired check \ThirdPairedCaught{} and the
-second implementation all \ThirdSecondCaught{}. The answer-key alarm,
-exploratory in Study 2, was declared in advance here. On the comparison
-the plan named, the detection curves of
-Figure~\ref{fig:detection-curves}, it flagged a larger share of each
-source's cases than the loss alarm at every level up to 10\%, while its
-false-alarm rate on the bug-free pipeline stayed close to its level.
-Generic mutants were easier for the shift
-checks than time-series mutants: half of the generated ones were caught
-against \ThirdCatalogueShiftCaught{} and
-\ThirdCatalogueSeriesShiftCaught{} of the \ThirdCatalogueSilent{}
-catalogue mutants. The reason is the one given in
-Section~\ref{sec:implementation-study}. A tool mutates arithmetic
-wherever it stands, including the forecasting loop and the scaling, where
-a wrong operator can break the response to a shift: the shift checks
-caught all \ThirdLoopMutants{} generated mutants of the loop,
-\ThirdScalingShiftCaught{} of the \ThirdScalingMutants{} in the scaling
-and none of the \ThirdLagMutants{} in the lag construction and the scaler
-fit. The catalogue's bugs sit mostly in the lags, which a pipeline that
-refits its scalers builds the same way on the shifted history. A shift
-check is therefore a test of where the forecast is assembled and scaled,
-not of which lags the model sees. Of the \ThirdGenerated{} generated
-mutants, \ThirdCrashing{} raised an exception on every input and
-\ThirdEquivalent{} changed nothing, so every count here is of the other
-\ThirdSilent{}. Not all of these are silent bugs: the output checks
-flagged \ThirdOutputCaught{} of them, one that returned no forecast at all
-and two that failed in four of the six conditions.
-
-For RQ7 the comparisons carried over to other learners and the shift
-checks carried over only to a learner that follows a shift exactly
-(Tables~\ref{tab:shift-classes} and~\ref{tab:learners}). Histogram
-gradient boosting does, and its shift checks behaved as with Ridge. For
-the two perceptrons the public shift check fails on a bug-free pipeline:
-the window-standardized one follows a shift only up to the randomness of
-its training seed, and the raw-lag one does not follow it at all. The
-calibrated check built for the first case kept its level
-(\ThirdCalibratedCleanPercent{}\% of clean cases) and had no power: it
-failed on \ThirdCalibratedMutantPercent{}\% of the mutants' cases too,
-and caught none of the \ThirdBoostingShiftCaught{} generated mutants that
-the exact shift checks caught with gradient boosting. As designed it is
-not worth adding to the package. The same learner weakened the
-paired check, which caught \ThirdWindowPairedCaught{} and
-\ThirdWindowCataloguePairedCaught{} of \ThirdLearnerMutants{} generated
-and catalogue mutants against \ThirdOtherPairedCaught{} and
-\ThirdOtherCataloguePairedCaught{} with either other learner. Every fit
-of that perceptron stopped at its iteration limit. A plausible reading,
-which the study did not test, is that its forecasts vary so much from one
-training run to the next that a bug has to do more damage to stand out.
-In deep learning a mutant is likewise called killed only against the
-variation between training runs~\cite{jahangirova2020empirical}.
-
-For RQ8, the exploratory finding of protocol 2.2 held on new suites with
-the methods declared first (Table~\ref{tab:suite-questions}). Fisher's
-combination flagged \ThirdCleanFisherSuites{} of \ThirdSuites{} clean
-suites and all \ThirdSpreadFisherSuites{} with a reduced spread, where
-Holm's procedure flagged \ThirdSpreadHolmSuites{} and named a given
-condition in \ThirdSpreadHolmLowest{} to \ThirdSpreadHolmHighest{}.
-Counting any unadjusted rejection flagged \ThirdCleanRawSuites{} clean
-suites. A suite therefore needs one global test for ``did anything
-fail?'' and Holm's procedure for ``which one?''.
-
-RQ9 has a negative answer (Table~\ref{tab:margin}). At a distance equal
-to the margin the verdict WITHIN\_TOLERANCE was returned too often in
-\ThirdWithinAbove{} of \ThirdMarginCells{} cells, in up to
-\ThirdWithinHighest{} of \ThirdRepetitions{} repetitions, against the
-protocol's expectation. The decision rejects a spread at close to its
-stated level (FAIL was too frequent in \ThirdFailAbove{} of the
-\ThirdMarginCells{} cells), but it cannot certify one at 64 or 256 paths,
-and it is not added to the package. The joint-spread check of
-Section~\ref{sec:joint-spread} still answers only whether a difference
-was detected.
-
-For RQ10, the spectral bound is a good estimate where its assumptions
-hold and a poor one where they do not
-(Table~\ref{tab:predictability}): its median is \ThirdSpectralLowest{} to
-\ThirdSpectralHighest{} times the exact unavoidable error on the
-stationary rows and about \ThirdSpectralTrend{} times on a low-noise
-trend, where the mean of the future differs from the mean of the history
-and the bound counts that difference as unpredictable. The protocol was
-wrong about the seasonal and level-shift rows, where the bound is close.
-The entropy orders the rows by predictability once scale is removed (rank
-correlation \ThirdEntropyRho{}). Both estimates need only the series
-itself, which is their use on real data; an answer key shows where to
-trust them.
-
-RQ11 is descriptive (Table~\ref{tab:zoo}). The scorecards of
-\ThirdModels{} models locate each model's limit beside what a correctly
-specified model attains, and no check failed for any of them. The table
-ranks nothing: the rows are mechanisms, and a model that scores low on a
-random walk may serve well where no series is one. For the pretrained
-model, the resemblance between each row and its synthetic pretraining
-data, declared before the run, does not order the scores: its lowest is on
-the straight-line trend, a kind of series that data contain
-(Section~\ref{sec:results-zoo}).
-
-\subsection{Limitations}
-
-The fault-study corpus is Gaussian, and in Studies 1 and 2 hand-picked.
-The software catalog also includes composed, financial, and multivariate
-mechanisms; no fault study covers them, and Appendix~\ref{app:extended}
-states their own limits. Known DGP parameters and declared change
-schedules make answer keys more informative than anything available to an
-ordinary fitted forecaster, so a large avoidable error can reflect
-estimation or model limitations. Marginal invariance under coordinate
-permutations is an exact algebraic property; the power of a particular
-joint check remains an empirical question.
-
-\paragraph{Fault selection.}
-In Studies 1 and 2 all faults were chosen by the developer to illustrate
-the implemented checks, which favors detectability, and all repairs were
-specified in advance. Detection rates therefore describe this corpus, not
-the frequency or detectability of naturally occurring faults. Study 3
-removes the choice of faults but not the choice of program: its mutants
-are generated by a tool with standard operators, from one pipeline of
-\ThirdSubjectLines{} lines that the author wrote for the study, and its
-catalogue of time-series mutants was written by the same author after
-Study 2 and reviewed by no one else.
-Mutation analysis rests on the coupling of simple seeded faults to real
-ones~\cite{jia2011analysis}. Generated mutants have been found similar
-in detectability to real faults, whereas hand-seeded faults, seeded to
-resemble real ones, were harder to detect~\cite{andrews2005mutation}; in a
-corpus of 357 real faults, 73\% were coupled to common mutants and 17\% to
-none~\cite{just2014mutants}. The faults of Studies 1 and 2 were instead
-picked to exercise particular checks, a selection that favors detection by
-those checks. Study 3 shows both kinds side by side
-(Table~\ref{tab:mutants}): the generated mutants were easier for the shift
-checks than the catalogue's time-series mutants, and the two alarms caught
-them in a larger share of the conditions.
-Neither kind of corpus says how often the checks catch faults found in
-practice. In deep learning, mutation operators have instead been
-derived from a taxonomy of real
-faults~\cite{humbatova2020taxonomy,humbatova2021deepcrime}, and mutant
-killing is defined statistically because retraining alone moves accuracy~\cite{jahangirova2020empirical}; the calibrated loss alarm
-of Section~\ref{sec:implementation-study} plays the corresponding
-statistical role here. No comparable taxonomy of forecasting-pipeline
-faults informs the present selection: the nearest bug studies are of
-deep-learning frameworks~\cite{tambon2024silent,chen2023toward}, and we
-found none for a forecasting library.
-Studies 2 and 3 move beyond output corruption but do not supply an
-independent corpus of naturally occurring defects. The second implementation verifies
-one intended algorithm; it cannot establish that the algorithm is
-appropriate for every forecasting task. The second implementation was written by the same author, who knew the
-faults. Study 2 placed its bugs in the pipeline only, so it measures
-faults in one version, the easy case for a second implementation. It
-cannot measure faults that both versions share. In an experiment with 27
-separately developed versions of one program, inputs on which more than
-one version failed were substantially more frequent than independence
-would predict~\cite{knight1986experimental,brilliant1990analysis}, and
-Eckhardt and Lee give a probabilistic model of such coincident
-errors~\cite{eckhardt1985theoretical}. In a theoretical model, forcing the
-versions to differ in method lowers that
-risk~\cite{littlewood1989conceptual}; here they differ in how the lag
-columns are built (one sliding window per row against one block of
-columns per lag), in the units of the targets in the solve (standardized
-in the pipeline, original in the second implementation) and in the
-solver (scikit-learn's \code{Ridge} against a NumPy solve of the normal
-equations). Writing one is
-practical for a short regression, rarely for a neural network; Study 3
-has none for its three other learners, and classified those learners on
-clean pipelines only, which does not establish their response to a shift
-on other data. These studies assess detection and
-repair rechecks, not automatic source-code localization or repair
-discovery.
-
-\paragraph{Statistical scope.}
-The covariance rank check (Equation~\eqref{eq:mc}) assumes independent
-reference-law samples; the loss rank check (Equation~\eqref{eq:loss-rank})
-assumes exchangeable clean cases within a condition. The 64 clean Study 1
-cases do not establish precise calibration of the covariance check or a
-family-wise error rate. Two correct implementations need not agree to the last bit, so numerical
-comparisons use tolerances, whose values are engineering choices. Where
-versions make decisions by comparing finite-precision results, the
-consistency of correct versions cannot be guaranteed at
-all~\cite{brilliant1989consistent}. Holm adjustment
-protects only the declared four-check family. Other reported comparisons
-are descriptive, and fresh evaluation seeds do not undo adaptive choice
-of scenarios, mutations, or diagnostics, a known route to overoptimistic
-results in simulation studies~\cite{pawel2024pitfalls}. Study 3 limits
-that route by registration, and its results mark what was not planned: the
-grouping of mutants by function, the reading of the margin decision's
-interval and the sign test of the two alarms were made after the run. Its Holm families hold the mutants of
-one source, check and condition, so a count of mutants caught in at least
-one condition carries no family-wise guarantee across conditions. The
-margin simulation covers proportional changes of the spread only, the
-spectral bound is applied to segments of 24 values, shorter than those of
-its paper, and the scorecards of Study 3 describe nine fixed
-configurations, one of them pretrained on data that resemble some rows.
-
-\subsection{Toward a broader evaluation}
-\label{sec:broader}
-
-AirPassengers supplies one known preprocessing repair at four origins
-from one real series (Table~\ref{tab:real}). It does not establish
-synthetic-to-real transfer. The scenario families were chosen for
-transparent references, not for representativeness; even forecasting
-benchmark collections differ from the distribution of real
-series~\cite{spiliotis2020forecasting}.
-Other fields have found that conclusions from synthetic data need not
-carry over. Evaluations of causal-discovery algorithms on synthetic data
-can rank them differently from evaluations on empirical interventional
-data~\cite{gentzel2019case}, and a change-point benchmark was built from
-annotated real series because simulated data and a few reused real series
-gave too little insight into comparative
-performance~\cite{vandenburg2020evaluation}. In forecasting, adding daily
-cycles to SynForecast's synthetic pretraining corpus cut the zero-shot
-error of two models on real hourly series by 43\% to
-63\%~\cite{sprangers2026synforecast}: the missing mechanism explained most
-of the failure at that frequency. TimeGym ranks no models for that reason.
-Seeds, parameter regions, and compositions
-must be reserved from model development; a synthetic suite can itself be
-overfit. TimeGym can also serve as a training ground: a model can be tuned
-against the scorecard with 20 or 30 instances per cell, so that close
-candidates are told apart (Section~\ref{sec:grades}), or with
-\code{seed=None}, so that every evaluation draws fresh series. The score
-uses the true process, so tuning against it selects for the scenarios'
-mechanisms, not for any one real series. A model tuned this way still needs held-out kinds of series, and
-untouched real data with rolling forecast origins for a separate transfer
-assessment.
-A broader study should prospectively collect faults from independent
-repositories, compare directly with relevant framework tests, and
-evaluate documented repairs on additional real tasks and unseen
-mechanisms.
-
-\section{Conclusion}
-
-TimeGym connects forecast specifications to reproducible evidence. Its
-answer keys separate avoidable error from future noise, and a scorecard
-shows that split for ten kinds of series; output checks and shift checks
-tell different kinds of failure apart. Study 2 shows that
-well-formed outputs and passed shift checks can coexist with algorithmic
-regressions, and that restoring an algorithm need not improve its forecast
-loss. Study 3 repeats the comparison on mutants that a tool generated and
-on other learners: what catches silent bugs is a comparison, with a second
-implementation, with the last trusted version, or with the answer key,
-while output checks and shift checks each see a known and narrow class.
-It also reports what did not work: a shift check for randomly seeded
-learners and a verdict that a joint spread is close enough. The probabilistic experiments make the corresponding distinction between
-marginal quality and joint dependence, including a null-preserving
-negative control and explicit multiplicity handling. Together these
-results support a practical discipline: state the property, reproduce the
-case, inspect the evidence, and verify a proposed repair against both the
-original failure and clean controls.
-
-\section*{Code and data availability}
-
-The implementation and executable studies accompany this manuscript in the
-\href{https://github.com/diogoseca/timegym}{TimeGym repository}; its README
-gives installation, test, and experiment commands. The tutorials, which start from a scorecard quick start, are teaching examples distinct from the three studies.
-
-Studies 1 and 2 ran with Python \StudyPython, NumPy \StudyNumPy, pandas
-\StudyPandas, and SciPy \StudySciPy; Study 2 also used scikit-learn
-\StudySklearn. The retained Study 2 design requires \StudySklearnFits{}
-scikit-learn fits,
-\StudyNumPySolves{} NumPy solves of the second implementation, and \StudyCovarianceChecks{}
-covariance checks containing \StudyCalibrationEnsembles{} calibration
-ensembles. Each study's protocol, raw case records, paired score records,
-source and data fingerprints, and summary tables are saved under
-\code{experiments/results/} and \code{experiments/results-v2/}, and every
-table in Section~\ref{sec:results} is generated from them. An exploratory
-follow-up, chosen on 13 November 2026 after the Study 2 results were known
-(protocol 2.1), is saved separately under
-\code{experiments/results-v2-followup/}. It re-runs only the fits it
-needs (the clean Study 2 calibration cases, the random-walk evaluation
-cases, the Figure~\ref{fig:scorecard} scorecard with 30 instances, and the
-fitted AR(1) on the Study 1 trend), checks each re-run value against the
-frozen records, and supplies the answer-key alarm, the fitted lag
-coefficients of the random-walk condition, the scorecard precision and
-the fitted AR(1) coefficients quoted in the text. A second exploratory
-record (protocol 2.2), chosen on the same date after the follow-up was
-known, is saved under \code{experiments/results-v2-addendum/}; it reads
-only stored Study 2 values and supplies the suite-level tests and the
-paired answer-key check. Study 3's protocol
-(\code{experiments/protocol-v3.json}) was merged before its runs, and its
-records are saved under \code{experiments/results-v3/}: the
-\ThirdMutantSources{} mutant sources, committed before any was executed,
-one folder for each of five parts, and four files for each scored model.
-It ran on Linux with Python \ThirdPython{} and the same versions of those
-libraries, on one numerical thread per process; the three models from StatsForecast and
-the pretrained model ran in their own environments, which the records
-list. \code{experiments/README.md} states what differed from the plan
-(Table~\ref{tab:plan-changes}),
-including a fault in the thread settings that was found and fixed during
-the runs, with reruns that reproduced every affected result exactly, and
-the PyTorch build with which the pretrained model ran.
-Following the
-reporting recommendations for forecasting research, the records give a
-well-defined data-generating process with its seeds, described methods and
-parameterization, software versions, and defined
-measures~\cite{makridakis2018objectivity}. Results correspond to the result
-digests \texttt{cb8b53b50f30c6b6} (Study 1) and \texttt{13b1228e7124b95f}
-(Study 2, which was \texttt{ba9b2e90145ca50d} before two offline record
-migrations that removed duplicate records and renamed fields without
-rerunning the study or changing any measurement); the complete SHA-256 values are recorded
-in the experiment manifests. The digests identify the stored records: a rerun elsewhere can draw different, equally valid sample ensembles and so give other digests, as one of ours did without changing any conclusion.
-
-% The standalone builder renders references.bib into a BibTeX-free inline list.
-\bibliographystyle{plain}
-\bibliography{references}
-
-\appendix
-
-\section{Composed, financial, and joint scenarios}
-\label{app:extended}
-
-Beyond the five core families and the AR(2), the software catalog has
-four further scenario kinds, which no fault study uses. The
-\code{composite} scenario adds a deterministic trend and seasonal cycle to
-fresh Gaussian noise or an accumulated-shock process, optionally with
-compound-Poisson jumps, and can change its parameters at a declared index,
-a change of the generating law~\cite{gama2014drift}. The scorecard draws its trend
-with a seasonal cycle and its sudden level shift from it. The financial
-scenarios are \code{merton\_jump\_diffusion}~\cite{merton1976jumps},
-\code{garch}~\cite{engle1982autoregressive,bollerslev1986garch}, for log
-returns or log prices only, with a constant-conditional-correlation form
-for several targets~\cite{bollerslev1990ccc}, and \code{markov\_switching}, whose
-reference filters the hidden regime from observed
-returns~\cite{hamilton1989regimes}. All four accept several targets under
-declared dependence laws; the financial references give marginal
-quantiles as Monte Carlo estimates with recorded seed. Their limits: with jumps,
-the regime filter is approximate and the covariance rank check returns
-\code{UNSUPPORTED}; the CCC-GARCH cross-covariance is a Monte Carlo
-estimate, held fixed during rank calibration so that its error can affect
-power but not validity; and the joint forms implement shared jump clocks
-and shared hidden chains only, not idiosyncratic jumps, cross-lag or
-dynamic-correlation systems. The package documentation
-(\code{docs/stress-cases.md}) describes them. Their generating equations,
-answer keys and sampler notes are in \code{docs/scenario-equations.md}.
-
+The records are in the repository under \code{experiments/}:
+\code{results/} holds Study 1, \code{results-v2/} Study 2,
+\code{results-v2-followup/} and \code{results-v2-addendum/} its exploratory
+additions, and \code{results-v3/} Study 3. The result digest of Study 1 is
+\texttt{cb8b53b50f30c6b6}. That of Study 2 is \texttt{13b1228e7124b95f}; it was
+\texttt{ba9b2e90145ca50d} before two offline migrations that removed
+duplicates and renamed fields. The digests identify the stored files. A
+rerun on another machine can draw different, equally valid samples and so
+give other digests, as one of ours did without changing any conclusion.
 
 \end{document}

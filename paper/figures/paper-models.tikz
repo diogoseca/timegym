@@ -1,0 +1,552 @@
+% Generated vector scene; SVG and PNG use the same plotted geometry.
+\begingroup
+\definecolor{tg144a91}{HTML}{144a91}
+\definecolor{tg154b91}{HTML}{154b91}
+\definecolor{tg154b92}{HTML}{154b92}
+\definecolor{tg164b92}{HTML}{164b92}
+\definecolor{tg174c92}{HTML}{174c92}
+\definecolor{tg18314b}{HTML}{18314b}
+\definecolor{tg194e93}{HTML}{194e93}
+\definecolor{tg1a4e94}{HTML}{1a4e94}
+\definecolor{tg1a4f94}{HTML}{1a4f94}
+\definecolor{tg1b4f94}{HTML}{1b4f94}
+\definecolor{tg1c5095}{HTML}{1c5095}
+\definecolor{tg1c5195}{HTML}{1c5195}
+\definecolor{tg1d5195}{HTML}{1d5195}
+\definecolor{tg1e5296}{HTML}{1e5296}
+\definecolor{tg205397}{HTML}{205397}
+\definecolor{tg225598}{HTML}{225598}
+\definecolor{tg245698}{HTML}{245698}
+\definecolor{tg245799}{HTML}{245799}
+\definecolor{tg255799}{HTML}{255799}
+\definecolor{tg255899}{HTML}{255899}
+\definecolor{tg27589a}{HTML}{27589a}
+\definecolor{tg28599b}{HTML}{28599b}
+\definecolor{tg2a5b9c}{HTML}{2a5b9c}
+\definecolor{tg2b5c9c}{HTML}{2b5c9c}
+\definecolor{tg2c5d9d}{HTML}{2c5d9d}
+\definecolor{tg2d5e9d}{HTML}{2d5e9d}
+\definecolor{tg2e5e9d}{HTML}{2e5e9d}
+\definecolor{tg30609e}{HTML}{30609e}
+\definecolor{tg32619f}{HTML}{32619f}
+\definecolor{tg3362a0}{HTML}{3362a0}
+\definecolor{tg3563a1}{HTML}{3563a1}
+\definecolor{tg3664a1}{HTML}{3664a1}
+\definecolor{tg3765a2}{HTML}{3765a2}
+\definecolor{tg3f6ba5}{HTML}{3f6ba5}
+\definecolor{tg3f6ba6}{HTML}{3f6ba6}
+\definecolor{tg3f6ca6}{HTML}{3f6ca6}
+\definecolor{tg406ca6}{HTML}{406ca6}
+\definecolor{tg436ea7}{HTML}{436ea7}
+\definecolor{tg4771a9}{HTML}{4771a9}
+\definecolor{tg4973aa}{HTML}{4973aa}
+\definecolor{tg4a74ab}{HTML}{4a74ab}
+\definecolor{tg4b74ab}{HTML}{4b74ab}
+\definecolor{tg4c75ac}{HTML}{4c75ac}
+\definecolor{tg4f77ad}{HTML}{4f77ad}
+\definecolor{tg5079ae}{HTML}{5079ae}
+\definecolor{tg527aae}{HTML}{527aae}
+\definecolor{tg527aaf}{HTML}{527aaf}
+\definecolor{tg537aaf}{HTML}{537aaf}
+\definecolor{tg547baf}{HTML}{547baf}
+\definecolor{tg557cb0}{HTML}{557cb0}
+\definecolor{tg587fb1}{HTML}{587fb1}
+\definecolor{tg5980b2}{HTML}{5980b2}
+\definecolor{tg5a80b2}{HTML}{5a80b2}
+\definecolor{tg5b646c}{HTML}{5b646c}
+\definecolor{tg5c82b3}{HTML}{5c82b3}
+\definecolor{tg5c82b4}{HTML}{5c82b4}
+\definecolor{tg5d82b4}{HTML}{5d82b4}
+\definecolor{tg6085b5}{HTML}{6085b5}
+\definecolor{tg6286b6}{HTML}{6286b6}
+\definecolor{tg6488b7}{HTML}{6488b7}
+\definecolor{tg6b8dba}{HTML}{6b8dba}
+\definecolor{tg6c8ebb}{HTML}{6c8ebb}
+\definecolor{tg6e90bc}{HTML}{6e90bc}
+\definecolor{tg6f91bd}{HTML}{6f91bd}
+\definecolor{tg7092bd}{HTML}{7092bd}
+\definecolor{tg7293be}{HTML}{7293be}
+\definecolor{tg7394be}{HTML}{7394be}
+\definecolor{tg7495bf}{HTML}{7495bf}
+\definecolor{tg7595bf}{HTML}{7595bf}
+\definecolor{tg7596bf}{HTML}{7596bf}
+\definecolor{tg7897c1}{HTML}{7897c1}
+\definecolor{tg7a99c2}{HTML}{7a99c2}
+\definecolor{tg7b9ac2}{HTML}{7b9ac2}
+\definecolor{tg7f9dc4}{HTML}{7f9dc4}
+\definecolor{tg809ec5}{HTML}{809ec5}
+\definecolor{tg819ec5}{HTML}{819ec5}
+\definecolor{tg819fc5}{HTML}{819fc5}
+\definecolor{tg83a0c6}{HTML}{83a0c6}
+\definecolor{tg84a1c6}{HTML}{84a1c6}
+\definecolor{tg85a1c7}{HTML}{85a1c7}
+\definecolor{tg85a2c7}{HTML}{85a2c7}
+\definecolor{tg86a2c7}{HTML}{86a2c7}
+\definecolor{tg86a3c8}{HTML}{86a3c8}
+\definecolor{tg87a3c8}{HTML}{87a3c8}
+\definecolor{tg88a4c8}{HTML}{88a4c8}
+\definecolor{tg89a4c9}{HTML}{89a4c9}
+\definecolor{tg89a5c9}{HTML}{89a5c9}
+\definecolor{tg8aa5c9}{HTML}{8aa5c9}
+\definecolor{tg91abcc}{HTML}{91abcc}
+\definecolor{tg97afcf}{HTML}{97afcf}
+\definecolor{tg9bb2d1}{HTML}{9bb2d1}
+\definecolor{tg9cb3d2}{HTML}{9cb3d2}
+\definecolor{tg9cb4d2}{HTML}{9cb4d2}
+\definecolor{tg9db4d2}{HTML}{9db4d2}
+\definecolor{tg9eb5d3}{HTML}{9eb5d3}
+\definecolor{tga2b8d5}{HTML}{a2b8d5}
+\definecolor{tga7bcd7}{HTML}{a7bcd7}
+\definecolor{tgaabed8}{HTML}{aabed8}
+\definecolor{tgabbfd9}{HTML}{abbfd9}
+\definecolor{tgb3c5dd}{HTML}{b3c5dd}
+\definecolor{tgb4c6dd}{HTML}{b4c6dd}
+\definecolor{tgb8c9df}{HTML}{b8c9df}
+\definecolor{tgb9bfc5}{HTML}{b9bfc5}
+\definecolor{tgbccce1}{HTML}{bccce1}
+\definecolor{tgbecee2}{HTML}{becee2}
+\definecolor{tgdce5f0}{HTML}{dce5f0}
+\definecolor{tgdfe8f2}{HTML}{dfe8f2}
+\definecolor{tge0e8f2}{HTML}{e0e8f2}
+\definecolor{tge1e9f3}{HTML}{e1e9f3}
+\definecolor{tge2e9f3}{HTML}{e2e9f3}
+\definecolor{tge3eaf4}{HTML}{e3eaf4}
+\definecolor{tge4ecf4}{HTML}{e4ecf4}
+\definecolor{tge6edf5}{HTML}{e6edf5}
+\definecolor{tge7eef6}{HTML}{e7eef6}
+\definecolor{tge9eff6}{HTML}{e9eff6}
+\definecolor{tgffffff}{HTML}{ffffff}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1bp,y=-1bp]
+\path[use as bounding box] (0,0) rectangle (448,262);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (159.000,7.100) {Last};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (159.000,14.900) {value};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (193.000,7.100) {Seasonal};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (193.000,14.900) {naive};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (227.000,11.000) {ETS};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (261.000,7.100) {Auto-};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (261.000,14.900) {ARIMA};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (295.000,11.000) {Theta};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (329.000,7.100) {Boosting};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (329.000,14.900) {on lags};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (363.000,7.100) {Perceptr.};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (363.000,14.900) {on lags};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (397.000,7.100) {Context};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (397.000,14.900) {parroting};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (431.000,11.000) {Chronos};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (125.000,7.100) {Attain-};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont\bfseries}] at (125.000,14.900) {able};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.3bp}{8.76bp}\selectfont\bfseries}] at (0.000,37.000) {Pure noise};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,31.500) {low};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,31.500) {99};
+\path[fill=tg85a2c7,draw=none,line width=0.5bp] (142.500,26.500) rectangle (175.500,36.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,31.500) {48};
+\path[fill=tg87a3c8,draw=none,line width=0.5bp] (176.500,26.500) rectangle (209.500,36.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,31.500) {47};
+\path[fill=tg144a91,draw=none,line width=0.5bp] (210.500,26.500) rectangle (243.500,36.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,31.500) {99};
+\path[fill=tg144a91,draw=none,line width=0.5bp] (244.500,26.500) rectangle (277.500,36.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,31.500) {99};
+\path[fill=tg1c5095,draw=none,line width=0.5bp] (278.500,26.500) rectangle (311.500,36.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,31.500) {95};
+\path[fill=tg3f6ca6,draw=none,line width=0.5bp] (312.500,26.500) rectangle (345.500,36.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,31.500) {79};
+\path[fill=tg9eb5d3,draw=none,line width=0.5bp] (346.500,26.500) rectangle (379.500,36.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,31.500) {37};
+\path[fill=tg86a3c8,draw=none,line width=0.5bp] (380.500,26.500) rectangle (413.500,36.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,31.500) {47};
+\path[fill=tg154b92,draw=none,line width=0.5bp] (414.500,26.500) rectangle (447.500,36.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,31.500) {99};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,42.500) {high};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,42.500) {99};
+\path[fill=tg85a2c7,draw=none,line width=0.5bp] (142.500,37.500) rectangle (175.500,47.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,42.500) {48};
+\path[fill=tg87a3c8,draw=none,line width=0.5bp] (176.500,37.500) rectangle (209.500,47.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,42.500) {47};
+\path[fill=tg144a91,draw=none,line width=0.5bp] (210.500,37.500) rectangle (243.500,47.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,42.500) {99};
+\path[fill=tg144a91,draw=none,line width=0.5bp] (244.500,37.500) rectangle (277.500,47.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,42.500) {99};
+\path[fill=tg1c5195,draw=none,line width=0.5bp] (278.500,37.500) rectangle (311.500,47.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,42.500) {95};
+\path[fill=tg3f6ca6,draw=none,line width=0.5bp] (312.500,37.500) rectangle (345.500,47.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,42.500) {79};
+\path[fill=tg7897c1,draw=none,line width=0.5bp] (346.500,37.500) rectangle (379.500,47.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,42.500) {54};
+\path[fill=tg86a3c8,draw=none,line width=0.5bp] (380.500,37.500) rectangle (413.500,47.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,42.500) {47};
+\path[fill=tg154b92,draw=none,line width=0.5bp] (414.500,37.500) rectangle (447.500,47.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,42.500) {99};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.3bp}{8.76bp}\selectfont\bfseries}] at (0.000,60.400) {Fixed level};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,54.900) {low};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,54.900) {99};
+\path[fill=tg85a2c7,draw=none,line width=0.5bp] (142.500,49.900) rectangle (175.500,59.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,54.900) {48};
+\path[fill=tg87a3c8,draw=none,line width=0.5bp] (176.500,49.900) rectangle (209.500,59.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,54.900) {47};
+\path[fill=tg144a91,draw=none,line width=0.5bp] (210.500,49.900) rectangle (243.500,59.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,54.900) {99};
+\path[fill=tg154b91,draw=none,line width=0.5bp] (244.500,49.900) rectangle (277.500,59.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,54.900) {99};
+\path[fill=tg1c5095,draw=none,line width=0.5bp] (278.500,49.900) rectangle (311.500,59.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,54.900) {96};
+\path[fill=tg3f6ca6,draw=none,line width=0.5bp] (312.500,49.900) rectangle (345.500,59.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,54.900) {79};
+\path[fill=tg5c82b4,draw=none,line width=0.5bp] (346.500,49.900) rectangle (379.500,59.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (363.000,54.900) {66};
+\path[fill=tg86a3c8,draw=none,line width=0.5bp] (380.500,49.900) rectangle (413.500,59.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,54.900) {47};
+\path[fill=tg194e93,draw=none,line width=0.5bp] (414.500,49.900) rectangle (447.500,59.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,54.900) {97};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,65.900) {high};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,65.900) {99};
+\path[fill=tg85a2c7,draw=none,line width=0.5bp] (142.500,60.900) rectangle (175.500,70.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,65.900) {48};
+\path[fill=tg87a3c8,draw=none,line width=0.5bp] (176.500,60.900) rectangle (209.500,70.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,65.900) {47};
+\path[fill=tg144a91,draw=none,line width=0.5bp] (210.500,60.900) rectangle (243.500,70.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,65.900) {99};
+\path[fill=tg154b91,draw=none,line width=0.5bp] (244.500,60.900) rectangle (277.500,70.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,65.900) {99};
+\path[fill=tg1c5095,draw=none,line width=0.5bp] (278.500,60.900) rectangle (311.500,70.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,65.900) {96};
+\path[fill=tg3f6ca6,draw=none,line width=0.5bp] (312.500,60.900) rectangle (345.500,70.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,65.900) {79};
+\path[fill=tgbccce1,draw=none,line width=0.5bp] (346.500,60.900) rectangle (379.500,70.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,65.900) {23};
+\path[fill=tg86a3c8,draw=none,line width=0.5bp] (380.500,60.900) rectangle (413.500,70.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,65.900) {47};
+\path[fill=tg1e5296,draw=none,line width=0.5bp] (414.500,60.900) rectangle (447.500,70.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,65.900) {95};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.3bp}{8.76bp}\selectfont\bfseries}] at (0.000,83.800) {Trend};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,78.300) {low};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,78.300) {95};
+\path[fill=tgdce5f0,draw=none,line width=0.5bp] (142.500,73.300) rectangle (175.500,83.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,78.300) {8};
+\path[fill=tge0e8f2,draw=none,line width=0.5bp] (176.500,73.300) rectangle (209.500,83.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,78.300) {6};
+\path[fill=tg144a91,draw=none,line width=0.5bp] (210.500,73.300) rectangle (243.500,83.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,78.300) {96};
+\path[fill=tg1c5095,draw=none,line width=0.5bp] (244.500,73.300) rectangle (277.500,83.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,78.300) {92};
+\path[fill=tg3f6ca6,draw=none,line width=0.5bp] (278.500,73.300) rectangle (311.500,83.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,78.300) {76};
+\path[fill=tge3eaf4,draw=none,line width=0.5bp] (312.500,73.300) rectangle (345.500,83.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (329.000,78.300) {5};
+\path[fill=tgbecee2,draw=none,line width=0.5bp] (346.500,73.300) rectangle (379.500,83.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,78.300) {21};
+\path[fill=tge0e8f2,draw=none,line width=0.5bp] (380.500,73.300) rectangle (413.500,83.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,78.300) {6};
+\path[fill=tgb8c9df,draw=none,line width=0.5bp] (414.500,73.300) rectangle (447.500,83.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (431.000,78.300) {23};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,89.300) {high};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,89.300) {95};
+\path[fill=tga7bcd7,draw=none,line width=0.5bp] (142.500,84.300) rectangle (175.500,94.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,89.300) {31};
+\path[fill=tga2b8d5,draw=none,line width=0.5bp] (176.500,84.300) rectangle (209.500,94.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,89.300) {33};
+\path[fill=tg174c92,draw=none,line width=0.5bp] (210.500,84.300) rectangle (243.500,94.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,89.300) {94};
+\path[fill=tg144a91,draw=none,line width=0.5bp] (244.500,84.300) rectangle (277.500,94.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,89.300) {96};
+\path[fill=tg28599b,draw=none,line width=0.5bp] (278.500,84.300) rectangle (311.500,94.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,89.300) {87};
+\path[fill=tg89a5c9,draw=none,line width=0.5bp] (312.500,84.300) rectangle (345.500,94.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (329.000,89.300) {44};
+\path[fill=tg6b8dba,draw=none,line width=0.5bp] (346.500,84.300) rectangle (379.500,94.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (363.000,89.300) {57};
+\path[fill=tgabbfd9,draw=none,line width=0.5bp] (380.500,84.300) rectangle (413.500,94.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,89.300) {29};
+\path[fill=tg819ec5,draw=none,line width=0.5bp] (414.500,84.300) rectangle (447.500,94.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (431.000,89.300) {48};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.3bp}{8.76bp}\selectfont\bfseries}] at (0.000,107.200) {Seasonal cycle};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,101.700) {low};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,101.700) {98};
+\path[fill=tge7eef6,draw=none,line width=0.5bp] (142.500,96.700) rectangle (175.500,106.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,101.700) {3};
+\path[fill=tg85a2c7,draw=none,line width=0.5bp] (176.500,96.700) rectangle (209.500,106.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,101.700) {47};
+\path[fill=tg255799,draw=none,line width=0.5bp] (210.500,96.700) rectangle (243.500,106.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,101.700) {90};
+\path[fill=tg3362a0,draw=none,line width=0.5bp] (244.500,96.700) rectangle (277.500,106.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,101.700) {84};
+\path[fill=tg2b5c9c,draw=none,line width=0.5bp] (278.500,96.700) rectangle (311.500,106.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,101.700) {87};
+\path[fill=tg5c82b4,draw=none,line width=0.5bp] (312.500,96.700) rectangle (345.500,106.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,101.700) {65};
+\path[fill=tg86a2c7,draw=none,line width=0.5bp] (346.500,96.700) rectangle (379.500,106.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,101.700) {47};
+\path[fill=tg819fc5,draw=none,line width=0.5bp] (380.500,96.700) rectangle (413.500,106.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,101.700) {49};
+\path[fill=tg4a74ab,draw=none,line width=0.5bp] (414.500,96.700) rectangle (447.500,106.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,101.700) {73};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,112.700) {high};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,112.700) {98};
+\path[fill=tgbccce1,draw=none,line width=0.5bp] (142.500,107.700) rectangle (175.500,117.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,112.700) {22};
+\path[fill=tg85a2c7,draw=none,line width=0.5bp] (176.500,107.700) rectangle (209.500,117.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,112.700) {47};
+\path[fill=tg245799,draw=none,line width=0.5bp] (210.500,107.700) rectangle (243.500,117.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,112.700) {90};
+\path[fill=tg3f6ba5,draw=none,line width=0.5bp] (244.500,107.700) rectangle (277.500,117.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,112.700) {78};
+\path[fill=tg2b5c9c,draw=none,line width=0.5bp] (278.500,107.700) rectangle (311.500,117.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,112.700) {87};
+\path[fill=tg4f77ad,draw=none,line width=0.5bp] (312.500,107.700) rectangle (345.500,117.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,112.700) {71};
+\path[fill=tg85a2c7,draw=none,line width=0.5bp] (346.500,107.700) rectangle (379.500,117.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,112.700) {47};
+\path[fill=tg91abcc,draw=none,line width=0.5bp] (380.500,107.700) rectangle (413.500,117.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,112.700) {42};
+\path[fill=tg3f6ba6,draw=none,line width=0.5bp] (414.500,107.700) rectangle (447.500,117.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,112.700) {78};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.3bp}{8.76bp}\selectfont\bfseries}] at (0.000,130.600) {Trend + seasonal};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,125.100) {low};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,125.100) {94};
+\path[fill=tge9eff6,draw=none,line width=0.5bp] (142.500,120.100) rectangle (175.500,130.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,125.100) {2};
+\path[fill=tgdfe8f2,draw=none,line width=0.5bp] (176.500,120.100) rectangle (209.500,130.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,125.100) {6};
+\path[fill=tg27589a,draw=none,line width=0.5bp] (210.500,120.100) rectangle (243.500,130.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,125.100) {86};
+\path[fill=tg32619f,draw=none,line width=0.5bp] (244.500,120.100) rectangle (277.500,130.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,125.100) {81};
+\path[fill=tg255799,draw=none,line width=0.5bp] (278.500,120.100) rectangle (311.500,130.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,125.100) {87};
+\path[fill=tge4ecf4,draw=none,line width=0.5bp] (312.500,120.100) rectangle (345.500,130.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (329.000,125.100) {4};
+\path[fill=tg85a2c7,draw=none,line width=0.5bp] (346.500,120.100) rectangle (379.500,130.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,125.100) {45};
+\path[fill=tge2e9f3,draw=none,line width=0.5bp] (380.500,120.100) rectangle (413.500,130.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,125.100) {5};
+\path[fill=tg9cb3d2,draw=none,line width=0.5bp] (414.500,120.100) rectangle (447.500,130.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (431.000,125.100) {35};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,136.100) {high};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,136.100) {94};
+\path[fill=tgb4c6dd,draw=none,line width=0.5bp] (142.500,131.100) rectangle (175.500,141.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,136.100) {25};
+\path[fill=tg9bb2d1,draw=none,line width=0.5bp] (176.500,131.100) rectangle (209.500,141.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,136.100) {36};
+\path[fill=tg255899,draw=none,line width=0.5bp] (210.500,131.100) rectangle (243.500,141.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,136.100) {86};
+\path[fill=tg4771a9,draw=none,line width=0.5bp] (244.500,131.100) rectangle (277.500,141.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,136.100) {72};
+\path[fill=tg255799,draw=none,line width=0.5bp] (278.500,131.100) rectangle (311.500,141.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,136.100) {86};
+\path[fill=tg9db4d2,draw=none,line width=0.5bp] (312.500,131.100) rectangle (345.500,141.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (329.000,136.100) {35};
+\path[fill=tg7b9ac2,draw=none,line width=0.5bp] (346.500,131.100) rectangle (379.500,141.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,136.100) {50};
+\path[fill=tgb3c5dd,draw=none,line width=0.5bp] (380.500,131.100) rectangle (413.500,141.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,136.100) {26};
+\path[fill=tg5d82b4,draw=none,line width=0.5bp] (414.500,131.100) rectangle (447.500,141.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,136.100) {63};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.3bp}{8.76bp}\selectfont\bfseries}] at (0.000,154.000) {Sudden level shift};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,148.500) {low};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,148.500) {97};
+\path[fill=tg7f9dc4,draw=none,line width=0.5bp] (142.500,143.500) rectangle (175.500,153.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,148.500) {49};
+\path[fill=tg809ec5,draw=none,line width=0.5bp] (176.500,143.500) rectangle (209.500,153.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,148.500) {49};
+\path[fill=tg5079ae,draw=none,line width=0.5bp] (210.500,143.500) rectangle (243.500,153.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,148.500) {70};
+\path[fill=tg537aaf,draw=none,line width=0.5bp] (244.500,143.500) rectangle (277.500,153.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,148.500) {69};
+\path[fill=tgbccce1,draw=none,line width=0.5bp] (278.500,143.500) rectangle (311.500,153.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (295.000,148.500) {22};
+\path[fill=tg1c5095,draw=none,line width=0.5bp] (312.500,143.500) rectangle (345.500,153.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,148.500) {93};
+\path[fill=tge1e9f3,draw=none,line width=0.5bp] (346.500,143.500) rectangle (379.500,153.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,148.500) {6};
+\path[fill=tg83a0c6,draw=none,line width=0.5bp] (380.500,143.500) rectangle (413.500,153.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,148.500) {47};
+\path[fill=tg2e5e9d,draw=none,line width=0.5bp] (414.500,143.500) rectangle (447.500,153.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,148.500) {85};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,159.500) {high};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,159.500) {97};
+\path[fill=tg7f9dc4,draw=none,line width=0.5bp] (142.500,154.500) rectangle (175.500,164.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,159.500) {49};
+\path[fill=tg809ec5,draw=none,line width=0.5bp] (176.500,154.500) rectangle (209.500,164.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,159.500) {49};
+\path[fill=tg245698,draw=none,line width=0.5bp] (210.500,154.500) rectangle (243.500,164.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,159.500) {90};
+\path[fill=tg2b5c9c,draw=none,line width=0.5bp] (244.500,154.500) rectangle (277.500,164.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,159.500) {86};
+\path[fill=tg527aae,draw=none,line width=0.5bp] (278.500,154.500) rectangle (311.500,164.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,159.500) {69};
+\path[fill=tg2e5e9d,draw=none,line width=0.5bp] (312.500,154.500) rectangle (345.500,164.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,159.500) {85};
+\path[fill=tg8aa5c9,draw=none,line width=0.5bp] (346.500,154.500) rectangle (379.500,164.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,159.500) {44};
+\path[fill=tg83a0c6,draw=none,line width=0.5bp] (380.500,154.500) rectangle (413.500,164.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,159.500) {47};
+\path[fill=tg32619f,draw=none,line width=0.5bp] (414.500,154.500) rectangle (447.500,164.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,159.500) {83};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.3bp}{8.76bp}\selectfont\bfseries}] at (0.000,177.400) {Mean reversion};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,171.900) {low};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,171.900) {93};
+\path[fill=tg5c82b3,draw=none,line width=0.5bp] (142.500,166.900) rectangle (175.500,176.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (159.000,171.900) {62};
+\path[fill=tg7595bf,draw=none,line width=0.5bp] (176.500,166.900) rectangle (209.500,176.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,171.900) {51};
+\path[fill=tg557cb0,draw=none,line width=0.5bp] (210.500,166.900) rectangle (243.500,176.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,171.900) {65};
+\path[fill=tg194e93,draw=none,line width=0.5bp] (244.500,166.900) rectangle (277.500,176.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,171.900) {91};
+\path[fill=tg5980b2,draw=none,line width=0.5bp] (278.500,166.900) rectangle (311.500,176.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,171.900) {63};
+\path[fill=tg4b74ab,draw=none,line width=0.5bp] (312.500,166.900) rectangle (345.500,176.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,171.900) {70};
+\path[fill=tg7394be,draw=none,line width=0.5bp] (346.500,166.900) rectangle (379.500,176.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,171.900) {52};
+\path[fill=tg7a99c2,draw=none,line width=0.5bp] (380.500,166.900) rectangle (413.500,176.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,171.900) {50};
+\path[fill=tg164b92,draw=none,line width=0.5bp] (414.500,166.900) rectangle (447.500,176.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,171.900) {92};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,182.900) {high};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,182.900) {96};
+\path[fill=tg7595bf,draw=none,line width=0.5bp] (142.500,177.900) rectangle (175.500,187.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,182.900) {53};
+\path[fill=tg7b9ac2,draw=none,line width=0.5bp] (176.500,177.900) rectangle (209.500,187.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,182.900) {51};
+\path[fill=tg30609e,draw=none,line width=0.5bp] (210.500,177.900) rectangle (243.500,187.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,182.900) {84};
+\path[fill=tg1d5195,draw=none,line width=0.5bp] (244.500,177.900) rectangle (277.500,187.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,182.900) {92};
+\path[fill=tg3563a1,draw=none,line width=0.5bp] (278.500,177.900) rectangle (311.500,187.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,182.900) {81};
+\path[fill=tg4973aa,draw=none,line width=0.5bp] (312.500,177.900) rectangle (345.500,187.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,182.900) {73};
+\path[fill=tg6085b5,draw=none,line width=0.5bp] (346.500,177.900) rectangle (379.500,187.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (363.000,182.900) {62};
+\path[fill=tg7b9ac2,draw=none,line width=0.5bp] (380.500,177.900) rectangle (413.500,187.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,182.900) {51};
+\path[fill=tg144a91,draw=none,line width=0.5bp] (414.500,177.900) rectangle (447.500,187.900);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,182.900) {97};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.3bp}{8.76bp}\selectfont\bfseries}] at (0.000,200.800) {Irregular cycles};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,195.300) {low};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,195.300) {93};
+\path[fill=tg9cb3d2,draw=none,line width=0.5bp] (142.500,190.300) rectangle (175.500,200.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,195.300) {35};
+\path[fill=tga7bcd7,draw=none,line width=0.5bp] (176.500,190.300) rectangle (209.500,200.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,195.300) {30};
+\path[fill=tg9bb2d1,draw=none,line width=0.5bp] (210.500,190.300) rectangle (243.500,200.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (227.000,195.300) {35};
+\path[fill=tg144a91,draw=none,line width=0.5bp] (244.500,190.300) rectangle (277.500,200.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,195.300) {94};
+\path[fill=tg9cb4d2,draw=none,line width=0.5bp] (278.500,190.300) rectangle (311.500,200.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (295.000,195.300) {35};
+\path[fill=tg6c8ebb,draw=none,line width=0.5bp] (312.500,190.300) rectangle (345.500,200.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,195.300) {55};
+\path[fill=tg7596bf,draw=none,line width=0.5bp] (346.500,190.300) rectangle (379.500,200.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,195.300) {51};
+\path[fill=tg6f91bd,draw=none,line width=0.5bp] (380.500,190.300) rectangle (413.500,200.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (397.000,195.300) {54};
+\path[fill=tg436ea7,draw=none,line width=0.5bp] (414.500,190.300) rectangle (447.500,200.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,195.300) {73};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,206.300) {high};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,206.300) {93};
+\path[fill=tg89a4c9,draw=none,line width=0.5bp] (142.500,201.300) rectangle (175.500,211.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (159.000,206.300) {43};
+\path[fill=tg97afcf,draw=none,line width=0.5bp] (176.500,201.300) rectangle (209.500,211.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,206.300) {37};
+\path[fill=tg84a1c6,draw=none,line width=0.5bp] (210.500,201.300) rectangle (243.500,211.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (227.000,206.300) {45};
+\path[fill=tg205397,draw=none,line width=0.5bp] (244.500,201.300) rectangle (277.500,211.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,206.300) {88};
+\path[fill=tg85a1c7,draw=none,line width=0.5bp] (278.500,201.300) rectangle (311.500,211.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (295.000,206.300) {45};
+\path[fill=tg527aaf,draw=none,line width=0.5bp] (312.500,201.300) rectangle (345.500,211.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,206.300) {66};
+\path[fill=tg7092bd,draw=none,line width=0.5bp] (346.500,201.300) rectangle (379.500,211.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,206.300) {54};
+\path[fill=tg7a99c2,draw=none,line width=0.5bp] (380.500,201.300) rectangle (413.500,211.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,206.300) {50};
+\path[fill=tg3664a1,draw=none,line width=0.5bp] (414.500,201.300) rectangle (447.500,211.300);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,206.300) {78};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.3bp}{8.76bp}\selectfont\bfseries}] at (0.000,224.200) {Random walk};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,218.700) {low};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,218.700) {100};
+\path[fill=tg1a4e94,draw=none,line width=0.5bp] (142.500,213.700) rectangle (175.500,223.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (159.000,218.700) {97};
+\path[fill=tg4a74ab,draw=none,line width=0.5bp] (176.500,213.700) rectangle (209.500,223.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (193.000,218.700) {75};
+\path[fill=tg1a4f94,draw=none,line width=0.5bp] (210.500,213.700) rectangle (243.500,223.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,218.700) {97};
+\path[fill=tg245799,draw=none,line width=0.5bp] (244.500,213.700) rectangle (277.500,223.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,218.700) {92};
+\path[fill=tg2a5b9c,draw=none,line width=0.5bp] (278.500,213.700) rectangle (311.500,223.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,218.700) {90};
+\path[fill=tg2e5e9d,draw=none,line width=0.5bp] (312.500,213.700) rectangle (345.500,223.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,218.700) {88};
+\path[fill=tge6edf5,draw=none,line width=0.5bp] (346.500,213.700) rectangle (379.500,223.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,218.700) {4};
+\path[fill=tg6e90bc,draw=none,line width=0.5bp] (380.500,213.700) rectangle (413.500,223.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (397.000,218.700) {58};
+\path[fill=tg2b5c9c,draw=none,line width=0.5bp] (414.500,213.700) rectangle (447.500,223.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,218.700) {89};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,229.700) {high};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,229.700) {99};
+\path[fill=tg547baf,draw=none,line width=0.5bp] (142.500,224.700) rectangle (175.500,234.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (159.000,229.700) {70};
+\path[fill=tg6085b5,draw=none,line width=0.5bp] (176.500,224.700) rectangle (209.500,234.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (193.000,229.700) {64};
+\path[fill=tg245799,draw=none,line width=0.5bp] (210.500,224.700) rectangle (243.500,234.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,229.700) {91};
+\path[fill=tg2c5d9d,draw=none,line width=0.5bp] (244.500,224.700) rectangle (277.500,234.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,229.700) {88};
+\path[fill=tg255799,draw=none,line width=0.5bp] (278.500,224.700) rectangle (311.500,234.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,229.700) {91};
+\path[fill=tg406ca6,draw=none,line width=0.5bp] (312.500,224.700) rectangle (345.500,234.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,229.700) {79};
+\path[fill=tg97afcf,draw=none,line width=0.5bp] (346.500,224.700) rectangle (379.500,234.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,229.700) {40};
+\path[fill=tg7293be,draw=none,line width=0.5bp] (380.500,224.700) rectangle (413.500,234.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,229.700) {56};
+\path[fill=tg2d5e9d,draw=none,line width=0.5bp] (414.500,224.700) rectangle (447.500,234.700);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,229.700) {87};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.3bp}{8.76bp}\selectfont\bfseries}] at (0.000,247.600) {Random walk + drift};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,242.100) {low};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,242.100) {87};
+\path[fill=tg587fb1,draw=none,line width=0.5bp] (142.500,237.100) rectangle (175.500,247.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (159.000,242.100) {60};
+\path[fill=tg819fc5,draw=none,line width=0.5bp] (176.500,237.100) rectangle (209.500,247.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,242.100) {44};
+\path[fill=tg3765a2,draw=none,line width=0.5bp] (210.500,237.100) rectangle (243.500,247.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,242.100) {73};
+\path[fill=tg205397,draw=none,line width=0.5bp] (244.500,237.100) rectangle (277.500,247.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,242.100) {83};
+\path[fill=tg1a4f94,draw=none,line width=0.5bp] (278.500,237.100) rectangle (311.500,247.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,242.100) {85};
+\path[fill=tg83a0c6,draw=none,line width=0.5bp] (312.500,237.100) rectangle (345.500,247.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (329.000,242.100) {43};
+\path[fill=tgaabed8,draw=none,line width=0.5bp] (346.500,237.100) rectangle (379.500,247.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (363.000,242.100) {27};
+\path[fill=tg89a4c9,draw=none,line width=0.5bp] (380.500,237.100) rectangle (413.500,247.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,242.100) {41};
+\path[fill=tg5a80b2,draw=none,line width=0.5bp] (414.500,237.100) rectangle (447.500,247.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,242.100) {59};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.5bp}{7.8bp}\selectfont}] at (111.000,253.100) {high};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (125.000,253.100) {90};
+\path[fill=tg6488b7,draw=none,line width=0.5bp] (142.500,248.100) rectangle (175.500,258.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (159.000,253.100) {57};
+\path[fill=tg7495bf,draw=none,line width=0.5bp] (176.500,248.100) rectangle (209.500,258.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (193.000,253.100) {50};
+\path[fill=tg32619f,draw=none,line width=0.5bp] (210.500,248.100) rectangle (243.500,258.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (227.000,253.100) {78};
+\path[fill=tg225598,draw=none,line width=0.5bp] (244.500,248.100) rectangle (277.500,258.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (261.000,253.100) {85};
+\path[fill=tg1b4f94,draw=none,line width=0.5bp] (278.500,248.100) rectangle (311.500,258.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (295.000,253.100) {87};
+\path[fill=tg6286b6,draw=none,line width=0.5bp] (312.500,248.100) rectangle (345.500,258.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (329.000,253.100) {58};
+\path[fill=tg587fb1,draw=none,line width=0.5bp] (346.500,248.100) rectangle (379.500,258.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (363.000,253.100) {62};
+\path[fill=tg88a4c8,draw=none,line width=0.5bp] (380.500,248.100) rectangle (413.500,258.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont}] at (397.000,253.100) {42};
+\path[fill=tg4c75ac,draw=none,line width=0.5bp] (414.500,248.100) rectangle (447.500,258.100);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tgffffff,font={\sffamily\fontsize{7.2bp}{8.64bp}\selectfont\bfseries}] at (431.000,253.100) {67};
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (0.000,23.500) -- (448.000,23.500);
+\end{tikzpicture}%
+}
+\endgroup

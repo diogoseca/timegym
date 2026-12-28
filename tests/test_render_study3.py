@@ -44,12 +44,12 @@ def test_the_manuscript_uses_exactly_the_macros_that_are_generated(summary):
         assert committed.count(rf"\newcommand{{\{name}}}{{{value}}}") == 1
 
 
-def test_the_numbers_the_abstract_quotes(summary):
+def test_the_counts_the_manuscript_quotes(summary):
     macros = render.study3_macros(summary)
     quoted = {"ThirdSilent": 44, "ThirdSecondCaught": 44, "ThirdPairedCaught": 43, "ThirdKeyCaught": 40,
               "ThirdLossCaught": 37, "ThirdShiftCaught": 22, "ThirdOutputCaught": 3, "ThirdGenerated": 119,
               "ThirdCrashing": 55, "ThirdEquivalent": 20, "ThirdCatalogueSilent": 15, "ThirdMutantSources": 136,
-              "ThirdModels": 9, "ThirdMarginCells": 32, "ThirdWithinAbove": 16, "ThirdFailAbove": 1}
+              "ThirdMarginCells": 32, "ThirdWithinAbove": 16, "ThirdSignMore": 28, "ThirdSignTies": 15}
     assert {name: macros[name] for name in quoted} == quoted
 
 
@@ -58,12 +58,16 @@ def test_the_abstract_words_match_the_mutant_counts(summary):
     changed = macros["ThirdSilent"]
     abstract = (ROOT / "paper/main.tex").read_text(encoding="utf-8").split(r"\end{abstract}")[0]
     words = " ".join(abstract.split())
-    assert ("implementation caught all and a paired comparison with the bug-free pipeline nearly all, because "
-            "both compare with a trusted version of the pipeline. Without one, alarms") in words
+    assert "Comparing with a trusted version of the pipeline caught all or nearly all." in words
     assert macros["ThirdSecondCaught"] == changed and macros["ThirdPairedCaught"] >= 0.95 * changed
-    assert "realized error caught most, each shift check half, and the output checks few" in words
-    assert min(macros["ThirdKeyCaught"], macros["ThirdLossCaught"]) >= 0.8 * changed
+    assert "checks of dates and shapes caught few, and checks that shift the history caught half." in words
     assert 2 * macros["ThirdShiftCaught"] == changed and macros["ThirdOutputCaught"] <= 0.1 * changed
+    assert ("An alarm on the distance from the answer key caught most, and flagged more cases than the same alarm "
+            "on ordinary forecast error, at a similar rate of false alarms.") in words
+    assert macros["ThirdKeyCaught"] >= 0.8 * changed
+    assert macros["ThirdCurveKeyGenerated"] > macros["ThirdCurveErrorGenerated"]
+    assert abs(float(macros["ThirdCurveKeyClean"]) - float(macros["ThirdCurveErrorClean"])) < 1
+    assert "Scorecards of nine forecasting models" in words and macros["ThirdZooCells"] == 9 * 20
 
 
 def test_every_statement_is_checked_against_the_records(summary):

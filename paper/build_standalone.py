@@ -135,8 +135,7 @@ def release_stamp(citation_path: Path) -> str:
     if not re.fullmatch(r"\d+\.\d+\.\d+", fields["version"]):
         raise ValueError("Invalid CITATION.cff version")
     released = date.fromisoformat(fields["date-released"])
-    return (rf"\date{{{released.isoformat()}\\\small TimeGym {fields['version']}"
-            r"; working manuscript: reproducible controlled studies}")
+    return rf"\date{{{released.isoformat()}\\\small TimeGym {fields['version']}}}"
 
 
 def build(*, paper_dir: Path = PAPER_DIR) -> str:

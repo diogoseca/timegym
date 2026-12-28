@@ -24,16 +24,31 @@ Study 1 exports one scientific figure in both PNG and vector PDF under `figures/
 
 - `capability-curves`: mean-reference MSE across three innovation scales, five scenario families, and three unmodified models. Curves are descriptive means over 16 cases; panel scales differ. `capability-summary.csv` includes the means and seed-level intervals, and for each row the unavoidable error and the 0 to 100 score that the manuscript's capability table prints at the lowest and highest scale.
 
-The manuscript embeds three vector figures, designed at print width:
+The manuscript embeds thirteen vector figures, designed at print width. `FIGURES` in
+`render_figures.py` lists them in order with the module that builds each one and the files it reads:
 
-1. [Scorecard (SVG)](figures/paper-scorecard.svg): the package scorecard of the quick start's Ridge pipeline (`Pipeline(window_length=24)` with `StandardScaler` and `Ridge(alpha=1.0)`), redrawn in print style. It uses the scorecard defaults: ten kinds of series by two noise levels (sd 0.5 and 2), 10 instances per cell, seed 0. Each row gives the package's sentences on what can and cannot be predicted, one panel per noise level with the cell's score and verdict and the series of instance 1 (gray observation dots, black answer key, blue forecast crosses, dashed forecast origin), and the mistakes the package names. Every number and label is read from the `Scorecard` object.
-2. [Marginal versus joint dependence (SVG)](figures/paper-dependence.svg): the first predefined Study 1 case, identical empirical marginals, different joint sample clouds.
-3. [Diagnostic evidence (SVG)](figures/paper-diagnostic-evidence.svg): the implementation ablation with clean controls, including the exploratory answer-key alarm of the Study 2 follow-up (marked with a dagger), and the random-walk-with-drift counterexample where correcting an algorithm worsens forecast loss.
+1. [One error, three causes](figures/paper-causes.svg): the same expected squared error from bad luck, a wrong model and a bug.
+2. [Scorecard](figures/paper-scorecard.svg): the package scorecard of the quick start's Ridge pipeline (`Pipeline(window_length=24)` with `StandardScaler` and `Ridge(alpha=1.0)`), redrawn in print style with the scorecard defaults. Every number and label is read from the `Scorecard` object.
+3. [How far ahead can anyone see?](figures/paper-horizon.svg): the exact answer key, its 90% band and the unavoidable error by step ahead.
+4. [Four bugs](figures/paper-bugs.svg): the saved forecasts of one Study 2 case under each planted bug.
+5. [What each check sees](figures/paper-check-matrix.svg): the share of cases each check flags in Studies 1 and 2, with the clean controls and the exploratory answer-key alarm.
+6. [Generated bugs](figures/paper-mutants.svg): which check caught which bug in Study 3.
+7. [Detection curves](figures/paper-detection-curves.svg): the two alarms at every level up to 10%.
+8. [The broken loop wins](figures/paper-repair.svg): the random walk with drift, where correcting the algorithm raises the error.
+9. [Sampled futures](figures/paper-dependence.svg): paths before and after each step is shuffled, and how three scores respond.
+10. [Three other learners](figures/paper-learners.svg): the shift response of each clean pipeline and the bugs caught.
+11. [Many checks](figures/paper-measurement.svg): suites flagged by three rules, and the errors of the margin verdict.
+12. [Nine models](figures/paper-models.svg): every score of the model scorecards.
+13. [Spectral bound](figures/paper-bound.svg): the bound divided by the exact unavoidable error.
+
+The palette (`figure_common.py`) stays apart under simulated protanopia, deuteranopia and
+tritanopia. No figure relies on color alone: every series also has its own marker, line style,
+texture or printed label. Keep both properties when you add a figure.
 
 `render_figures.py` generates editable SVGs, PNG previews, and self-contained
-TikZ scenes from shared plotted coordinates; TikZ type is set by the document. It regenerates the
-scorecard and the first dependence case; aggregate results are read from
-the existing studies and checked against their raw records. It does not change
+TikZ scenes from shared plotted coordinates; TikZ type is set by the document. It computes the
+illustrations (figures 1 to 3 and the paths of figure 9) as it draws them; study results are read from
+the saved records and checked against their raw cases or manifests. It does not change
 either study protocol or numerical results. The
 [figure provenance record](figures/paper-figure-provenance.json) records the
 inputs, seeds, plotted values, settings, and file fingerprints; each figure's
@@ -44,9 +59,7 @@ example `--only paper-scorecard`). It replaces those figures' entries in the
 existing provenance record and leaves the other entries and the top-level
 `inputs_sha256` unchanged. The partial render exists because not every figure
 reproduces byte for byte on every platform: Matplotlib PNG bytes differ between
-operating systems even when the SVG and TikZ are identical, and the dependence
-figure re-creates a Study 1 case and compares it with the records made on the
-recording machine. A partial render updates one figure without rewriting the
+operating systems even when the SVG and TikZ are identical. A partial render updates one figure without rewriting the
 others.
 
 `main.tex` inputs these scenes; `build_standalone.py` regenerates

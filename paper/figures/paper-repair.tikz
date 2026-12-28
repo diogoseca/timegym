@@ -1,0 +1,161 @@
+% Generated vector scene; SVG and PNG use the same plotted geometry.
+\begingroup
+\definecolor{tg18314b}{HTML}{18314b}
+\definecolor{tg1f66c1}{HTML}{1f66c1}
+\definecolor{tg5b646c}{HTML}{5b646c}
+\definecolor{tg808080}{HTML}{808080}
+\definecolor{tgb9bfc5}{HTML}{b9bfc5}
+\definecolor{tgd4580f}{HTML}{d4580f}
+\definecolor{tge4e7ea}{HTML}{e4e7ea}
+\definecolor{tgffffff}{HTML}{ffffff}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1bp,y=-1bp]
+\path[use as bounding box] (0,0) rectangle (448,176);
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{8.4bp}{10.08bp}\selectfont\bfseries}] at (0.000,7.000) {Error grows only when the loop works};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.6bp}{7.92bp}\selectfont}] at (0.000,19.000) {avoidable error at each step ahead, mean of 64 cases};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (22.000,138.000) -- (200.000,138.000);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (18.000,138.000) {0};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (22.000,113.000) -- (200.000,113.000);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (18.000,113.000) {0.25};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (22.000,88.000) -- (200.000,88.000);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (18.000,88.000) {0.5};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (22.000,63.000) -- (200.000,63.000);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (18.000,63.000) {0.75};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (22.000,38.000) -- (200.000,38.000);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (18.000,38.000) {1};
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (29.026,138.000) -- (29.026,140.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (29.026,146.000) {1};
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (52.447,138.000) -- (52.447,140.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (52.447,146.000) {2};
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (75.868,138.000) -- (75.868,140.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (75.868,146.000) {3};
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (99.289,138.000) -- (99.289,140.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (99.289,146.000) {4};
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (122.711,138.000) -- (122.711,140.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (122.711,146.000) {5};
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (146.132,138.000) -- (146.132,140.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (146.132,146.000) {6};
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (169.553,138.000) -- (169.553,140.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (169.553,146.000) {7};
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (192.974,138.000) -- (192.974,140.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (192.974,146.000) {8};
+\draw[color=tgb9bfc5,line width=0.7bp,line cap=round,line join=round] (22.000,138.000) -- (200.000,138.000);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{7bp}{8.4bp}\selectfont}] at (111.000,156.500) {steps ahead};
+\draw[color=tg1f66c1,line width=1.4bp,line cap=round,line join=round] (29.026,130.251) -- (52.447,122.381) -- (75.868,112.576) -- (99.289,101.121) -- (122.711,88.290) -- (146.132,73.850) -- (169.553,59.227) -- (192.974,43.171);
+\path[fill=tg1f66c1,draw=tg1f66c1,line width=0.9bp,line join=round] (31.426,130.251) -- (31.345,130.872) -- (31.105,131.451) -- (30.723,131.948) -- (30.226,132.329) -- (29.647,132.569) -- (29.026,132.651) -- (28.405,132.569) -- (27.826,132.329) -- (27.329,131.948) -- (26.948,131.451) -- (26.708,130.872) -- (26.626,130.251) -- (26.708,129.629) -- (26.948,129.051) -- (27.329,128.554) -- (27.826,128.172) -- (28.405,127.932) -- (29.026,127.851) -- (29.647,127.932) -- (30.226,128.172) -- (30.723,128.554) -- (31.105,129.051) -- (31.345,129.629) -- cycle;
+\path[fill=tg1f66c1,draw=tg1f66c1,line width=0.9bp,line join=round] (54.847,122.381) -- (54.766,123.003) -- (54.526,123.581) -- (54.144,124.078) -- (53.647,124.460) -- (53.069,124.700) -- (52.447,124.781) -- (51.826,124.700) -- (51.247,124.460) -- (50.750,124.078) -- (50.369,123.581) -- (50.129,123.003) -- (50.047,122.381) -- (50.129,121.760) -- (50.369,121.181) -- (50.750,120.684) -- (51.247,120.303) -- (51.826,120.063) -- (52.447,119.981) -- (53.069,120.063) -- (53.647,120.303) -- (54.144,120.684) -- (54.526,121.181) -- (54.766,121.760) -- cycle;
+\path[fill=tg1f66c1,draw=tg1f66c1,line width=0.9bp,line join=round] (78.268,112.576) -- (78.187,113.197) -- (77.947,113.776) -- (77.565,114.273) -- (77.068,114.654) -- (76.490,114.894) -- (75.868,114.976) -- (75.247,114.894) -- (74.668,114.654) -- (74.171,114.273) -- (73.790,113.776) -- (73.550,113.197) -- (73.468,112.576) -- (73.550,111.955) -- (73.790,111.376) -- (74.171,110.879) -- (74.668,110.498) -- (75.247,110.258) -- (75.868,110.176) -- (76.490,110.258) -- (77.068,110.498) -- (77.565,110.879) -- (77.947,111.376) -- (78.187,111.955) -- cycle;
+\path[fill=tg1f66c1,draw=tg1f66c1,line width=0.9bp,line join=round] (101.689,101.121) -- (101.608,101.742) -- (101.368,102.321) -- (100.987,102.818) -- (100.489,103.199) -- (99.911,103.439) -- (99.289,103.521) -- (98.668,103.439) -- (98.089,103.199) -- (97.592,102.818) -- (97.211,102.321) -- (96.971,101.742) -- (96.889,101.121) -- (96.971,100.500) -- (97.211,99.921) -- (97.592,99.424) -- (98.089,99.043) -- (98.668,98.803) -- (99.289,98.721) -- (99.911,98.803) -- (100.489,99.043) -- (100.987,99.424) -- (101.368,99.921) -- (101.608,100.500) -- cycle;
+\path[fill=tg1f66c1,draw=tg1f66c1,line width=0.9bp,line join=round] (125.111,88.290) -- (125.029,88.911) -- (124.789,89.490) -- (124.408,89.987) -- (123.911,90.369) -- (123.332,90.608) -- (122.711,90.690) -- (122.089,90.608) -- (121.511,90.369) -- (121.013,89.987) -- (120.632,89.490) -- (120.392,88.911) -- (120.311,88.290) -- (120.392,87.669) -- (120.632,87.090) -- (121.013,86.593) -- (121.511,86.212) -- (122.089,85.972) -- (122.711,85.890) -- (123.332,85.972) -- (123.911,86.212) -- (124.408,86.593) -- (124.789,87.090) -- (125.029,87.669) -- cycle;
+\path[fill=tg1f66c1,draw=tg1f66c1,line width=0.9bp,line join=round] (148.532,73.850) -- (148.450,74.471) -- (148.210,75.050) -- (147.829,75.547) -- (147.332,75.928) -- (146.753,76.168) -- (146.132,76.250) -- (145.510,76.168) -- (144.932,75.928) -- (144.435,75.547) -- (144.053,75.050) -- (143.813,74.471) -- (143.732,73.850) -- (143.813,73.229) -- (144.053,72.650) -- (144.435,72.153) -- (144.932,71.771) -- (145.510,71.532) -- (146.132,71.450) -- (146.753,71.532) -- (147.332,71.771) -- (147.829,72.153) -- (148.210,72.650) -- (148.450,73.229) -- cycle;
+\path[fill=tg1f66c1,draw=tg1f66c1,line width=0.9bp,line join=round] (171.953,59.227) -- (171.871,59.848) -- (171.631,60.427) -- (171.250,60.924) -- (170.753,61.305) -- (170.174,61.545) -- (169.553,61.627) -- (168.931,61.545) -- (168.353,61.305) -- (167.856,60.924) -- (167.474,60.427) -- (167.234,59.848) -- (167.153,59.227) -- (167.234,58.605) -- (167.474,58.027) -- (167.856,57.530) -- (168.353,57.148) -- (168.931,56.908) -- (169.553,56.827) -- (170.174,56.908) -- (170.753,57.148) -- (171.250,57.530) -- (171.631,58.027) -- (171.871,58.605) -- cycle;
+\path[fill=tg1f66c1,draw=tg1f66c1,line width=0.9bp,line join=round] (195.374,43.171) -- (195.292,43.793) -- (195.052,44.371) -- (194.671,44.868) -- (194.174,45.250) -- (193.595,45.490) -- (192.974,45.571) -- (192.353,45.490) -- (191.774,45.250) -- (191.277,44.868) -- (190.895,44.371) -- (190.655,43.793) -- (190.574,43.171) -- (190.655,42.550) -- (190.895,41.971) -- (191.277,41.474) -- (191.774,41.093) -- (192.353,40.853) -- (192.974,40.771) -- (193.595,40.853) -- (194.174,41.093) -- (194.671,41.474) -- (195.052,41.971) -- (195.292,42.550) -- cycle;
+\draw[color=tgd4580f,line width=1.4bp,line cap=round,line join=round,dash pattern=on 3.2bp off 2.2bp] (29.026,130.251) -- (52.447,129.947) -- (75.868,129.303) -- (99.289,128.319) -- (122.711,126.994) -- (146.132,125.330) -- (169.553,123.326) -- (192.974,120.982);
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.9bp,line join=round] (26.914,128.139) -- (31.138,128.139) -- (31.138,132.363) -- (26.914,132.363) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.9bp,line join=round] (50.335,127.835) -- (54.559,127.835) -- (54.559,132.059) -- (50.335,132.059) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.9bp,line join=round] (73.756,127.191) -- (77.980,127.191) -- (77.980,131.415) -- (73.756,131.415) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.9bp,line join=round] (97.177,126.207) -- (101.401,126.207) -- (101.401,130.431) -- (97.177,130.431) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.9bp,line join=round] (120.599,124.882) -- (124.823,124.882) -- (124.823,129.106) -- (120.599,129.106) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.9bp,line join=round] (144.020,123.218) -- (148.244,123.218) -- (148.244,127.442) -- (144.020,127.442) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.9bp,line join=round] (167.441,121.214) -- (171.665,121.214) -- (171.665,125.438) -- (167.441,125.438) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.9bp,line join=round] (190.862,118.870) -- (195.086,118.870) -- (195.086,123.094) -- (190.862,123.094) -- cycle;
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.4bp}{8.88bp}\selectfont\bfseries}] at (150.816,45.000) {correct code};
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7.4bp}{8.88bp}\selectfont\bfseries}] at (197.658,111.000) {with the bug};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{8.4bp}{10.08bp}\selectfont\bfseries}] at (244.000,7.000) {The buggy code is closer in 53 of 64 cases};
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.6bp}{7.92bp}\selectfont}] at (244.000,19.000) {avoidable error of each case, log scale};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (272.000,138.000) -- (440.000,138.000);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (268.000,138.000) {0.01};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (272.000,103.333) -- (440.000,103.333);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (268.000,103.333) {0.1};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (272.000,68.667) -- (440.000,68.667);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (268.000,68.667) {1};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (272.000,34.000) -- (440.000,34.000);
+\node[anchor=east,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (268.000,34.000) {10};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (272.000,34.000) -- (272.000,138.000);
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (272.000,138.000) -- (272.000,140.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (272.000,146.000) {0.01};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (328.000,34.000) -- (328.000,138.000);
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (328.000,138.000) -- (328.000,140.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (328.000,146.000) {0.1};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (384.000,34.000) -- (384.000,138.000);
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (384.000,138.000) -- (384.000,140.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (384.000,146.000) {1};
+\draw[color=tge4e7ea,line width=0.5bp,line cap=round,line join=round] (440.000,34.000) -- (440.000,138.000);
+\draw[color=tgb9bfc5,line width=0.6bp,line cap=round,line join=round] (440.000,138.000) -- (440.000,140.500);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{6.8bp}{8.16bp}\selectfont}] at (440.000,146.000) {10};
+\draw[color=tgb9bfc5,line width=0.7bp,line cap=round,line join=round] (272.000,138.000) -- (440.000,138.000);
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{7bp}{8.4bp}\selectfont}] at (356.000,156.500) {with the bug};
+\draw[color=tg808080,line width=0.8bp,line cap=round,line join=round,dash pattern=on 2bp off 2bp] (272.000,138.000) -- (440.000,34.000);
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (287.945,104.617) -- (291.465,104.617) -- (291.465,108.137) -- (287.945,108.137) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (308.234,100.759) -- (311.754,100.759) -- (311.754,104.279) -- (308.234,104.279) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (338.544,88.922) -- (342.064,88.922) -- (342.064,92.442) -- (338.544,92.442) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (309.377,86.579) -- (312.897,86.579) -- (312.897,90.099) -- (309.377,90.099) -- cycle;
+\path[fill=tgffffff,draw=tg1f66c1,line width=1bp,line join=round] (322.906,108.640) -- (322.834,109.184) -- (322.624,109.690) -- (322.291,110.125) -- (321.856,110.459) -- (321.349,110.669) -- (320.806,110.740) -- (320.262,110.669) -- (319.756,110.459) -- (319.321,110.125) -- (318.987,109.690) -- (318.777,109.184) -- (318.706,108.640) -- (318.777,108.097) -- (318.987,107.590) -- (319.321,107.156) -- (319.756,106.822) -- (320.262,106.612) -- (320.806,106.540) -- (321.349,106.612) -- (321.856,106.822) -- (322.291,107.156) -- (322.624,107.590) -- (322.834,108.097) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (303.664,80.460) -- (307.184,80.460) -- (307.184,83.980) -- (303.664,83.980) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (345.850,61.815) -- (349.370,61.815) -- (349.370,65.335) -- (345.850,65.335) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (331.319,71.340) -- (334.839,71.340) -- (334.839,74.860) -- (331.319,74.860) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (299.247,69.339) -- (302.767,69.339) -- (302.767,72.859) -- (299.247,72.859) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (337.400,69.162) -- (340.920,69.162) -- (340.920,72.682) -- (337.400,72.682) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (347.483,72.404) -- (351.003,72.404) -- (351.003,75.924) -- (347.483,75.924) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (284.351,79.046) -- (287.871,79.046) -- (287.871,82.566) -- (284.351,82.566) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (281.914,71.640) -- (285.434,71.640) -- (285.434,75.160) -- (281.914,75.160) -- cycle;
+\path[fill=tgffffff,draw=tg1f66c1,line width=1bp,line join=round] (335.468,106.254) -- (335.396,106.797) -- (335.187,107.304) -- (334.853,107.739) -- (334.418,108.072) -- (333.912,108.282) -- (333.368,108.354) -- (332.824,108.282) -- (332.318,108.072) -- (331.883,107.739) -- (331.549,107.304) -- (331.340,106.797) -- (331.268,106.254) -- (331.340,105.710) -- (331.549,105.204) -- (331.883,104.769) -- (332.318,104.435) -- (332.824,104.225) -- (333.368,104.154) -- (333.912,104.225) -- (334.418,104.435) -- (334.853,104.769) -- (335.187,105.204) -- (335.396,105.710) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (346.013,66.940) -- (349.533,66.940) -- (349.533,70.460) -- (346.013,70.460) -- cycle;
+\path[fill=tgffffff,draw=tg1f66c1,line width=1bp,line join=round] (324.404,106.985) -- (324.333,107.528) -- (324.123,108.035) -- (323.789,108.470) -- (323.354,108.803) -- (322.848,109.013) -- (322.304,109.085) -- (321.761,109.013) -- (321.254,108.803) -- (320.819,108.470) -- (320.486,108.035) -- (320.276,107.528) -- (320.204,106.985) -- (320.276,106.441) -- (320.486,105.935) -- (320.819,105.500) -- (321.254,105.166) -- (321.761,104.956) -- (322.304,104.885) -- (322.848,104.956) -- (323.354,105.166) -- (323.789,105.500) -- (324.123,105.935) -- (324.333,106.441) -- cycle;
+\path[fill=tgffffff,draw=tg1f66c1,line width=1bp,line join=round] (321.989,108.657) -- (321.918,109.201) -- (321.708,109.707) -- (321.374,110.142) -- (320.939,110.476) -- (320.433,110.686) -- (319.889,110.757) -- (319.346,110.686) -- (318.839,110.476) -- (318.405,110.142) -- (318.071,109.707) -- (317.861,109.201) -- (317.789,108.657) -- (317.861,108.114) -- (318.071,107.607) -- (318.405,107.172) -- (318.839,106.839) -- (319.346,106.629) -- (319.889,106.557) -- (320.433,106.629) -- (320.939,106.839) -- (321.374,107.172) -- (321.708,107.607) -- (321.918,108.114) -- cycle;
+\path[fill=tgffffff,draw=tg1f66c1,line width=1bp,line join=round] (309.729,123.830) -- (309.657,124.374) -- (309.448,124.880) -- (309.114,125.315) -- (308.679,125.649) -- (308.172,125.859) -- (307.629,125.930) -- (307.085,125.859) -- (306.579,125.649) -- (306.144,125.315) -- (305.810,124.880) -- (305.600,124.374) -- (305.529,123.830) -- (305.600,123.287) -- (305.810,122.780) -- (306.144,122.345) -- (306.579,122.011) -- (307.085,121.802) -- (307.629,121.730) -- (308.172,121.802) -- (308.679,122.011) -- (309.114,122.345) -- (309.448,122.780) -- (309.657,123.287) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (320.827,84.753) -- (324.347,84.753) -- (324.347,88.273) -- (320.827,88.273) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (295.822,104.371) -- (299.342,104.371) -- (299.342,107.891) -- (295.822,107.891) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (352.971,50.461) -- (356.491,50.461) -- (356.491,53.981) -- (352.971,53.981) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (323.768,93.154) -- (327.288,93.154) -- (327.288,96.674) -- (323.768,96.674) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (344.327,65.647) -- (347.847,65.647) -- (347.847,69.167) -- (344.327,69.167) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (324.238,87.187) -- (327.758,87.187) -- (327.758,90.707) -- (324.238,90.707) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (342.007,68.405) -- (345.527,68.405) -- (345.527,71.925) -- (342.007,71.925) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (346.041,60.489) -- (349.561,60.489) -- (349.561,64.009) -- (346.041,64.009) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (348.598,80.277) -- (352.118,80.277) -- (352.118,83.797) -- (348.598,83.797) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (345.965,81.271) -- (349.485,81.271) -- (349.485,84.791) -- (345.965,84.791) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (346.853,70.491) -- (350.373,70.491) -- (350.373,74.011) -- (346.853,74.011) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (315.079,100.326) -- (318.599,100.326) -- (318.599,103.846) -- (315.079,103.846) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (326.338,70.316) -- (329.858,70.316) -- (329.858,73.836) -- (326.338,73.836) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (305.844,86.521) -- (309.364,86.521) -- (309.364,90.041) -- (305.844,90.041) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (324.402,87.513) -- (327.922,87.513) -- (327.922,91.033) -- (324.402,91.033) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (341.076,70.153) -- (344.596,70.153) -- (344.596,73.673) -- (341.076,73.673) -- cycle;
+\path[fill=tgffffff,draw=tg1f66c1,line width=1bp,line join=round] (312.104,131.360) -- (312.033,131.904) -- (311.823,132.410) -- (311.489,132.845) -- (311.054,133.179) -- (310.548,133.389) -- (310.004,133.460) -- (309.461,133.389) -- (308.954,133.179) -- (308.519,132.845) -- (308.186,132.410) -- (307.976,131.904) -- (307.904,131.360) -- (307.976,130.817) -- (308.186,130.310) -- (308.519,129.875) -- (308.954,129.541) -- (309.461,129.332) -- (310.004,129.260) -- (310.548,129.332) -- (311.054,129.541) -- (311.489,129.875) -- (311.823,130.310) -- (312.033,130.817) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (300.317,92.490) -- (303.837,92.490) -- (303.837,96.010) -- (300.317,96.010) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (323.738,71.143) -- (327.258,71.143) -- (327.258,74.663) -- (323.738,74.663) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (299.594,78.168) -- (303.114,78.168) -- (303.114,81.688) -- (299.594,81.688) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (335.187,82.836) -- (338.707,82.836) -- (338.707,86.356) -- (335.187,86.356) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (328.323,97.383) -- (331.843,97.383) -- (331.843,100.903) -- (328.323,100.903) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (280.542,119.463) -- (284.062,119.463) -- (284.062,122.983) -- (280.542,122.983) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (332.515,68.850) -- (336.035,68.850) -- (336.035,72.370) -- (332.515,72.370) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (311.531,68.116) -- (315.051,68.116) -- (315.051,71.636) -- (311.531,71.636) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (329.736,79.660) -- (333.256,79.660) -- (333.256,83.180) -- (329.736,83.180) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (316.020,75.284) -- (319.540,75.284) -- (319.540,78.804) -- (316.020,78.804) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (318.155,103.608) -- (321.675,103.608) -- (321.675,107.128) -- (318.155,107.128) -- cycle;
+\path[fill=tgffffff,draw=tg1f66c1,line width=1bp,line join=round] (322.173,111.691) -- (322.101,112.234) -- (321.891,112.741) -- (321.558,113.176) -- (321.123,113.509) -- (320.616,113.719) -- (320.073,113.791) -- (319.529,113.719) -- (319.023,113.509) -- (318.588,113.176) -- (318.254,112.741) -- (318.044,112.234) -- (317.973,111.691) -- (318.044,111.147) -- (318.254,110.641) -- (318.588,110.206) -- (319.023,109.872) -- (319.529,109.662) -- (320.073,109.591) -- (320.616,109.662) -- (321.123,109.872) -- (321.558,110.206) -- (321.891,110.641) -- (322.101,111.147) -- cycle;
+\path[fill=tgffffff,draw=tg1f66c1,line width=1bp,line join=round] (339.875,102.542) -- (339.803,103.086) -- (339.593,103.592) -- (339.260,104.027) -- (338.825,104.361) -- (338.318,104.571) -- (337.775,104.642) -- (337.231,104.571) -- (336.725,104.361) -- (336.290,104.027) -- (335.956,103.592) -- (335.746,103.086) -- (335.675,102.542) -- (335.746,101.999) -- (335.956,101.492) -- (336.290,101.057) -- (336.725,100.724) -- (337.231,100.514) -- (337.775,100.442) -- (338.318,100.514) -- (338.825,100.724) -- (339.260,101.057) -- (339.593,101.492) -- (339.803,101.999) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (321.817,77.169) -- (325.337,77.169) -- (325.337,80.689) -- (321.817,80.689) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (312.582,68.114) -- (316.102,68.114) -- (316.102,71.634) -- (312.582,71.634) -- cycle;
+\path[fill=tgffffff,draw=tg1f66c1,line width=1bp,line join=round] (366.053,85.221) -- (365.982,85.764) -- (365.772,86.271) -- (365.438,86.706) -- (365.003,87.039) -- (364.497,87.249) -- (363.953,87.321) -- (363.410,87.249) -- (362.903,87.039) -- (362.468,86.706) -- (362.135,86.271) -- (361.925,85.764) -- (361.853,85.221) -- (361.925,84.677) -- (362.135,84.171) -- (362.468,83.736) -- (362.903,83.402) -- (363.410,83.192) -- (363.953,83.121) -- (364.497,83.192) -- (365.003,83.402) -- (365.438,83.736) -- (365.772,84.171) -- (365.982,84.677) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (300.373,101.144) -- (303.893,101.144) -- (303.893,104.664) -- (300.373,104.664) -- cycle;
+\path[fill=tgffffff,draw=tg1f66c1,line width=1bp,line join=round] (346.858,101.679) -- (346.786,102.223) -- (346.577,102.729) -- (346.243,103.164) -- (345.808,103.498) -- (345.301,103.708) -- (344.758,103.779) -- (344.214,103.708) -- (343.708,103.498) -- (343.273,103.164) -- (342.939,102.729) -- (342.729,102.223) -- (342.658,101.679) -- (342.729,101.136) -- (342.939,100.629) -- (343.273,100.194) -- (343.708,99.861) -- (344.214,99.651) -- (344.758,99.579) -- (345.301,99.651) -- (345.808,99.861) -- (346.243,100.194) -- (346.577,100.629) -- (346.786,101.136) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (337.435,67.775) -- (340.955,67.775) -- (340.955,71.295) -- (337.435,71.295) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (311.728,79.260) -- (315.248,79.260) -- (315.248,82.780) -- (311.728,82.780) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (310.602,98.873) -- (314.122,98.873) -- (314.122,102.393) -- (310.602,102.393) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (299.051,92.017) -- (302.571,92.017) -- (302.571,95.537) -- (299.051,95.537) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (291.380,90.701) -- (294.900,90.701) -- (294.900,94.221) -- (291.380,94.221) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (332.246,88.089) -- (335.766,88.089) -- (335.766,91.609) -- (332.246,91.609) -- cycle;
+\path[fill=tgffffff,draw=tg1f66c1,line width=1bp,line join=round] (341.148,104.521) -- (341.076,105.064) -- (340.866,105.571) -- (340.533,106.006) -- (340.098,106.339) -- (339.591,106.549) -- (339.048,106.621) -- (338.504,106.549) -- (337.998,106.339) -- (337.563,106.006) -- (337.229,105.571) -- (337.019,105.064) -- (336.948,104.521) -- (337.019,103.977) -- (337.229,103.471) -- (337.563,103.036) -- (337.998,102.702) -- (338.504,102.492) -- (339.048,102.421) -- (339.591,102.492) -- (340.098,102.702) -- (340.533,103.036) -- (340.866,103.471) -- (341.076,103.977) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (351.013,70.211) -- (354.533,70.211) -- (354.533,73.731) -- (351.013,73.731) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (308.373,94.105) -- (311.893,94.105) -- (311.893,97.625) -- (308.373,97.625) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (306.282,87.550) -- (309.802,87.550) -- (309.802,91.070) -- (306.282,91.070) -- cycle;
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.5bp,line join=round] (319.374,98.200) -- (322.894,98.200) -- (322.894,101.720) -- (319.374,101.720) -- cycle;
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{7bp}{8.4bp}\selectfont}] at (244.000,81.800) {correct};
+\node[anchor=center,inner sep=0pt,outer sep=0pt,text=tg5b646c,font={\sffamily\fontsize{7bp}{8.4bp}\selectfont}] at (244.000,90.200) {code};
+\path[fill=tgd4580f,draw=tgd4580f,line width=0.9bp,line join=round] (269.976,168.976) -- (274.024,168.976) -- (274.024,173.024) -- (269.976,173.024) -- cycle;
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7bp}{8.4bp}\selectfont}] at (280.000,171.000) {buggy code closer};
+\path[fill=tgffffff,draw=tg1f66c1,line width=0.9bp,line join=round] (366.394,171.000) -- (366.315,171.595) -- (366.086,172.150) -- (365.720,172.626) -- (365.244,172.992) -- (364.689,173.222) -- (364.094,173.300) -- (363.498,173.222) -- (362.944,172.992) -- (362.467,172.626) -- (362.102,172.150) -- (361.872,171.595) -- (361.794,171.000) -- (361.872,170.405) -- (362.102,169.850) -- (362.467,169.374) -- (362.944,169.008) -- (363.498,168.778) -- (364.094,168.700) -- (364.689,168.778) -- (365.244,169.008) -- (365.720,169.374) -- (366.086,169.850) -- (366.315,170.405) -- cycle;
+\node[anchor=west,inner sep=0pt,outer sep=0pt,text=tg18314b,font={\sffamily\fontsize{7bp}{8.4bp}\selectfont}] at (372.094,171.000) {correct code closer};
+\end{tikzpicture}%
+}
+\endgroup

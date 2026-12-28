@@ -1,7 +1,7 @@
-"""Publication vector scene of the first Study 1 dependence case.
+"""A shuffle that breaks every sample path and that step-by-step scores cannot see.
 
-Only the illustrative first case is regenerated, and its scores are checked
-against the saved records.
+The sampled futures are drawn for the figure from one random walk. The right panel plots
+the Study 1 record: the change of three scores as the shuffled share grows.
 """
 from __future__ import annotations
 
@@ -10,119 +10,77 @@ from pathlib import Path
 import numpy as np
 
 from vector_canvas import Canvas
+from figure_common import BAND, BLACK, BLUE, GREEN, MUTED, ORANGE
+from figure_common import Axes, _digest, _json, _sources
 
-
-from figure_common import BLUE, ORANGE, GRAY, MUTED, GRID, _json, _digest, _sources
-
-
-def _axis(canvas, box, xlim, ylim, xticks, yticks, *, xfmt=None, yfmt=None):
-    x, y, w, h = box
-    sx = lambda value: x + w * (value - xlim[0]) / (xlim[1] - xlim[0])
-    sy = lambda value: y + h - h * (value - ylim[0]) / (ylim[1] - ylim[0])
-    xfmt = xfmt or (lambda value: f"{value:g}")
-    yfmt = yfmt or (lambda value: f"{value:g}")
-    for value in yticks:
-        canvas.line(x, sy(value), x + w, sy(value), color=GRID, width=.4)
-        canvas.text(x - 5, sy(value), yfmt(value), size=7, color=MUTED, align="right")
-    canvas.line(x, y, x, y + h, color=GRAY, width=.5)
-    canvas.line(x, y + h, x + w, y + h, color=GRAY, width=.5)
-    for value in xticks:
-        canvas.line(sx(value), y + h, sx(value), y + h + 2, color=GRAY, width=.5)
-        canvas.text(sx(value), y + h + 10, xfmt(value), size=7, color=MUTED, align="center")
-    return sx, sy
+HORIZON, SAMPLES, DRAWN, SEED = 24, 200, 5, 4
+SCORES = (("crps", "CRPS", BLUE, "circle", False), ("variogram", "variogram score", GREEN, "triangle", (4, 1.6)),
+          ("energy", "energy score", ORANGE, "square", (2, 1.6)))
+STYLES = ((BLUE, False), (ORANGE, (4, 1.6)), (GREEN, (1.6, 1.4)), (BLACK, False), (MUTED, (4, 1.6)))
 
 
 def build_dependence(root: Path):
-    """Joint-sample mechanism of the first pilot-protocol case."""
-    from timegym import Scenario
-    from timegym.metrics import crps, energy_score, variogram_score
-    from timegym.mutations import mutate_forecast
-
+    """Sample paths before and after the shuffle, and what each score makes of it."""
     root = Path(root)
-    protocol_path = root / "experiments/protocol.json"
     results_path = root / "experiments/results/results.json"
-    manifest = _json(root / "experiments/results/manifest.json")
-    protocol, results = _json(protocol_path), _json(results_path)
-    if _digest(protocol_path) != manifest["protocol_sha256"] or protocol != manifest["protocol"]:
-        raise ValueError("Pilot protocol does not match its recorded manifest")
+    results = _json(results_path)
     # The supplement records the digest of the original pilot it extends.
-    supplement_manifest = _json(root / "experiments/results-v2/manifest.json")
-    if _digest(results_path) != supplement_manifest["original_pilot_results_sha256"]:
+    if _digest(results_path) != _json(root / "experiments/results-v2/manifest.json")["original_pilot_results_sha256"]:
         raise ValueError("Pilot results no longer match the supplement's recorded digest")
 
-    seed = protocol["evaluation_seeds"][0]
-    sample_seed = seed + protocol["seed_offsets"]["reference_samples"]
-    mutation_seed = seed + protocol["seed_offsets"]["mutation"]
-    case = Scenario(**protocol["scenario"]).generate(seed=seed)
-    clean = case.reference.forecast(n_samples=protocol["n_samples"], seed=sample_seed)
-    shuffled = mutate_forecast(clean, "dependence_shuffle", seed=mutation_seed, strength=1.0)
-    np.testing.assert_array_equal(np.sort(clean.samples, axis=0), np.sort(shuffled.samples, axis=0))
-    observed = case.observed.to_numpy()
-    score_functions = {"crps": crps, "energy": energy_score, "variogram": variogram_score}
-    verified_case_scores = []
-    for strength in protocol["dependence_strengths"]:
-        forecast = mutate_forecast(clean, "dependence_shuffle", seed=mutation_seed, strength=strength)
-        saved = next(row for row in results["dependence_records"]
-                     if row["seed"] == seed and row["strength"] == strength)
-        scores = {key: fn(observed, forecast.samples) for key, fn in score_functions.items()}
-        for key, value in scores.items():
-            np.testing.assert_allclose(value, saved[key], rtol=1e-12, atol=1e-15)
-        verified_case_scores.append({"strength": strength, **scores})
+    rng = np.random.default_rng(SEED)
+    paths = np.cumsum(rng.standard_normal((SAMPLES, HORIZON)), axis=1)
+    shuffled = np.column_stack([rng.permutation(paths[:, step]) for step in range(HORIZON)])
+    np.testing.assert_array_equal(np.sort(paths, axis=0), np.sort(shuffled, axis=0))
 
-    canvas = Canvas(width=448, height=222)
-    canvas.text(12, 12, "Dependence changes while every marginal stays identical", size=10, weight="bold")
-    canvas.text(12, 28, "128 joint samples from one predefined AR(1) case; independent coordinate-wise permutations.",
-                size=7.5, color=MUTED)
+    canvas = Canvas(width=448, height=170)
+    top, height, width = 32, 108, 124
+    steps = np.arange(1, HORIZON + 1)
+    low, high = np.quantile(paths, [.05, .95], axis=0)
+    limit = float(np.ceil(max(np.abs(paths[:DRAWN]).max(), np.abs(shuffled[:DRAWN]).max(), high.max(), -low.min())))
+    jumps = {}
+    for index, (values, title, note) in enumerate((
+            (paths, "Sampled futures, as drawn", "each path wanders, as the series does"),
+            (shuffled, "Each step shuffled", "same values at every step, no real path"))):
+        x0 = 16 + index * (width + 14)
+        canvas.text(x0, 7, title, size=8.4, weight="bold")
+        canvas.text(x0, 19, note, size=6.6, color=MUTED)
+        axes = Axes(canvas, (x0, top, width, height), (.5, HORIZON + .5), (-limit, limit))
+        canvas.polygon(axes.points(steps, high) + axes.points(steps[::-1], low[::-1]), fill=BAND)
+        axes.ygrid((-10, 0, 10), labels=index == 0)
+        for row, (color, dash) in zip(values[:DRAWN], STYLES):
+            canvas.polyline(axes.points(steps, row), color=color, width=.95, dash=dash)
+        axes.xaxis((1, 8, 16, 24), label="steps ahead")
+        jumps[title] = float(np.sqrt(np.mean(np.diff(values, axis=1) ** 2)))
 
-    pair = clean.samples[:, 0, :]
-    mutated_pair = shuffled.samples[:, 0, :]
-    correlations = [float(np.corrcoef(points.T)[0, 1]) for points in (pair, mutated_pair)]
-    bound = float(np.ceil(np.max(np.abs(np.vstack((pair, mutated_pair))))))
-    ticks = [-bound, 0, bound]
-    scatter_boxes = [(32, 73, 105, 84), (179, 73, 105, 84)]
-    for box, points, label, color, correlation in zip(
-            scatter_boxes, (pair, mutated_pair), ("Reference samples", "Shuffled samples"),
-            (BLUE, ORANGE), correlations):
-        x, y, w, h = box
-        canvas.text(x + w / 2, 46, label, size=8, weight="bold", align="center")
-        canvas.text(x + w / 2, 60, f"First-horizon correlation: {correlation:+.2f}",
-                    size=7, color=MUTED, align="center")
-        sx, sy = _axis(canvas, box, (-bound, bound), (-bound, bound), ticks, ticks)
-        for px, py in points:
-            canvas.circle(sx(px), sy(py), r=.9, color=color)
-        canvas.text(x + w / 2, 183, "Target 1 (x), target 2 (y)", size=7, color=MUTED, align="center")
-
-    canvas.text(379, 46, "Marginals overlap", size=8, weight="bold", align="center")
-    canvas.text(379, 60, "Target 1 empirical CDF", size=7, color=MUTED, align="center")
-    sx, sy = _axis(canvas, (326, 73, 106, 84), (-bound, bound), (0, 1), ticks, [0, .5, 1])
-    values = np.sort(pair[:, 0])
-    steps = [(sx(-bound), sy(0))]
-    for i, value in enumerate(values):
-        steps.extend([(sx(value), sy(i / len(values))), (sx(value), sy((i + 1) / len(values)))])
-    steps.append((sx(bound), sy(1)))
-    canvas.polyline(steps, color=BLUE, width=1.15)
-    canvas.polyline(steps, color=ORANGE, width=.75, dash=True)
-    canvas.text(379, 183, "Identical sorted values", size=7, color=MUTED, align="center")
-
-    canvas.line(93, 198, 108, 198, color=BLUE, width=1.2)
-    canvas.text(113, 198, "Reference", size=7, color=MUTED)
-    canvas.line(183, 198, 198, 198, color=ORANGE, width=.8, dash=True)
-    canvas.text(203, 198, "Shuffled", size=7, color=MUTED)
-    canvas.text(12, 214, "All 16 horizon–target marginal sample sets are exactly unchanged.",
-                size=7.5, weight="bold")
+    x0 = 322
+    canvas.text(x0 - 14, 7, "What the scores notice", size=8.4, weight="bold")
+    canvas.text(x0 - 14, 19, "score increase, with 95% interval", size=6.6, color=MUTED)
+    axes = Axes(canvas, (x0, top, 80, height), (-.06, 1.06), (-.008, .108))
+    axes.ygrid((0, .05, .1))
+    axes.xaxis((0, .5, 1), lambda value: f"{value:.0%}", label="share of samples shuffled")
+    summary = results["dependence_summary"]
+    plotted = {}
+    offsets = {"crps": 0, "variogram": -1.6, "energy": 1.6}
+    for key, label, color, shape, dash in SCORES:
+        strengths = sorted(summary, key=float)
+        points = [(axes.x(float(s)) + offsets[key], axes.y(summary[s][key]["mean"])) for s in strengths]
+        canvas.polyline(points, color=color, width=1.2, dash=dash)
+        for (x, y), s in zip(points, strengths):
+            lower, upper = summary[s][key]["ci95"]
+            if upper - lower > 1e-9:
+                canvas.line(x, axes.y(lower), x, axes.y(upper), color=color, width=.8)
+            canvas.marker(x, y, shape, r=2.1, color=color)
+        plotted[key] = {s: summary[s][key] for s in strengths}
+    for key, label in (("energy", "energy"), ("variogram", "variogram"), ("crps", "CRPS")):
+        canvas.text(axes.x(1.06) + 2, axes.y(summary["1.0"][key]["mean"]), label, size=7, weight="bold")
 
     metadata = {
-        "purpose": "Marginal invariance and changed joint dependence under a selected dependence mutation",
-        "protocol_version": protocol["protocol_version"], "case_seed": seed, "sample_seed": sample_seed,
-        "mutation_seed": mutation_seed, "n_samples": protocol["n_samples"],
-        "joint_pair": "first horizon, targets 1 and 2, identical axis limits",
-        "scatter_limits": [-bound, bound], "scatter_correlations": correlations,
-        "marginal_coordinate_count": int(np.prod(clean.samples.shape[1:])),
-        "all_sorted_marginals_exactly_equal": True,
-        "regenerated_scores_verified_against_saved_case": verified_case_scores,
-        "sources": _sources(root, ["experiments/protocol.json", "experiments/results/results.json",
-                                    "experiments/results/manifest.json", "experiments/results-v2/manifest.json"]),
+        "purpose": "Paths change and every step's samples stay the same; the scores are the Study 1 record",
+        "illustration": {"process": "random walk, unit shocks", "samples": SAMPLES, "drawn": DRAWN, "seed": SEED,
+                         "band": "5% to 95% of the samples at each step, identical in both panels",
+                         "root_mean_square_step": jumps},
+        "study_1_scores": plotted,
+        "sources": _sources(root, ["experiments/results/results.json", "experiments/results-v2/manifest.json"]),
     }
     return canvas, metadata
-
-

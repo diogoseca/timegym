@@ -1,132 +1,112 @@
 % Generated from experiments/results-v2; do not edit numerical statements manually.
 
-\subsection{Study 2: implementation regressions}
+\subsection{Study 2: four bugs in six conditions}
 
-Figure~\ref{fig:diagnostic-evidence} gives the pooled alarm counts, and Table~\ref{tab:supplement-complete} gives them for each condition. The paired comparison is clean-minus-faulty, with no separate repaired arm. Any output-contract violation terminates the study.
+Table~\ref{tab:supplement-complete} breaks the lower half of Figure~\ref{fig:matrix} down by condition. The correct code had the lower mean squared error in 22 of the 24 pairs of a bug and a condition, and in 18 the paired 95\% interval lies wholly on that side. The exception discussed in the text is the reused input on random walks with drift, where fixing the bug raised the error by 0.5132 (paired 95\% interval 0.2122 to 0.8141) and improved 21 of 64 forecasts. Compared case by case with the correct code, a bug turned the error alarm on 861 times and off 11 times.
 
-Across the fixed condition--fault pairs, the calibrated loss alarm changed from no alarm to alarm in 861 paired comparisons and from alarm to no alarm in 11. The same clean case appears once per fault in these descriptive paired counts; they are not independent replicates of a pooled statistical test.
+The two exploratory checks compare distances from the answer key. The answer-key alarm is best on the two autoregressive conditions, where future noise hides reversed lags and reused inputs from the error alarm. The paired check flagged \PairedFlagged{} of the \PairedPairs{} pairs as further from the key than the correct code. The three it did not flag are reversed lags on white noise and on opposing trends, which hardly change the distance, and the reused input on random walks with drift, which shortens it.
 
-The clean implementation reduced mean realized MSE in 22/24 condition--fault pairs; 18/24 paired 95\% t intervals were wholly below zero. The full paired loss differences, intervals, and numbers of individually improved cases are retained in \code{model-repair-losses.csv}.
+\begin{table}[p]\centering\footnotesize\renewcommand{\arraystretch}{1.0}
 
-For random walk with drift with stale state, clean-minus-faulty mean MSE was +0.5132 [+0.2122, +0.8141] (paired 95\% t interval); only 21/64 realized forecasts improved.
-
-As an exploratory addition, chosen after these results were known (protocol 2.1, \code{experiments/results-v2-followup/}), an alarm on the distance from the answer key, calibrated in the same way, caught reversed lags or stale state in \AnswerKeySubtleAlarms{} of \SubtleCases{} cases outside the seasonal condition, against \LossSubtleAlarms{} for the realized-loss alarm, with \AnswerKeyCleanAlarms{} rather than \LossCleanAlarms{} false alarms in \CleanNonSeasonalCases{} clean cases. It helps most on the autoregressive conditions, where future noise hides these faults. On trends and random walks it caught fewer of these cases than the realized-loss alarm (\AnswerKeyTrendWalkAlarms{} against \LossTrendWalkAlarms{} of \TrendWalkSubtleCases{}), with fewer false alarms (\AnswerKeyTrendWalkClean{} against \LossTrendWalkClean{} of \TrendWalkCleanCases{} clean cases): there the clean pipeline's own estimation error varies too much from case to case.
-
-\begin{table}[p]\centering\scriptsize
-
-\caption{Complete condition-specific implementation alarm counts. Each entry is out of 64 paired cases. C, S, T, N, and L denote contract, scalar shift, target shift, NumPy agreement, and calibrated loss respectively. K is the alarm on the distance from the answer key, an exploratory addition chosen after these results were known (protocol 2.1), calibrated like L on the same clean cases. Clean rows are negative controls; there is no separate corrected-refit row.}
+\caption{\textbf{Study 2 by condition.} Cases flagged, of 64, by the output checks, the shift of all series, the shift of each series, the second implementation, the error alarm and the exploratory answer-key alarm. The first row of each block, without a bug, counts false alarms.}
 
 \label{tab:supplement-complete}
 
 \begin{tabular}{@{}llrrrrrr@{}}\toprule
 
-Condition & Branch & C & S & T & N & L & K \\ \midrule
+\head{Condition} & \head{Bug} & \head{Output} & \head{Shift all} & \head{Shift each} & \head{Second} & \head{Error} & \head{Key} \\ \midrule
 
-White noise & Clean & 0 & 0 & 0 & 0 & 1 & 3 \\
+White noise & None & 0 & 0 & 0 & 0 & 1 & 3 \\
 
- & Reversed lags & 0 & 0 & 0 & 64 & 2 & 5 \\
+ & Lags read backwards & 0 & 0 & 0 & 64 & 2 & 5 \\
 
- & Stale state & 0 & 0 & 0 & 64 & 2 & 16 \\
+ & Loop reuses old inputs & 0 & 0 & 0 & 64 & 2 & 16 \\
 
- & No inverse scale & 0 & 64 & 64 & 64 & 64 & 64 \\
+ & Scaling never undone & 0 & 64 & 64 & 64 & 64 & 64 \\
 
- & Target swap & 0 & 0 & 64 & 64 & 64 & 64 \\
-
-\addlinespace
-
-Positive AR(1) & Clean & 0 & 0 & 0 & 0 & 3 & 5 \\
-
- & Reversed lags & 0 & 0 & 0 & 64 & 5 & 42 \\
-
- & Stale state & 0 & 0 & 0 & 64 & 5 & 28 \\
-
- & No inverse scale & 0 & 64 & 64 & 64 & 64 & 64 \\
-
- & Target swap & 0 & 0 & 64 & 64 & 64 & 64 \\
+ & Two series swapped & 0 & 0 & 64 & 64 & 64 & 64 \\
 
 \addlinespace
 
-Negative AR(1) & Clean & 0 & 0 & 0 & 0 & 1 & 3 \\
+Positive AR(1) & None & 0 & 0 & 0 & 0 & 3 & 5 \\
 
- & Reversed lags & 0 & 0 & 0 & 64 & 6 & 23 \\
+ & Lags read backwards & 0 & 0 & 0 & 64 & 5 & 42 \\
 
- & Stale state & 0 & 0 & 0 & 64 & 2 & 24 \\
+ & Loop reuses old inputs & 0 & 0 & 0 & 64 & 5 & 28 \\
 
- & No inverse scale & 0 & 64 & 64 & 64 & 64 & 64 \\
+ & Scaling never undone & 0 & 64 & 64 & 64 & 64 & 64 \\
 
- & Target swap & 0 & 0 & 64 & 64 & 64 & 64 \\
-
-\addlinespace
-
-Opposing trends & Clean & 0 & 0 & 0 & 0 & 3 & 1 \\
-
- & Reversed lags & 0 & 0 & 0 & 64 & 2 & 0 \\
-
- & Stale state & 0 & 0 & 0 & 64 & 6 & 8 \\
-
- & No inverse scale & 0 & 64 & 64 & 64 & 64 & 64 \\
-
- & Target swap & 0 & 0 & 64 & 64 & 64 & 64 \\
+ & Two series swapped & 0 & 0 & 64 & 64 & 64 & 64 \\
 
 \addlinespace
 
-Seasonal scales & Clean & 0 & 0 & 0 & 0 & 7 & 0 \\
+Negative AR(1) & None & 0 & 0 & 0 & 0 & 1 & 3 \\
 
- & Reversed lags & 0 & 0 & 0 & 64 & 64 & 64 \\
+ & Lags read backwards & 0 & 0 & 0 & 64 & 6 & 23 \\
 
- & Stale state & 0 & 0 & 0 & 64 & 64 & 64 \\
+ & Loop reuses old inputs & 0 & 0 & 0 & 64 & 2 & 24 \\
 
- & No inverse scale & 0 & 64 & 64 & 64 & 64 & 64 \\
+ & Scaling never undone & 0 & 64 & 64 & 64 & 64 & 64 \\
 
- & Target swap & 0 & 0 & 64 & 64 & 64 & 64 \\
+ & Two series swapped & 0 & 0 & 64 & 64 & 64 & 64 \\
+
+\addlinespace
+
+Opposing trends & None & 0 & 0 & 0 & 0 & 3 & 1 \\
+
+ & Lags read backwards & 0 & 0 & 0 & 64 & 2 & 0 \\
+
+ & Loop reuses old inputs & 0 & 0 & 0 & 64 & 6 & 8 \\
+
+ & Scaling never undone & 0 & 64 & 64 & 64 & 64 & 64 \\
+
+ & Two series swapped & 0 & 0 & 64 & 64 & 64 & 64 \\
 
 \addlinespace
 
-Random walk with drift & Clean & 0 & 0 & 0 & 0 & 5 & 0 \\
+Seasonal cycles & None & 0 & 0 & 0 & 0 & 7 & 0 \\
 
- & Reversed lags & 0 & 0 & 0 & 64 & 5 & 2 \\
+ & Lags read backwards & 0 & 0 & 0 & 64 & 64 & 64 \\
 
- & Stale state & 0 & 0 & 0 & 64 & 1 & 0 \\
+ & Loop reuses old inputs & 0 & 0 & 0 & 64 & 64 & 64 \\
 
- & No inverse scale & 0 & 64 & 64 & 64 & 64 & 64 \\
+ & Scaling never undone & 0 & 64 & 64 & 64 & 64 & 64 \\
 
- & Target swap & 0 & 0 & 64 & 64 & 62 & 63 \\
+ & Two series swapped & 0 & 0 & 64 & 64 & 64 & 64 \\
 
 \addlinespace
+
+Random walk with drift & None & 0 & 0 & 0 & 0 & 5 & 0 \\
+
+ & Lags read backwards & 0 & 0 & 0 & 64 & 5 & 2 \\
+
+ & Loop reuses old inputs & 0 & 0 & 0 & 64 & 1 & 0 \\
+
+ & Scaling never undone & 0 & 64 & 64 & 64 & 64 & 64 \\
+
+ & Two series swapped & 0 & 0 & 64 & 64 & 62 & 63 \\
 
 \bottomrule\end{tabular}\end{table}
 
-\subsection{Study 2: covariance checks under multiplicity}
+\subsection{Study 2: suites of joint-spread checks}
 
-For clean suites, any false alarm occurred in 14/64 raw suites versus 3/64 after Holm correction. For reduced-spread suites, detection of at least one altered condition fell from 63/64 ([\SpreadRawAnyLow{}, \SpreadRawAnyHigh{}]\%) to 30/64 ([\SpreadHolmAnyLow{}, \SpreadHolmAnyHigh{}]\%).
+With four checks per suite, 14 of 64 suites of correct samples raised at least one false alarm (95\% interval \CleanRawAnyLow{} to \CleanRawAnyHigh\%), and 3 after Holm's correction (\CleanHolmAnyLow{} to \CleanHolmAnyHigh\%). With the spread too small in every condition, 63 suites noticed (\SpreadRawAnyLow{} to \SpreadRawAnyHigh\%), and 30 after the correction (\SpreadHolmAnyLow{} to \SpreadHolmAnyHigh\%). Table~\ref{tab:supplement-covariance} gives each condition. The shuffle left the sorted samples of every step and series unchanged; the largest change of the CRPS was $8.88\times10^{-16}$.
 
-\begin{table}[htbp]\centering\small
-
-\caption{Any false alarm per four-check suite, counts and Wilson 95\% intervals (percent). Clean suites have four true nulls and partial-shuffle suites one; reduced-spread suites have none and are omitted.}
-
-\label{tab:supplement-familywise}
-
-\begin{tabular}{@{}lrr@{}}\toprule
-
-Variant & Raw & Holm \\ \midrule
-
-Exact-reference control & 14/64 [13.5, 33.4] & 3/64 [1.6, 12.9] \\
-
-Partial dependence shuffle & 4/64 [2.5, 15.0] & 4/64 [2.5, 15.0] \\
-
-\bottomrule\end{tabular}\end{table}
+An exploratory analysis of the stored $p$-values (protocol 2.2) first showed that Fisher's test answers the other question. It noticed the small spread in \FisherSpreadSuites{} of \SuitesPerVariant{} suites, with \FisherCleanSuites{} false alarms in \SuitesPerVariant{} (interval \FisherCleanLow{} to \FisherCleanHigh\%, against a nominal \SuiteAlphaPercent\%), where Holm noticed it in \HolmSpreadSuites, with \HolmCleanSuites. Hochberg's procedure noticed it in \HochbergSpreadSuites{} and Simes' test in \SimesSpreadSuites, with \HochbergCleanSuites{} and \SimesCleanSuites{} false alarms.
 
 \begin{table}[htbp]\centering\small
 
-\caption{All condition-specific covariance rejections, raw and Holm, out of 64 suites. Clean columns and the first shuffled row are negative controls; other entries measure power on these alternatives.}
+\caption{\textbf{Joint-spread checks that rejected in Study 2}, out of 64 suites, one by one and after Holm's correction. The first two columns and the shuffle of independent series are false alarms; the rest is detection.}
 
 \label{tab:supplement-covariance}
 
-\begin{tabular}{@{}p{0.34\linewidth}rrrrrr@{}}\toprule
+\begin{tabular}{@{}l*{6}{>{\centering\arraybackslash}p{3em}}@{}}\toprule
 
- & \multicolumn{2}{c}{Clean} & \multicolumn{2}{c}{Partial shuffle} & \multicolumn{2}{c}{Reduced spread} \\
+ & \multicolumn{2}{c}{\head{Correct}} & \multicolumn{2}{c}{\head{Half shuffled}} & \multicolumn{2}{c}{\head{Spread too small}} \\
 
-Condition & Raw & Holm & Raw & Holm & Raw & Holm \\ \midrule
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+
+\head{Condition} & Each & Holm & Each & Holm & Each & Holm \\ \midrule
 
 White noise: independent targets & 3 & 0 & 4 & 4 & 24 & 6 \\
 
@@ -137,5 +117,3 @@ Negative AR(1) & 6 & 1 & 64 & 63 & 42 & 17 \\
 Correlated random walk with drift & 2 & 0 & 64 & 64 & 53 & 21 \\
 
 \bottomrule\end{tabular}\end{table}
-
-Coordinate-wise sorted sample arrays were identical before and after every partial permutation. The largest absolute marginal CRPS change was $8.88\times10^{-16}$. Paired energy and variogram score differences are retained for every condition.

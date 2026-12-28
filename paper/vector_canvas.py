@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from itertools import groupby
 from pathlib import Path
+import math
 import os
 import re
 import tempfile
@@ -15,7 +16,7 @@ os.environ.setdefault("MPLCONFIGDIR", str(Path(tempfile.gettempdir()) / "timegym
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Polygon, Rectangle
 from figure_common import INK, GRAY, BLUE
 
 
@@ -37,16 +38,22 @@ def tex_text(value):
                    for piece in pieces)
 
 
+def _dash_pattern(dash):
+    """On and off lengths in bp: ``True`` is an even 2 bp dash, a tuple is used as given."""
+    return (2, 2) if dash is True else tuple(dash)
+
+
 class Canvas:
     def __init__(self, width=448, height=320):
         self.width, self.height = float(width), float(height)
         self.items = []
 
-    def text(self, x, y, text, size=7, color=INK, weight="normal", align="left"):
+    def text(self, x, y, text, size=7, color=INK, weight="normal", align="left", family="sans"):
         lines = str(text).split("\n")
         for index, value in enumerate(lines):
             self.items.append(dict(kind="text", x=float(x), y=float(y)+(index-(len(lines)-1)/2)*size*1.2,
-                                   text=value, size=size, color=color, weight=weight, align=align))
+                                   text=value, size=size, color=color, weight=weight, align=align,
+                                   family=family))
 
     def line(self, x1, y1, x2, y2, color=GRAY, width=.6, dash=False):
         self.polyline([(x1, y1), (x2, y2)], color=color, width=width, dash=dash)
@@ -64,6 +71,38 @@ class Canvas:
 
     def rect(self, x, y, w, h, fill="#ffffff", stroke=None, width=.5):
         self.items.append(dict(kind="rect", x=x, y=y, w=w, h=h, fill=fill, stroke=stroke, width=width))
+
+    def polygon(self, points, fill="#ffffff", stroke=None, width=.5):
+        """A closed area, such as a prediction band."""
+        self.items.append(dict(kind="polygon", points=[(float(x), float(y)) for x, y in points],
+                               fill=fill, stroke=stroke, width=width))
+
+    def marker(self, x, y, shape="circle", r=2.2, color=BLUE, open=False, width=.9):
+        """A data marker. The shape repeats what the color says, for readers who cannot tell the colors apart."""
+        fill, stroke = ("#ffffff" if open else color), color
+        if shape == "circle":
+            points = [(x + r * math.cos(k * math.pi / 12), y + r * math.sin(k * math.pi / 12)) for k in range(24)]
+        elif shape == "square":
+            points = [(x - .88 * r, y - .88 * r), (x + .88 * r, y - .88 * r), (x + .88 * r, y + .88 * r),
+                      (x - .88 * r, y + .88 * r)]
+        elif shape == "diamond":
+            points = [(x, y - 1.25 * r), (x + 1.25 * r, y), (x, y + 1.25 * r), (x - 1.25 * r, y)]
+        elif shape == "triangle":
+            points = [(x, y - 1.2 * r), (x + 1.1 * r, y + .8 * r), (x - 1.1 * r, y + .8 * r)]
+        elif shape == "down":
+            points = [(x, y + 1.2 * r), (x + 1.1 * r, y - .8 * r), (x - 1.1 * r, y - .8 * r)]
+        else:
+            raise ValueError(f"Unknown marker shape: {shape}")
+        self.polygon(points, fill=fill, stroke=stroke, width=width)
+
+    def hatch(self, x, y, w, h, color="#ffffff", gap=4.0, width=.8):
+        """Diagonal lines clipped to a rectangle: a texture that survives gray print."""
+        offset = gap / 2
+        while offset < w + h:
+            start = (x + offset, y) if offset <= w else (x + w, y + offset - w)
+            end = (x, y + offset) if offset <= h else (x + offset - h, y + h)
+            self.items.append(dict(kind="path", points=[start, end], color=color, width=width, dash=False, cap="butt"))
+            offset += gap
 
     def _groups(self):
         def key(pair):
@@ -84,11 +123,13 @@ class Canvas:
                 kind = obj["kind"]
                 if kind == "text":
                     ax.text(obj["x"], obj["y"], obj["text"], fontsize=obj["size"], color=obj["color"],
-                            ha=obj["align"], va="center", fontweight=obj["weight"], zorder=layer)
+                            ha=obj["align"], va="center", fontweight=obj["weight"], zorder=layer,
+                            family="DejaVu Serif" if obj["family"] == "serif" else "DejaVu Sans")
                 elif kind == "path":
                     xs, ys = zip(*obj["points"])
                     ax.plot(xs, ys, color=obj["color"], linewidth=obj["width"],
-                            linestyle=(0, (2, 2)) if obj["dash"] else "-", solid_capstyle="round", zorder=layer)
+                            linestyle=(0, _dash_pattern(obj["dash"])) if obj["dash"] else "-",
+                            solid_capstyle=obj.get("cap", "round"), solid_joinstyle="round", zorder=layer)
                 elif kind == "circle":
                     ax.scatter([item["x"] for item in group], [item["y"] for item in group],
                                s=(2*obj["r"])**2, c=obj["color"], marker="o", linewidths=0,
@@ -97,6 +138,10 @@ class Canvas:
                     ax.add_patch(Rectangle((obj["x"], obj["y"]), obj["w"], obj["h"],
                                            facecolor=obj["fill"] or "none", edgecolor=obj["stroke"] or "none",
                                            linewidth=obj["width"], zorder=layer))
+                elif kind == "polygon":
+                    ax.add_patch(Polygon(obj["points"], closed=True, facecolor=obj["fill"] or "none",
+                                         edgecolor=obj["stroke"] or "none", linewidth=obj["width"],
+                                         joinstyle="round", zorder=layer))
             fig.canvas.draw()
             renderer = fig.canvas.get_renderer()
             for label in ax.texts:
@@ -130,13 +175,20 @@ class Canvas:
             if kind == "text":
                 anchor = {"left": "west", "right": "east", "center": "center"}[obj["align"]]
                 bold = r"\bfseries" if obj["weight"] == "bold" else ""
-                font = rf"\sffamily\fontsize{{{obj['size']:g}bp}}{{{obj['size']*1.2:g}bp}}\selectfont{bold}"
+                family = r"\rmfamily" if obj["family"] == "serif" else r"\sffamily"
+                font = rf"{family}\fontsize{{{obj['size']:g}bp}}{{{obj['size']*1.2:g}bp}}\selectfont{bold}"
                 lines.append(f"\\node[anchor={anchor},inner sep=0pt,outer sep=0pt,text={c(obj['color'])},font={{{font}}}] "
                              f"at ({obj['x']:.3f},{obj['y']:.3f}) {{{tex_text(obj['text'])}}};")
             elif kind == "path":
                 points = " -- ".join(f"({x:.3f},{y:.3f})" for x, y in obj["points"])
-                dash = ",dash pattern=on 2bp off 2bp" if obj["dash"] else ""
-                lines.append(f"\\draw[color={c(obj['color'])},line width={obj['width']:g}bp,line cap=round{dash}] {points};")
+                dash = ""
+                if obj["dash"]:
+                    pattern = _dash_pattern(obj["dash"])
+                    dash = ",dash pattern=" + " ".join(
+                        f"{'off' if index % 2 else 'on'} {length:g}bp" for index, length in enumerate(pattern))
+                cap = obj.get("cap", "round")
+                lines.append(f"\\draw[color={c(obj['color'])},line width={obj['width']:g}bp,line cap={cap},"
+                             f"line join=round{dash}] {points};")
             elif kind == "circle":
                 circles = " ".join(f"({item['x']:.3f},{item['y']:.3f}) circle[radius={item['r']:g}bp]" for item in group)
                 lines.append(f"\\path[fill={c(obj['color'])},draw=none] {circles};")
@@ -146,5 +198,11 @@ class Canvas:
                            f"line width={obj['width']:g}bp"]
                 lines.append(f"\\path[{','.join(options)}] ({obj['x']:.3f},{obj['y']:.3f}) rectangle "
                              f"({obj['x']+obj['w']:.3f},{obj['y']+obj['h']:.3f});")
+            elif kind == "polygon":
+                points = " -- ".join(f"({x:.3f},{y:.3f})" for x, y in obj["points"])
+                options = [f"fill={c(obj['fill'])}" if obj["fill"] else "fill=none",
+                           f"draw={c(obj['stroke'])}" if obj["stroke"] else "draw=none",
+                           f"line width={obj['width']:g}bp", "line join=round"]
+                lines.append(f"\\path[{','.join(options)}] {points} -- cycle;")
         lines += [r"\end{tikzpicture}%", "}", r"\endgroup", ""]
         return "\n".join(lines)
