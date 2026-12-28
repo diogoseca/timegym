@@ -989,7 +989,8 @@ def test_the_same_model_on_the_same_series_is_unchanged_everywhere(tmp_path, las
     assert diff.table["p_value"].isna().all() and diff.worse.empty
     assert list(diff.table.columns) == ["pattern", "title", "noise", "noise_sd", "change", "baseline_score",
                                         "score", "baseline_avoidable_mse", "avoidable_mse", "p_value",
-                                        "newly_failing", "newly_passing"]
+                                        "newly_failing", "newly_passing", "series_worse"]
+    assert (diff.table["series_worse"] == 0).all() and diff.score_falls.empty
     diff.assert_no_regression()
     assert str(diff).splitlines() == [
         "Compared with scorecard-baseline.json (20 series per cell)",
@@ -1217,6 +1218,70 @@ def test_a_file_that_is_not_a_baseline_or_is_newer_is_refused(tmp_path, last_val
         card.compare(card.table)
     with pytest.raises(ValueError, match="alpha"):
         card.compare(card, alpha=1.5)
+
+
+class FarOffOnAFew(MeanForecaster):
+    """The mean of the history, far too high on the few histories whose first value is an outlier."""
+
+    def predict(self, future_index):
+        forecast = super().predict(future_index)
+        if self.first_ > 1.8:
+            forecast.point[:] += 10.0
+        return forecast
+
+    def fit(self, history):
+        values = history.iloc[:, 0]
+        self.first_ = (values.iloc[0] - values.mean()) / values.std()
+        return super().fit(history)
+
+
+@pytest.fixture(scope="module")
+def far_off_on_a_few():
+    """The mean against a version of it that goes far wrong on a few of 30 pure-noise series."""
+    trusted = Pipeline(MeanForecaster()).run(["noise"], instances=30).scorecard
+    return Pipeline(FarOffOnAFew()).run(["noise"], instances=30).scorecard.compare(trusted)
+
+
+def test_a_score_that_falls_on_a_few_series_is_pointed_out_though_the_test_cannot_call_it_worse(
+        far_off_on_a_few):
+    table = far_off_on_a_few.table
+    assert (table["change"] == "changed, no worse").all() and (table["p_value"] > 0.05).all()
+    assert table["series_worse"].between(1, 3).all()
+    assert (table["baseline_score"] > 90).all() and (table["score"] < 60).all()
+    assert far_off_on_a_few.worse.empty
+    pd.testing.assert_frame_equal(far_off_on_a_few.score_falls, table)
+    printed = str(far_off_on_a_few)
+    low = table.loc[0]
+    says = f"score {low['baseline_score']:.0f} -> {low['score']:.0f}, {low['series_worse']} series further off"
+    assert printed.count(says) == 1
+    assert printed.splitlines()[-1].startswith("The score fell by 10 points or more in the 2 cells above that give it")
+
+
+def test_assert_no_regression_warns_about_a_score_fall_and_fails_on_it_when_asked(far_off_on_a_few):
+    with pytest.warns(UserWarning, match="fell by 10 points or more in 2 cells, such as Pure noise, low noise"):
+        far_off_on_a_few.assert_no_regression()
+    with pytest.raises(AssertionError, match=r"(?s)Score down by 70 points or more .* in 1 cell:.*Pure noise, low"):
+        far_off_on_a_few.assert_no_regression(score_fall=70)
+    far_off_on_a_few.assert_no_regression(score_fall=100)
+    for bad in (0, -5, True, "10", float("nan")):
+        with pytest.raises(ValueError, match="score_fall"):
+            far_off_on_a_few.assert_no_regression(score_fall=bad)
+
+
+def test_a_worse_cell_and_a_score_fall_are_both_named(far_off_on_a_few):
+    from dataclasses import replace
+
+    table = far_off_on_a_few.table.copy()
+    table.loc[1, "change"] = "changed and worse"
+    both = replace(far_off_on_a_few, table=table)
+    with pytest.raises(AssertionError) as raised:
+        both.assert_no_regression(score_fall=10)
+    text = str(raised.value)
+    assert "Worse than" in text and "in 1 other cell:" in text
+    assert text.index("high noise") < text.index("Score down by") < text.index("low noise")
+    with pytest.raises(AssertionError) as raised:
+        both.assert_no_regression()
+    assert "Score down" not in str(raised.value)
 
 
 def test_fewer_than_20_series_warn_that_only_large_regressions_are_found():

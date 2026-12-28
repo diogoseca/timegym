@@ -17,6 +17,14 @@
   [Dates, other numbers and short histories](docs/api/scorecard.md#dates-other-numbers-and-short-histories),
   shows how to use it with `history_length` to find bugs that the default
   series hide.
+- `scorecard.compare` points out a score that fell by 10 points or more in a
+  cell the test does not call worse. That happens when a few series go far
+  wrong and the others do not: a cell could drop from 99 to 7 and read
+  "changed, no worse". The printed comparison now gives the two scores and how
+  many series are further off, `comparison.score_falls` holds the rows, and the
+  table has a new column, `series_worse`. `assert_no_regression()` still fails
+  only on cells that are changed and worse and now warns about the others;
+  `assert_no_regression(score_fall=10)` fails on both.
 
 ## 1.30.3 — 2026-12-25
 

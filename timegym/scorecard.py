@@ -1055,6 +1055,9 @@ _RELATIVE_TOLERANCE, _ABSOLUTE_TOLERANCE = 1e-8, 1e-9
 _FEW_INSTANCES = 20
 
 _CHANGES = ("unchanged", "changed, no worse", "changed and worse")
+# A cell the test does not call worse is pointed out when its score fell by this many points: a few
+# series that go far wrong pull the mean down, and to the test each is one coin flip, however far.
+_SCORE_FALL = 10
 
 
 def _series_avoidable(card):
@@ -1297,6 +1300,7 @@ def _compare(card, baseline, alpha):
                 ),
                 "newly_failing": newly_failing,
                 "newly_passing": newly_passing,
+                "series_worse": int(np.sum(differences > tolerance)),
             }
         )
         if moved:
@@ -1329,10 +1333,13 @@ class ScorecardComparison:
     the baseline's and this card's ``score`` and mean avoidable error over the
     series each scored (``baseline_score``, ``score``,
     ``baseline_avoidable_mse``, ``avoidable_mse``), the paired test's ``p_value``
-    before Holm's correction (NaN where no series moved), and the number of
+    before Holm's correction (NaN where no series moved), the number of
     series that ``newly_failing`` crash or fail an output check and that are
-    ``newly_passing``. ``worse`` holds the rows that are changed and worse,
-    and ``assert_no_regression()`` raises when there are any. ``baseline``
+    ``newly_passing``, and ``series_worse``, the number that moved further from
+    the answer key. ``worse`` holds the rows that are changed and worse,
+    and ``assert_no_regression()`` raises when there are any. ``score_falls``
+    holds the rows that are changed, no worse, whose score still fell by 10
+    points or more. ``baseline``
     names the baseline: the file's name, or the baseline card's title.
     ``baseline_version`` is the TimeGym version that wrote it and
     ``card_version`` this card's; the printed comparison names the baseline's
@@ -1343,8 +1350,9 @@ class ScorecardComparison:
     and worse when, on the series scored in both, the new version is further
     from the answer key by more than chance would explain, or when a series
     scored in the baseline now crashes or fails an output check. Otherwise it
-    is changed, no worse. That does not mean better, and a worsening too small
-    for the number of series passes.
+    is changed, no worse. That does not mean better: a worsening too small
+    for the number of series passes, and so does a large one that only a few
+    series carry, which ``score_falls`` points out.
 
     The statistics: the paired differences of avoidable error get a one-sided
     sign-flip test with 9,999 flips, and Holm's correction at ``alpha`` runs
@@ -1367,20 +1375,67 @@ class ScorecardComparison:
         """The rows that are changed and worse."""
         return self.table[self.table["change"] == "changed and worse"]
 
-    def assert_no_regression(self):
-        """Raise ``AssertionError`` naming each cell that is changed and worse, with its numbers."""
-        if self.worse.empty:
-            return
-        lines = [
-            f"Worse than {self.baseline} in "
-            f"{_count(len(self.worse), 'cell', 'cells')} "
-            f"({self.instances} series per cell, alpha {self.alpha:g}):"
+    @property
+    def score_falls(self):
+        """The rows that are changed, no worse, whose score fell by 10 points or more."""
+        return self._fell_by(_SCORE_FALL)
+
+    def _fell_by(self, points):
+        """The rows that are changed, no worse, whose score fell by ``points`` or more."""
+        fall = self.table["baseline_score"] - self.table["score"]
+        return self.table[
+            (self.table["change"] == "changed, no worse") & (fall >= points)
         ]
-        lines += [
-            f"  {_row_label(row)}: {_row_numbers(row)}"
-            for _, row in self.worse.iterrows()
-        ]
-        raise AssertionError("\n".join(lines))
+
+    def assert_no_regression(self, *, score_fall=None):
+        """Raise ``AssertionError`` naming each cell that is changed and worse, with its numbers.
+
+        ``score_fall=10`` also fails a cell whose score fell by 10 points or
+        more though the test does not call it worse, as happens when a few
+        series go far wrong and the others do not. Without it, such cells pass
+        with a warning.
+        """
+        if score_fall is not None and (
+            isinstance(score_fall, bool)
+            or not isinstance(score_fall, (int, float))
+            or not (math.isfinite(score_fall) and score_fall > 0)
+        ):
+            raise ValueError("score_fall must be a number of points above 0")
+        lines = []
+        if not self.worse.empty:
+            lines.append(
+                f"Worse than {self.baseline} in "
+                f"{_count(len(self.worse), 'cell', 'cells')} "
+                f"({self.instances} series per cell, alpha {self.alpha:g}):"
+            )
+            lines += [
+                f"  {_row_label(row)}: {_row_numbers(row)}"
+                for _, row in self.worse.iterrows()
+            ]
+        if score_fall is None:
+            fell = self.score_falls
+        else:
+            fell = self._fell_by(score_fall)
+            if not fell.empty:
+                lines.append(
+                    f"Score down by {score_fall:g} points or more from {self.baseline} in "
+                    f"{_count(len(fell), 'other cell', 'other cells') if lines else _count(len(fell), 'cell', 'cells')}:"
+                )
+                lines += [
+                    f"  {_row_label(row)}: {_fall_words(row)}"
+                    for _, row in fell.iterrows()
+                ]
+        if lines:
+            raise AssertionError("\n".join(lines))
+        if not fell.empty:
+            row = fell.iloc[0]
+            warnings.warn(
+                f"No cell is changed and worse, but the score fell by {_SCORE_FALL} points or more in "
+                f"{_count(len(fell), 'cell', 'cells')}, such as {_row_label(row)}: {_fall_words(row)}. "
+                f"Print the comparison to see them; assert_no_regression(score_fall={_SCORE_FALL}) fails on them.",
+                UserWarning,
+                stacklevel=2,
+            )
 
     def __str__(self):
         saved = ""
@@ -1393,6 +1448,7 @@ class ScorecardComparison:
         width = len(str(len(self.table)))
         labels = [_row_label(row) for _, row in self.table.iterrows()]
         label_width = max(map(len, labels), default=0)
+        fell = set(self.score_falls.index)
         for change in _CHANGES:
             number = int(counts.get(change, 0))
             if not number:
@@ -1402,11 +1458,18 @@ class ScorecardComparison:
             )
             if change == "unchanged":
                 continue
-            for label, (_, row) in zip(labels, self.table.iterrows()):
+            for label, (index, row) in zip(labels, self.table.iterrows()):
                 if row["change"] == change:
                     lines.append(
                         f"  {'':>{width}}         {label:<{label_width}}   {_row_numbers(row)}"
+                        + (f", {_fall_words(row)}" if index in fell else "")
                     )
+        if fell:
+            lines.append(
+                f"The score fell by {_SCORE_FALL} points or more in the {_count(len(fell), 'cell', 'cells')} above that "
+                f"{'gives' if len(fell) == 1 else 'give'} it, but too few series got worse for the test to be sure. "
+                "More instances would tell."
+            )
         return "\n".join(lines)
 
     def __repr__(self):
@@ -1438,6 +1501,11 @@ def _row_numbers(row):
     if row["newly_passing"]:
         text += f", {int(row['newly_passing'])} series now scored"
     return text
+
+
+def _fall_words(row):
+    """``score 94 -> 27, 3 series further off``, for a cell whose score fell."""
+    return f"score {row['baseline_score']:.0f} -> {row['score']:.0f}, {int(row['series_worse'])} series further off"
 
 
 def _error(value):
