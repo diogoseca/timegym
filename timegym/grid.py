@@ -3,6 +3,7 @@
 from __future__ import annotations
 import math
 from collections.abc import Mapping
+from copy import copy
 from dataclasses import dataclass, field
 from typing import Callable
 import numpy as np
@@ -1228,6 +1229,107 @@ def _built_in(key):
     return PATTERNS[key] if key in PATTERNS else MORE_PATTERNS.get(key)
 
 
+# %% ../source/13_scorecard.ipynb #grid-index
+# Dates made from a frequency start here: a Monday, and the first day of a month, a quarter and a year.
+_FIRST_DATE = "2001-01-01"
+
+
+def _index_labels(index, count):
+    """The first ``count`` labels that ``index`` stands for, as ``_checked_index`` returned it."""
+    if isinstance(index, int):
+        return pd.RangeIndex(index, index + count)
+    if isinstance(index, str):
+        try:
+            return pd.date_range(_FIRST_DATE, periods=count, freq=index)
+        except (ValueError, OverflowError) as error:
+            raise ValueError(
+                f"index={index!r} gives no dates from {_FIRST_DATE}: {error}. Pass a pandas frequency such as "
+                '"D" (days), "MS" (month starts) or "h" (hours), or a pandas Index of your own, such as '
+                'pd.date_range("2024-01-01", periods=200)'
+            ) from error
+    if len(index) < count:
+        raise ValueError(
+            f"index has {len(index)} labels, but each series needs {count}: one for every step of "
+            "the history and every step to forecast"
+        )
+    return index[:count]
+
+
+def _checked_index(index):
+    """``index=`` as the grid keeps it: None for the labels 0, 1, 2, ..., else a whole number, a frequency or an Index."""
+    if index is None:
+        return None
+    if isinstance(index, (int, np.integer)) and not isinstance(index, bool):
+        return int(index)
+    if not isinstance(index, (str, pd.Index)):
+        raise TypeError(
+            'index must be a pandas frequency such as "D", a whole number to count the steps from, or a '
+            f"pandas Index of your own; got a {type(index).__name__}"
+        )
+    labels = _index_labels(index, 2) if isinstance(index, str) else index
+    if not (labels.is_unique and labels.is_monotonic_increasing):
+        raise ValueError(
+            "index must give labels that increase from step to step, each used once"
+        )
+    return index
+
+
+class _WithIndex:
+    """A scenario's cases under other labels: the same history, future and answer key, step for step.
+
+    The manifest says under ``index`` which labels they are, so a report replays: the frequency or the first
+    number. For an Index of your own it holds a description, which cannot be turned back into labels.
+    """
+
+    def __init__(self, scenario, index):
+        self.scenario, self.index = scenario, index
+        self.kind = scenario.kind
+        if hasattr(scenario, "horizon") and (
+            hasattr(scenario, "history_length") or hasattr(scenario, "context_length")
+        ):
+            self.history_length, self.horizon = (
+                _history_length_of(scenario),
+                scenario.horizon,
+            )
+            _index_labels(
+                index, self.history_length + self.horizon
+            )  # refused before any series is drawn
+
+    def generate(self, seed=None):
+        """The wrapped scenario's case for ``seed``, relabelled."""
+        case = self.scenario.generate(seed)
+        task, steps = case.task, len(case.task.history)
+        labels = _index_labels(self.index, steps + len(task.future_index))
+        future = labels[steps:]
+        inputs = task.inputs.set_axis(labels) if len(task.inputs.columns) else None
+        relabelled = ForecastTask(
+            task.history.set_axis(labels[:steps]),
+            future,
+            task.context,
+            inputs,
+            task.known_ahead,
+            task.missing,
+        )
+        reference = copy(case.reference)
+        if hasattr(reference, "index"):
+            reference.index = future
+        description = (
+            self.index
+            if isinstance(self.index, (int, str))
+            else {
+                "dtype": str(labels.dtype),
+                "first": str(labels[0]),
+                "last": str(labels[-1]),
+            }
+        )
+        return Case(
+            relabelled,
+            case.observed.set_axis(future),
+            reference,
+            {**case.manifest, "index": description},
+        )
+
+
 # %% ../source/13_scorecard.ipynb #grid-cells
 @dataclass(frozen=True)
 class GridCell:
@@ -1416,7 +1518,9 @@ def _checked_scenario(pattern, noise_sd, history_length, horizon):
 
 
 @_renamed_keywords(context_length="history_length")
-def scenario_grid(patterns=None, noise_levels=2, *, history_length=120, horizon=24):
+def scenario_grid(
+    patterns=None, noise_levels=2, *, history_length=120, horizon=24, index=None
+):
     """Return one GridCell per pattern and noise level, rows first.
 
     ``patterns`` lists keys of ``PATTERNS`` (all ten by default, in their
@@ -1434,6 +1538,13 @@ def scenario_grid(patterns=None, noise_levels=2, *, history_length=120, horizon=
     draws one case per cell before anything runs and says what is missing.
     ``noise`` is the noise level's standard deviation; a pattern may use it
     or ignore it. The old keyword ``context_length=`` still works and warns.
+
+    ``index`` labels the steps of every series, which are 0, 1, 2, ... by
+    default: a pandas frequency such as ``"D"`` or ``"MS"`` for dates from
+    2001-01-01, a whole number to count them from, or a pandas Index of your
+    own with a label for every step of the history and the horizon (the
+    first ones are used). Only the labels change; the numbers and the
+    answer key do not.
     """
     found = _grid_patterns(patterns)
     history_length = positive_int(history_length, "history_length")
@@ -1441,15 +1552,14 @@ def scenario_grid(patterns=None, noise_levels=2, *, history_length=120, horizon=
     if history_length < 8:
         raise ValueError("The scorecard grid needs a history_length of at least 8")
     levels = _noise_levels(noise_levels)
+    index = _checked_index(index)
+
+    def scenario(pattern, sd):
+        made = _checked_scenario(pattern, sd, history_length, horizon)
+        return made if index is None else _WithIndex(made, index)
+
     return [
-        GridCell(
-            pattern.key,
-            pattern.title,
-            name,
-            sd,
-            _checked_scenario(pattern, sd, history_length, horizon),
-            pattern,
-        )
+        GridCell(pattern.key, pattern.title, name, sd, scenario(pattern, sd), pattern)
         for pattern in found
         for name, sd in levels
     ]

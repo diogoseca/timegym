@@ -711,6 +711,7 @@ class Pipeline:
         noise_levels=None,
         history_length=None,
         horizon=None,
+        index=None,
         keep_data=False,
         simulate_attainable=False,
         interval_level=None,
@@ -737,10 +738,17 @@ class Pipeline:
         draws. ``seed=None`` picks a fresh base seed and records it in
         ``result.metadata["seed"]``. An explicit ``seeds`` list replaces both.
 
+        ``index`` labels the steps of every series drawn, which are 0, 1, 2, ...
+        by default. A pandas frequency such as ``"D"`` (days) or ``"MS"``
+        (month starts) gives them dates from 2001-01-01, a whole number such as
+        1000 counts them from there, and a pandas Index of your own labels them
+        in order. Only the labels change, not the numbers or the answer key, so
+        a model that doesn't read the labels gets the same scores.
+
         ``cases`` takes ready-made cases instead, such as your own data cut
         with ``timegym.cases_from_series``: each is forecast as given and
         nothing is generated, so it cannot be combined with what to forecast,
-        ``seeds``, ``seed``, ``instances`` or the scorecard's settings. A
+        ``seeds``, ``seed``, ``instances``, ``index`` or the scorecard's settings. A
         case's manifest needs no ``kind`` or ``seed``; without them it is
         labelled ``case`` and has no seed. Cases with the same ``kind`` share a
         row of the plots. Real data has no answer key, so such a run has no
@@ -805,6 +813,7 @@ class Pipeline:
             noise_levels=noise_levels,
             history_length=history_length,
             horizon=horizon,
+            index=index,
             keep_data=keep_data,
             simulate_attainable=simulate_attainable,
             interval_level=interval_level,
@@ -833,6 +842,7 @@ class Pipeline:
         noise_levels=None,
         history_length=None,
         horizon=None,
+        index=None,
         simulate_attainable=False,
         interval_level=None,
         old_scenarios=False,
@@ -882,6 +892,11 @@ class Pipeline:
                     f"{', '.join(given)} {'belongs' if len(given) == 1 else 'belong'} to the "
                     "scorecard, and cases=[...] have none: "
                     "nobody knows the answer key of real data"
+                )
+            if index is not None:
+                raise ValueError(
+                    "index labels the series TimeGym draws, and your cases carry labels of their own; "
+                    "to change them, relabel your series before cutting it into cases"
                 )
         if self.steps:
             SklearnForecaster(self.steps, self.window_length)
@@ -935,7 +950,7 @@ class Pipeline:
         seeds, seeding = _instance_seeds(seeds, seed, instances, default_instances)
         if old_scenarios and scenarios is None:
             scenarios = default_scenarios()
-        cells, grid = _run_rows(scenarios, noise_levels, history_length, horizon)
+        cells, grid = _run_rows(scenarios, noise_levels, history_length, horizon, index)
         if not seeds:
             raise ValueError("Provide at least one scenario and one seed")
         results = []
@@ -1292,6 +1307,12 @@ def _replay_case(report: TestReport, case_index=0):
         )
     else:
         scenario = Scenario(**drawn)
+    if isinstance(manifest.get("index"), dict):
+        raise ValueError(
+            f"Case {case_index} was drawn under an index of your own, from {manifest['index']['first']} "
+            f"to {manifest['index']['last']}, which a report does not keep, so it cannot be drawn "
+            "again and replayed"
+        )
     # Metrics asked for by name from timegym.metrics are computed again; your own are left out of the comparison.
     # A report saved by TimeGym 1.14.1 or earlier lists them under "scores".
     requested = saved_metadata.get("metrics", saved_metadata.get("scores"))
@@ -1309,6 +1330,7 @@ def _replay_case(report: TestReport, case_index=0):
         seed=0,
         instances=None,
         cases=None,
+        index=manifest.get("index"),
         keep_data=False,
         metrics=metrics,
         checks=checks,

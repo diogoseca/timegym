@@ -480,7 +480,9 @@ higher_is_better=False, seed=0)` says whether the forecaster behind `result`,
 a run or a report, is better or worse than a baseline on the same cases, or
 shows no clear difference. `baseline` is a run or a report too. Both must come
 from the same cases, in the same order: it pairs them by position and refuses two reports whose case
-manifests differ, naming the first difference. Name the model where you make
+manifests differ, naming the first difference. The same series under other
+labels ([`index=`](scorecard.md#dates-other-numbers-and-short-histories)) count
+as the same cases. Name the model where you make
 it, with `Pipeline(model, name=...)`, not in the case manifest. `metric` is
 any metric in `case.metrics`, your own included; lower is better unless
 `higher_is_better=True`.

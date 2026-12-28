@@ -52,7 +52,7 @@ the AR and random-walk rows it is measurement noise on top of the hidden
 process, so the answer key comes from an exact Kalman filter.
 
 `scenario_grid(patterns=None, noise_levels=2, *, history_length=120,
-horizon=24)` returns one `GridCell(pattern, title, noise, noise_sd, scenario,
+horizon=24, index=None)` returns one `GridCell(pattern, title, noise, noise_sd, scenario,
 definition)` per pattern and noise level, rows first. Each `scenario` is an
 ordinary `Scenario` that can also be passed to `pipeline.run`, and `definition` is the `Pattern` the row comes from.
 `patterns` takes keys of `PATTERNS` and `MORE_PATTERNS` and Patterns of your own
@@ -358,7 +358,7 @@ out.
 TimeGym cuts the history from the future and builds the case and its answer
 key. Before anything runs, the grid draws one series per cell and says what is
 missing or has the wrong length. A kind of series that needs more, such as
-dates, can give `build(noise, history_length,
+values that follow the calendar, can give `build(noise, history_length,
 horizon)` instead, returning an object with `generate(seed)`, `kind`,
 `history_length` and `horizon`, as `Scenario` has, whose cases carry an answer
 key. A Pattern takes `simulate` or `build`, not both.
@@ -435,6 +435,66 @@ draws a fresh seed and keeps it on `card.seed` and in the report metadata, so
 an interesting run can be repeated. Raise `instances` (20 or 30) when comparing
 close models.
 
+## Dates, other numbers and short histories
+
+Unless you say otherwise, every series is labelled 0, 1, 2, ... and has 120
+steps of history, ten whole cycles of 12. Your own data has dates, or numbers
+that start elsewhere, and often a shorter history. Forecasting code reads those
+labels and that length: it counts the steps to forecast, places dates on a time
+axis, looks up where a cycle stands. A bug there can stay hidden on the default
+series, so try the same rows in other settings:
+
+```python
+import pandas as pd
+
+Pipeline(model).run(index="D")               # days from 2001-01-01
+Pipeline(model).run(index="MS")              # the first day of each month
+Pipeline(model).run(index=1000)              # 1000, 1001, 1002, ...
+Pipeline(model).run(index=pd.period_range("2001-01", periods=144, freq="M"))
+Pipeline(model).run(history_length=125)      # the history ends inside a cycle
+Pipeline(model).run(history_length=10)       # less than one cycle
+```
+
+`index` takes a pandas frequency, a whole number, or a pandas Index of your own
+with a label for every step of the history and the horizon; its first labels
+are used. It works for `Scenario` objects too, and not for `cases=`, which
+carry labels of their own. `history_length` goes down to 8.
+
+Only the labels change. The numbers, what happened and the answer key are the
+same under any `index`, so two runs that differ only in it can be compared:
+
+```python
+import numpy as np
+
+plain = Pipeline(model).run(instances=30)
+dated = Pipeline(model).run(instances=30, index="D")
+print(dated.scorecard.compare(plain.scorecard))    # the point forecasts
+
+# the ranges, for a model that gives quantiles
+moved = ~np.isclose(dated.metrics["pinball"], plain.metrics["pinball"])
+print(moved.sum(), "of", len(moved), "series changed")
+print(dated.compare(plain, metric="pinball"))      # and whether they got worse
+```
+
+"Unchanged" in every cell means that the model gives the same point forecasts
+whatever the labels, and this needs no version of the model that you already
+trust. Look at the count for the ranges even when they did not get worse: a
+model that ignores the labels changes none, as long as it gives the same answer
+twice. One that draws random numbers for its ranges needs a fixed seed first, or
+they move from run to run whatever the labels. A model that reads the calendar
+may rightly change: one that fits a line to days sees months of 28 to 31 days
+under `"MS"`. A large change is worth a look in any model, since the numbers are
+the same.
+
+Two things to know when you read a card made this way:
+
+- The cycles stay 12 steps long, which is a year under `"MS"` and 12 days under
+  `"D"`. A model that picks its season from the dates, such as 7 for days,
+  looks for a cycle these series don't have.
+- The stored attainable scores hold under any `index`. At another
+  `history_length` the column is empty unless you pass
+  `simulate_attainable=True`.
+
 ## Compare with a saved baseline
 
 This is a regression test for forecast quality: a test that a model has not
@@ -469,7 +529,8 @@ enough to commit beside the tests.
 `compare(baseline, *, alpha=0.05)` takes such a file or another `Scorecard`
 and returns a `ScorecardComparison`; both give the same result. The two cards
 must have the same grid, seed and number of instances, so that they drew the
-same series: otherwise `compare` raises `ValueError` and says what differs. A
+same series (the labels given by `index` are not part of the grid): otherwise
+`compare` raises `ValueError` and says what differs. A
 file that is not a baseline, or one written in a newer format than this
 TimeGym reads, raises `ValueError` too. Series come from the seed and from
 TimeGym's generators, so if a TimeGym release draws other series for the same
