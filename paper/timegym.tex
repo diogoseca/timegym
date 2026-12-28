@@ -179,7 +179,7 @@
 
 % END GENERATED MACROS
 
-\title{\sffamily\bfseries\color{ink}TimeGym: What Can Your Forecaster Learn,\\ and What Is Broken?}
+\title{\vspace{-2.6em}\sffamily\bfseries\color{ink}TimeGym: What Can Your Forecaster Learn,\\ and What Is Broken?}
 \author{Diogo Seca}
 \date{2026-12-28\\\small TimeGym 1.32.3}
 
@@ -187,29 +187,22 @@
 \maketitle
 
 \begin{abstract}
-A forecasting pipeline can be wrong without failing. Values land four hours
-late, a scaler is never undone, a loop keeps reading old inputs, and out
-comes a forecast of the right shape. Its error alone cannot say whether to
-blame a bug, a model that misses a pattern, or noise that nobody could
+A forecasting pipeline can be wrong without failing: the values land four
+hours late, and the forecast still has the right shape. Its error alone
+cannot say whether to blame a bug, a weak model, or noise that nobody could
 predict. TimeGym, an open-source Python package, pulls the three apart. It
-tests a pipeline on series whose generating rules are known, so every test
-comes with an answer key: the best forecast that anyone who knew those
-rules could make from the history. The distance to that key is the error
-that knowing the rules would have avoided; nobody could avoid the rest. One
-picture scores a pipeline from 0 to 100 on ten kinds of series, and a set
-of checks looks for bugs. To test the checks we planted bugs, by hand and,
-in a study registered before it ran, with a tool that rewrites code.
-Of those that ran and changed the forecasts, checks of dates and shapes
-caught few, checks that shift the history caught half, and an alarm on the
-distance from the answer key caught most. Comparing with a trusted version
-of the pipeline caught all or nearly all. Two results surprised us. Fixing
-a bug can make forecasts worse: on a random walk with drift, the broken
-loop beat the correct one. And sampled futures can be shuffled until no
-path is realistic without changing their CRPS, a standard score for
-probabilistic forecasts. Scorecards of nine forecasting models, from the
-last value to the pretrained Chronos, show where each one stops and whether
-more data would help. The package, the study plans, the saved results and
-the scripts that rerun the studies are open in the GitHub repository
+generates series from known rules, so every test comes with an answer key:
+the best forecast that anyone who knew those rules could make from the
+history. One picture scores a pipeline against that key, from 0 to 100, on
+ten kinds of series. Scorecards of nine forecasting models show where each
+one stops and whether more data would help. We also planted bugs to test
+the package's checks. Of those that changed a forecast, checks of dates and
+shapes caught few, the distance from the answer key exposed most, and a
+comparison with a trusted version of the code caught nearly all. Two
+results surprised us. Fixing a bug can make forecasts worse. And sampled
+futures can be shuffled until no path is realistic without changing their
+CRPS, a standard score for probabilistic forecasts. The code, study plans
+and results are open in the GitHub repository
 \href{https://github.com/diogoseca/timegym}{diogoseca/timegym}.
 \end{abstract}
 
@@ -223,7 +216,7 @@ time-zone slip in the code, so that every value lands four hours late. The
 first needs nothing, the second needs a better model, and the third needs
 a debugger. The error does not say which is which.
 
-\begin{figure}[t]
+\begin{figure}[!b]
 \centering
 % BEGIN VECTOR FIGURE paper-causes
 % Generated vector scene; SVG and PNG use the same plotted geometry.
@@ -502,12 +495,11 @@ a debugger. The error does not say which is which.
 \endgroup
 
 % END VECTOR FIGURE paper-causes
-\caption{\textbf{One error, three causes.} Three forecasts of a daily
-cycle, built so that each has an expected squared error of 4. The answer
-key (black) is the best forecast that the rule behind the series allows.
-It splits the error into a part nobody could avoid (gray) and a part that
-a better forecast would (hatched). A second implementation of the same
-model then tells the wrong model from the bug.}
+\caption{\textbf{One error, three causes.} Each forecast has an expected
+squared error of 4. The answer key (black) splits it into a part nobody
+could avoid (gray) and a part that a better forecast would (hatched). A
+second implementation of the same model then tells the wrong model from the
+bug.}
 \label{fig:causes}
 \end{figure}
 
@@ -2139,26 +2131,6 @@ equations and settings.
 \subsection{Reading a scorecard}
 \label{sec:grades}
 
-% Declared here so that it lands on the page of Sections 3 and 4.
-\begin{table}[t]
-\centering\small
-\caption{\textbf{Three studies, with less and less choice left to us.} In
-the third a tool chose most of the bugs, and the plan was public before
-the study ran.}
-\label{tab:studies}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.13\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}@{}}
-\toprule
- & \head{Study 1} & \head{Study 2} & \head{Study 3} \\
-\midrule
-Question & Does each check do what it claims? & Which checks see a bug inside the code? & Do the answers hold for bugs that we did not pick? \\\addlinespace[2.5pt]
-Bugs & 8 ways to damage a finished forecast & 4 placed by hand in the code & \ThirdGenerated{} generated by a tool, 16 written by hand, and the 4 of Study 2 \\\addlinespace[2.5pt]
-Pipeline & Exact answer keys, damaged on purpose & Ridge on six lags, forecasting step by step & The same kind of Ridge pipeline, gradient boosting, and two neural networks \\\addlinespace[2.5pt]
-Series & 64 per bug & 64 per bug in each of 6 conditions & 93 per bug in each of 6 conditions \\\addlinespace[2.5pt]
-Plan & Fixed before the run & Fixed before the run & Published before the run, with the outcomes we expected \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 Figure~\ref{fig:scorecard} is the scorecard of a plain Ridge regression.
 On pure noise it scores \ScorecardNoiseScore{} where 99 is attainable. It
 loses those points to its own appetite: it estimates 25 coefficients from
@@ -2179,6 +2151,26 @@ by about \ScorecardNoiseSD{} points on noise and by up to
 
 \section{Checks that see what a score cannot}
 \label{sec:contracts}
+
+% Declared here so that it lands on the page of Sections 3 and 4.
+\begin{table}[t]
+\centering\small
+\caption{\textbf{Three studies, with less and less choice left to us.} In
+the third a tool chose most of the bugs, and the plan was public before
+the study ran.}
+\label{tab:studies}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.13\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}@{}}
+\toprule
+ & \head{Study 1} & \head{Study 2} & \head{Study 3} \\
+\midrule
+Question & Does each check do what it claims? & Which checks see a bug inside the code? & Do the answers hold for bugs that we did not pick? \\\addlinespace[2.5pt]
+Bugs & 8 ways to damage a finished forecast & 4 placed by hand in the code & \ThirdGenerated{} generated by a tool, 16 written by hand, and the 4 of Study 2 \\\addlinespace[2.5pt]
+Pipeline & Exact answer keys, damaged on purpose & Ridge on six lags, forecasting step by step & The same kind of Ridge pipeline, gradient boosting, and two neural networks \\\addlinespace[2.5pt]
+Series & 64 per bug & 64 per bug in each of 6 conditions & 93 per bug in each of 6 conditions \\\addlinespace[2.5pt]
+Plan & Fixed before the run & Fixed before the run & Published before the run, with the outcomes we expected \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 A low score does not say why it is low. In Figure~\ref{fig:causes} the
 wrong model and the time-zone slip both score 25. Finding the slip takes a
