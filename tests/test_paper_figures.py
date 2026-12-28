@@ -1,8 +1,11 @@
+from itertools import combinations
 import json
 from pathlib import Path
+import re
 import sys
 import xml.etree.ElementTree as ET
 
+import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'paper'))
@@ -107,3 +110,40 @@ def test_full_render_writes_every_entry_and_its_inputs(tmp_path, monkeypatch):
     assert set(saved) == {'figure-a', 'inputs_sha256'}
     assert set(saved['inputs_sha256']) == {'top.txt'}
     assert 'paper/figure_a.py' in saved['figure-a']['inputs_sha256']
+
+
+def test_the_manuscript_shows_every_figure_in_the_listed_order():
+    import render_figures
+
+    manuscript = (Path(render_figures.ROOT) / 'paper/main.tex').read_text(encoding='utf-8')
+    assert re.findall(r'% BEGIN VECTOR FIGURE ([a-z-]+)', manuscript) == list(render_figures.FIGURES)
+    readme = (Path(render_figures.ROOT) / 'paper/README.md').read_text(encoding='utf-8')
+    assert re.findall(r'\]\(figures/(paper-[a-z-]+)\.svg\)', readme) == list(render_figures.FIGURES)
+
+
+# Machado, Oliveira and Fernandes (2009), severity 1, on linear RGB.
+COLOR_VISION = {
+    'typical': np.eye(3),
+    'protanopia': [[.152286, 1.052583, -.204868], [.114503, .786281, .099216], [-.003882, -.048116, 1.051998]],
+    'deuteranopia': [[.367322, .860646, -.227968], [.280085, .672501, .047413], [-.011820, .042940, .968881]],
+    'tritanopia': [[1.255528, -.076749, -.178779], [-.078411, .930809, .147602], [.004733, .691367, .303900]],
+}
+
+
+def oklab(color, vision):
+    rgb = np.array([int(color[i:i + 2], 16) for i in (1, 3, 5)]) / 255
+    linear = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4)
+    linear = np.clip(np.asarray(COLOR_VISION[vision]) @ linear, 0, 1)
+    cones = np.cbrt(np.array([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566],
+                              [.0883024619, .2817188376, .6299787005]]) @ linear)
+    return np.array([[.2104542553, .7936177850, -.0040720468], [1.9779984951, -2.4285922050, .4505937099],
+                     [.0259040371, .7827717662, -.8086757660]]) @ cones
+
+
+@pytest.mark.parametrize('vision', COLOR_VISION)
+def test_the_series_colors_stay_apart_for_colorblind_readers(vision):
+    import figure_common
+
+    series = [figure_common.BLUE, figure_common.ORANGE, figure_common.GREEN, figure_common.BLACK]
+    distances = [100 * np.linalg.norm(oklab(a, vision) - oklab(b, vision)) for a, b in combinations(series, 2)]
+    assert min(distances) > 10

@@ -94,15 +94,16 @@ def check_followup_conclusions(followup):
                        "the faulty branch is closer to the answer key")
     precision = followup["scorecard_precision"]
     require_conclusion(all(abs(cell["score_first_10"] - cell["figure_score"]) < 1e-9 for cell in precision["cells"]),
-                       "the first ten instances reproduce the Figure 1 scores")
+                       "the first ten instances reproduce the scores of the scorecard figure")
     largest = max(precision["cells"], key=lambda cell: cell["bootstrap_sd"])
     require_conclusion(largest["pattern"] in RANDOM_WALK_ROWS, "the largest score spread is on a random-walk row")
     noise_sd = [cell["bootstrap_sd"] for cell in precision["cells"] if cell["pattern"] in NOISE_ROWS]
     require_conclusion(round(max(noise_sd)) == round(min(noise_sd)), "the noise rows share one rounded score spread")
     noise_scores = {round(cell["figure_score"]) for cell in precision["cells"] if cell["pattern"] in NOISE_ROWS}
-    require_conclusion(len(noise_scores) == 1, "both noise rows score the same at both noise levels in Figure 1")
+    require_conclusion(len(noise_scores) == 1,
+                       "both noise rows score the same at both noise levels in the scorecard figure")
     require_conclusion(all(round(cell["figure_score"]) < 90 for cell in precision["cells"]),
-                       "the Figure 1 pipeline nails no row")
+                       "the pipeline of the scorecard figure nails no row")
     trend = {row["sigma"]: row for row in followup["trend_ar1"]["rows"]}
     low_sigma, high_sigma = min(trend), max(trend)
     require_conclusion(trend[low_sigma]["mean_phi"] > .99, "at low noise the fitted AR(1) coefficient is close to one")

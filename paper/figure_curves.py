@@ -4,19 +4,19 @@ from __future__ import annotations
 from pathlib import Path
 
 from vector_canvas import Canvas
-from figure_common import INK, ORANGE, GRAY, MUTED, GRID, AXIS
-from figure_common import _json, _digest, _sources
+from figure_common import BLUE, GRAY, MUTED, ORANGE
+from figure_common import Axes, _digest, _json, _sources, legend
 
 RESULTS = "experiments/results-v3/part-1/results.json"
 MANIFEST = "experiments/results-v3/part-1/manifest.json"
 # Levels k/240 drawn, k = 1, ..., LEVELS: up to a 10% false-alarm level.
 LEVELS = 24
-SOURCES = (("cosmic_ray", "Generated mutants"), ("catalogue", "Catalogue mutants"), ("study2", "Study 2 bugs"))
-ALARMS = (("answer_key", "Answer key", ORANGE, False), ("loss", "Realized error", INK, True))
+SOURCES = (("cosmic_ray", "Generated bugs"), ("catalogue", "Hand-placed bugs"), ("study2", "Study 2 bugs"))
+ALARMS = (("answer_key", "answer-key alarm", BLUE, "circle", False), ("loss", "error alarm", ORANGE, "square", (3.2, 2.2)))
 
 
 def build_curves(root: Path):
-    """Detection and false-alarm curves of the answer-key and loss alarms, Ridge pipeline of Study 3."""
+    """Detection and false-alarm curves of the answer-key and error alarms, Ridge pipeline of Study 3."""
     root = Path(root)
     results, manifest = _json(root / RESULTS), _json(root / MANIFEST)
     if _digest(root / RESULTS) != manifest["results_sha256"]:
@@ -44,53 +44,35 @@ def build_curves(root: Path):
                 raise ValueError(f"The {alarm} curve of {kind} does not match its per-mutant alarm counts")
         evaluated[kind] = len(rates["loss"])
 
-    canvas = Canvas(width=448, height=206)
-    canvas.text(12, 12, "At the same level, the answer-key alarm flags a larger share of the bugs' cases", size=9.5,
-                weight="bold")
-    canvas.text(12, 27, "Share of each mutant's evaluation cases flagged, averaged over the mutants of a source; "
-                "right, false alarms.", size=7.3, color=MUTED)
-    left, top, width, height, gap = 34, 66, 84, 100, 16
-    panels = [(kind, title, f"{evaluated[kind]} {'bugs' if kind == 'study2' else 'mutants'}", 1.0, "detection")
-              for kind, title in SOURCES]
-    panels.append(("clean", "Bug-free pipeline", "558 clean cases", 0.15, "false_alarm"))
+    canvas = Canvas(width=448, height=164)
+    left, top, width, height, gap = 26, 30, 84, 88, 16
+    panels = [(kind, title, f"{evaluated[kind]} bugs, cases flagged", 1.0, "detection") for kind, title in SOURCES]
+    panels.append(("clean", "No bug", "false alarms (other scale)", 0.15, "false_alarm"))
     plotted = {}
     for index, (kind, title, note, ceiling, field) in enumerate(panels):
-        x0 = left + index * (width + gap)
-        y0 = top
-        x = lambda level: x0 + level / levels[-1] * width
-        y = lambda value: y0 + height - value / ceiling * height
-        canvas.text(x0, y0 - 22, title, size=7.6, weight="bold")
-        canvas.text(x0, y0 - 11, note, size=6.6, color=MUTED)
-        ticks = (0, .25, .5, .75, 1) if ceiling == 1 else (0, .05, .1, .15)
-        for tick in ticks:
-            canvas.line(x0, y(tick), x0 + width, y(tick), color=GRID, width=.45)
-            if index in (0, 3):
-                label = f"{tick:.0%}"
-                canvas.text(x0 - 4 if index == 0 else x0 + width + 4, y(tick), label, size=6.4, color=MUTED,
-                            align="right" if index == 0 else "left")
-        canvas.line(x0, y0 + height, x0 + width, y0 + height, color=AXIS, width=.6)
-        for tick in (0, .05, .1):
-            canvas.line(x(tick), y0 + height, x(tick), y0 + height + 2.5, color=AXIS, width=.5)
-            canvas.text(x(tick), y0 + height + 8, f"{tick:.0%}", size=6.4, color=MUTED, align="center")
-        canvas.line(x(12 / 240), y0, x(12 / 240), y0 + height, color=GRAY, width=.5, dash=True)
+        x0 = left + index * (width + gap) + (6 if index == 3 else 0)
+        canvas.text(x0, 7, title, size=8.4, weight="bold")
+        canvas.text(x0, 18.5, note, size=6.4, color=MUTED)
+        axes = Axes(canvas, (x0, top, width, height), (0, .1), (0, ceiling))
+        axes.ygrid((0, .5, 1) if ceiling == 1 else (0, .05, .1, .15), "{:.0%}".format, labels=index in (0, 3), size=6.4,
+                   side="left" if index == 0 else "right")
+        axes.xaxis((0, .05, .1), "{:.0%}".format, size=6.4)
+        canvas.line(axes.x(.05), top, axes.x(.05), top + height, color=GRAY, width=.6, dash=(1.2, 1.6))
         if field == "false_alarm":
-            canvas.line(x(0), y(0), x(levels[-1]), y(levels[-1]), color=GRAY, width=.6, dash=True)
+            canvas.line(axes.x(0), axes.y(0), axes.x(.1), axes.y(.1), color=GRAY, width=.6, dash=(1.2, 1.6))
         plotted[kind] = {}
-        for alarm, label, color, dashed in ALARMS:
+        for alarm, _, color, shape, dash in ALARMS:
             source = curves[alarm][field] if field == "false_alarm" else curves[alarm][field][kind]
             values = source["pooled"][:LEVELS]
-            canvas.polyline([(x(level), y(value)) for level, value in zip(levels, values)], color=color,
-                            width=1.25, dash=dashed)
-            canvas.circle(x(12 / 240), y(values[11]), r=1.6, color=color)
+            points = axes.points(levels, values)
+            canvas.polyline(points, color=color, width=1.35, dash=dash)
+            for x, y in points[5::6]:
+                canvas.marker(x, y, shape, r=2, color=color)
             plotted[kind][alarm] = values
-        if index == 0:
-            for alarm, label, color, dashed in ALARMS:
-                value = plotted[kind][alarm][11]
-                canvas.text(x(12 / 240) + 4, y(value) + (-6 if alarm == "answer_key" else 7), label, size=6.6,
-                            color=color, weight="bold")
-    canvas.text(left + (4 * width + 3 * gap) / 2, top + height + 22,
-                "Level of the alarm, k/240 (the vertical line marks 12/240, the 5% level)", size=7, align="center")
-
+    canvas.text(left + 2 * width + 1.5 * gap, top + height + 20, "level of the alarm: the false-alarm rate it aims at",
+                size=7, color=MUTED, align="center")
+    legend(canvas, 100, top + height + 37, [("line-circle", BLUE, "distance from the answer key"),
+                                            ("dashed-square", ORANGE, "realized error")], size=7.2, gap=20)
     metadata = {
         "purpose": "The comparison of the two calibrated alarms that protocol 3.0 registered: detection curves",
         "protocol_version": "3.0", "part": "part-1", "learner": "ridge",

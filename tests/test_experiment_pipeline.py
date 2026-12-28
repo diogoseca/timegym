@@ -111,16 +111,16 @@ def test_frozen_fragments_and_macros_are_reproducible():
     pilot, manifest = records('results')
     text = pilot_tex(pilot, manifest, capability_summary(pilot, manifest['protocol']), followup)
     assert text == (ROOT / 'paper/generated-results.tex').read_text()
-    assert 'accompanying capability figure' not in text and 'scikit-learn' not in text
+    assert 'scikit-learn' not in text
     assert r'the estimate falls to about \TrendARPhiHigh{}' in text
     supplement, manifest = records('results-v2')
     text = supplement_tex(supplement, manifest, followup)
     assert text == (ROOT / 'paper/generated-supplement.tex').read_text()
-    assert r'Condition & Branch & C & S & T & N & L & K \\' in text
-    assert r' & Stale state & 0 & 0 & 0 & 64 & 5 & 28 \\' in text
+    assert (r'\head{Condition} & \head{Bug} & \head{Output} & \head{Shift all} & \head{Shift each} & '
+            r'\head{Second} & \head{Error} & \head{Key} \\') in text
+    assert r' & Loop reuses old inputs & 0 & 0 & 0 & 64 & 5 & 28 \\' in text
     assert 'Fresh corrected refit' not in text and 'wall time' not in text
-    assert 'Reduced spread & ---' not in text and 'reduced-spread suites have none and are omitted' in text
-    assert 'clean-minus-faulty mean MSE was +0.5132 [+0.2122, +0.8141]' in text
+    assert r'fixing the bug raised the error by 0.5132 (paired 95\% interval 0.2122 to 0.8141)' in text
     addendum, _ = load_addendum()
     study3 = render_study3.summarize(render_study3.load_study3())
     macros = render_macros(supplement, manifest, records('results')[1], followup, addendum, study3)
@@ -227,7 +227,7 @@ def test_frozen_capability_table_scores():
                  r'Mean reversion (AR(1)) & 68 S & 68 S & 40 S & 40 S & 95 N & 95 N \\',
                  r'Random walk & 100 N & 100 N & 37 F & 37 F & 87 G & 87 G \\']:
         assert line in text
-    assert r'at low ($\sigma=0.25$) and high ($\sigma=2$) innovation noise, over 16 cases each' in text
+    assert r'at low ($\sigma=0.25$) and high ($\sigma=2$) noise, over 16 cases each' in text
     assert 'scores 9 at low noise and 91 at high noise' in text
     assert 'no pass/fail threshold' not in text and 'general model ranking' not in text
 

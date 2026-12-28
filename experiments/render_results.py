@@ -30,15 +30,15 @@ from .common import (answer_key_error, interval_cell, rate_cell, require_conclus
 
 ROOT = Path(__file__).resolve().parents[1]
 FAULT_LABELS = {
-    "clean": "Clean control",
-    "index_shift": "Index shift",
-    "target_swap": "Target-label swap",
-    "horizon_truncation": "Horizon truncation",
-    "nonfinite_point": "Nonfinite point",
-    "quantile_crossing": "Quantile crossing",
-    "sample_axis_swap": "Sample-axis transpose",
-    "variance_shrink": "Variance shrinkage",
-    "dependence_shuffle": "Dependence shuffle",
+    "clean": "None",
+    "index_shift": "Dates one step late",
+    "target_swap": "Two series swapped",
+    "horizon_truncation": "One step missing",
+    "nonfinite_point": "A missing value",
+    "quantile_crossing": "Quantiles out of order",
+    "sample_axis_swap": "Sample axes swapped",
+    "variance_shrink": "Spread too small",
+    "dependence_shuffle": "Samples shuffled",
 }
 MODEL_LABELS = {
     "last_value": "Last value",
@@ -47,7 +47,7 @@ MODEL_LABELS = {
 }
 SCENARIO_LABELS = {kind: Scenario(kind).display_name
                    for kind in ("white_noise", "trend", "seasonal", "ar1", "random_walk")}
-COLORS = ["#087e8b", "#c45b35", "#493b88"]
+COLORS = ["#1f66c1", "#d4580f", "#009e73"]  # told apart with any common color blindness
 TABLE_MODEL_LABELS = {
     "last_value": "Last value",
     "seasonal_12": "Seasonal naive (12)",
@@ -182,33 +182,26 @@ def capability_section(summary, protocol, followup=None):
         return NUMBER_WORDS.get(count, str(count))
 
     lines = [
-        r"\subsection{Study 1: capability profiles}",
-        f"The univariate capability sweep uses {seeds} evaluation seeds, "
-        f"{words(len(protocol['capability_sigma']))} innovation scales, {words(len(scenarios))} kinds of series, "
-        f"and {words(len(models))} unmodified models. Table~\\ref{{tab:capability}} gives each model's "
-        "score (Equation~\\eqref{eq:score}) at the lowest and highest scale. The full three-scale sweep is in "
-        "\\code{figures/capability-curves.pdf} and \\code{capability-summary.csv} of the reproducibility artifact. "
-        "The fitted AR(1) nails white noise and mean reversion and fails on the trend at both scales, "
-        "and gets worse with noise there: at low noise its coefficient is close to 1 and it follows the line, "
-        "while at high noise the estimate falls to about \\TrendARPhiHigh{} and the forecast reverts towards "
-        "the mean of the history, below the trend. "
-        "For the zero-drift random walk, the last value is the answer key. "
-        "Noise matters where a fixed-size pattern competes with it: on the seasonal cycle the fitted AR(1) "
-        f"scores {seasonal_low:.0f} at low noise and {seasonal_high:.0f} at high noise, where the cycle is "
-        "mostly buried and ignoring it costs little.",
+        r"\subsection{Study 1: three simple models}",
+        f"Table~\\ref{{tab:capability}} scores {words(len(models))} simple models on {words(len(scenarios))} kinds "
+        f"of series, over {seeds} series each. The fitted AR(1) nails white noise and mean reversion and fails on "
+        "the trend. More noise makes it worse there: at low noise its coefficient is close to 1 and it follows "
+        "the line, while at high noise the estimate falls to about \\TrendARPhiHigh{} and the forecast falls back "
+        "towards the mean of the history. The last value is the answer key of a random walk without drift. On the "
+        f"seasonal cycle the AR(1) scores {seasonal_low:.0f} at low noise and {seasonal_high:.0f} at high noise, "
+        "where the cycle is mostly buried and ignoring it costs little. "
+        "\\code{figures/capability-curves.pdf} in the repository draws all three noise levels.",
         r"\begin{table}[htbp]\centering\small",
-        f"\\caption{{Score out of 100 (100 matches the answer key) at low ($\\sigma={low:g}$) and high "
-        f"($\\sigma={high:g}$) innovation noise, over {seeds} cases each. N nails it, G good, S struggles, "
-        "F fails. White noise, mean reversion and the random walk score the same at both levels: with a "
-        "zero mean and no drift, a larger $\\sigma$ only rescales the series. The package's scorecard adds "
-        "measurement noise to tell those levels apart. The frozen Study 1 used "
-        f"$\\sigma={low:g}$; the package scorecard's low level is {NOISE_LOW:g}.}}",
+        f"\\caption{{\\textbf{{Scores of three simple models}} at low ($\\sigma={low:g}$) and high "
+        f"($\\sigma={high:g}$) noise, over {seeds} cases each. N nails it, G good, S struggles, F fails. White "
+        "noise, mean reversion and the random walk score the same at both levels, because without a level or a "
+        "drift a larger $\\sigma$ only rescales the series.}",
         r"\label{tab:capability}",
         "\n".join([
-            r"\begin{tabular}{@{}l" + "rr" * len(models) + r"@{}}\toprule",
-            " & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{TABLE_MODEL_LABELS[model]}}}" for model in models) + r" \\",
+            r"\begin{tabular}{@{}l*{" + str(2 * len(models)) + r"}{>{\centering\arraybackslash}p{3.1em}}@{}}\toprule",
+            " & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{\\head{{{TABLE_MODEL_LABELS[model]}}}}}" for model in models) + r" \\",
             "".join(f"\\cmidrule(lr){{{2 + 2*i}-{3 + 2*i}}}" for i in range(len(models))),
-            "Kind of series & " + " & ".join(["Low & High"] * len(models)) + r" \\ \midrule",
+            "\\head{Kind of series} & " + " & ".join(["Low & High"] * len(models)) + r" \\ \midrule",
         ]),
     ]
     for kind in scenarios:
@@ -267,57 +260,46 @@ def render_tex(results, manifest, summary, followup=None):
     require_conclusion(all(row["faulty_status"] == "FAIL" and row["repaired_status"] == "PASS"
                            and row["repaired_mae"] < row["faulty_mae"] for row in inverse["real"])
                        and len(inverse["real"]) == 4, "inverse repair passes and improves MAE at all four real origins")
+    require_conclusion(all(2 * row["repaired_mae"] < row["faulty_mae"] for row in inverse["real"]),
+                       "the repair more than halves the MAE at each of the four real origins")
     repair = fault[protocol["mutations"][0]]["repair_combined"]
     require_conclusion(all(row["repair_combined"] == repair for row in fault.values())
                        and repair == clean["covariance"]
                        and all(not row["repair_contract_alarm"] for row in results["fault_records"]),
                        "repaired outputs retain the clean covariance alarms without contract violations")
     require_conclusion(max_crps < 1e-12, "marginal CRPS changes are numerical roundoff")
+    saved = inverse["synthetic_paired_mae_delta"]
+    require_conclusion(saved["ci95"][1] < 0, "the repair lowers the MAE on the synthetic cases")
 
     lines = [
         "% Generated by experiments/render_results.py; do not edit numerical tables by hand.",
-        r"\subsection{Study 1: fault detection and false alarms}",
-        "Table~\\ref{tab:faults} reports alarms for each corruption. "
-        "The six explicit output violations were detected in every evaluation case. "
-        "Both well-formed ensemble mutations were rejected by the covariance check "
-        "in every case.",
-        r"\begin{table}[htbp]\centering\scriptsize",
-        r"\caption{Alarm counts and Wilson 95\% intervals (percent). Covariance is not run on malformed outputs; --- denotes an undefined result, not a negative result.}",
+        r"\subsection{Study 1: damaged outputs}",
+        "Every broken output format was flagged on every series by the output checks, and both kinds of damage to "
+        "the sampled futures by the joint-spread check (Table~\\ref{tab:faults}). On correct samples that check "
+        f"rejected {clean['covariance']['count']} of {clean['covariance']['n']} "
+        f"({100*clean['covariance']['rate']:.1f}\\%), above its 5\\% level but with an interval that includes it. "
+        "The error alarm sees only point values, so its count stays that of the undamaged forecast unless the "
+        "points themselves are broken. Undoing a damage restored the original output exactly.",
+        r"\begin{table}[htbp]\centering\small",
+        r"\caption{\textbf{Damaged outputs flagged}, of 64, with Wilson 95\% intervals (percent). A dash means that the joint-spread check cannot run on a malformed forecast.}",
         r"\label{tab:faults}",
         r"\begin{tabular}{@{}lccc@{}}\toprule",
-        r"Case & Point-MSE alarm & Output contract & Covariance \\ \midrule",
+        r"\head{Damage} & \head{Error alarm} & \head{Output checks} & \head{Joint-spread check} \\ \midrule",
     ]
     for name in ["clean", *protocol["mutations"]]:
         lines.append(" & ".join([FAULT_LABELS[name], *(rate_cell(fault[name][key]) for key in ("mse", "contract", "covariance"))]) + r" \\")
     lines.extend([
         r"\bottomrule\end{tabular}\end{table}",
-        f"The clean covariance check rejected {clean['covariance']['count']}/{clean['covariance']['n']} cases "
-        f"({100*clean['covariance']['rate']:.1f}\\%; Wilson interval "
-        f"[{100*clean['covariance']['ci95'][0]:.1f}, {100*clean['covariance']['ci95'][1]:.1f}]\\%). "
-        "The observed rate is above the nominal 5\\% per-check level, with an interval that includes 5\\%. "
-        "No threshold was changed to remove these false alarms.",
-        f"The point-MSE cutoff was {results['mse_threshold']:.4f}, the empirical 95th percentile "
-        f"from {protocol['development_seeds'][1]-protocol['development_seeds'][0]} development cases. "
-        f"It alarmed on {clean['mse']['count']}/{clean['mse']['n']} clean cases. It detects invalid point "
-        "arrays, but ignores index labels, target names, quantiles, and trajectory samples. "
-        "Where a mutation leaves the point values unchanged, its alarms are identical to "
-        "the clean alarms and supply no mutation-specific evidence.",
-        "Disabling an output mutation restored the exact clean output, including its "
-        f"sample array. Repaired outputs had zero contract violations and the same "
-        f"{repair['count']}/{repair['n']} covariance alarms as the clean control.",
-        r"\subsection{Study 1: marginal invariance and joint-score response}",
-        "Table~\\ref{tab:dependence} varies the proportion of ensemble rows selected "
-        "for coordinate-wise permutation. Every empirical marginal is preserved "
-        "at every strength, as checked directly in the runner. The maximum absolute "
-        f"CRPS difference across all cases and strengths was {scientific_tex(max_crps)}. "
-        "Energy and variogram scores both worsened on average at full permutation; "
-        "their paired intervals exclude zero for this setting. Their raw "
-        "effect magnitudes have different units and must not be used to rank their sensitivity.",
+        r"\subsection{Study 1: shuffled futures}",
+        "Table~\\ref{tab:dependence} gives the numbers behind the right panel of Figure~\\ref{fig:dependence}. "
+        "The runner checked that every shuffle left the values at each step and series unchanged; the largest "
+        f"change of the CRPS was {scientific_tex(max_crps)}, which is rounding. The two scores have different "
+        "units, so their sizes cannot be compared.",
         r"\begin{table}[htbp]\centering\small",
-        r"\caption{Mutated minus clean score, mean and paired 95\% t interval over 64 independent cases. CRPS is unchanged at every strength up to floating-point roundoff and is not tabulated. Intervals are exploratory and not multiplicity-adjusted.}",
+        r"\caption{\textbf{Score of the shuffled futures minus score of the original ones}, mean over 64 series with paired 95\% $t$ interval. Intervals are not adjusted for multiple comparisons.}",
         r"\label{tab:dependence}",
         r"\begin{tabular}{@{}rcc@{}}\toprule",
-        r"Strength & Energy & Variogram \\ \midrule",
+        r"\head{Share shuffled} & \head{Energy score} & \head{Variogram score} \\ \midrule",
     ])
     for strength in protocol["dependence_strengths"]:
         row = results["dependence_summary"][str(float(strength))]
@@ -327,36 +309,27 @@ def render_tex(results, manifest, summary, followup=None):
     ])
     lines.extend(capability_section(summary, protocol, followup))
     lines.extend([
-        r"\subsection{Study 1: an inverse-scaling repair}",
-        "A separate predictor standardizes its training history and forecasts the "
-        "mean in standardized units. The fault omits the inverse transform; the "
-        "repair applies the training mean and scale. The historical-mean predictor "
-        "is shift equivariant, so this particular metamorphic relation is a valid "
-        "declared contract. On white-noise cases with mean 5 and innovation scale 2, "
-        f"the relation failed for {inverse['synthetic_fault_detection']['count']}/{inverse['synthetic_fault_detection']['n']} "
-        f"faulty fits (Wilson 95\\% interval "
-        f"[{100*inverse['synthetic_fault_detection']['ci95'][0]:.1f}, {100*inverse['synthetic_fault_detection']['ci95'][1]:.1f}]\\%) "
-        f"and {inverse['synthetic_repair_failure']['count']}/{inverse['synthetic_repair_failure']['n']} repaired fits "
-        f"([{100*inverse['synthetic_repair_failure']['ci95'][0]:.1f}, {100*inverse['synthetic_repair_failure']['ci95'][1]:.1f}]\\%). "
-        "The paired repaired-minus-faulty MAE difference was "
-        f"{interval_cell(inverse['synthetic_paired_mae_delta'])} (95\\% t interval).",
-        "We then apply the same known omission and repair to AirPassengers, the "
-        "monthly 1949--1960 international-airline passenger series in thousands~\\cite{rAirPassengers}. "
-        "All scaling statistics are fitted on each training prefix. The four "
-        "ordered origins each forecast the next 12 months; their results are "
-        "reported separately because they are not independent series replicates.",
+        r"\subsection{Study 1: one scaling bug, and a real series}",
+        "A forecaster standardizes its history and predicts the mean. The bug leaves out the step that undoes the "
+        f"scaling. On white noise the shift check failed for {inverse['synthetic_fault_detection']['count']} of "
+        f"{inverse['synthetic_fault_detection']['n']} series with the bug and for "
+        f"{inverse['synthetic_repair_failure']['count']} of {inverse['synthetic_repair_failure']['n']} without it, "
+        f"and the fix lowered the mean absolute error by {-saved['mean']:.2f} (paired 95\\% interval "
+        f"{-saved['ci95'][1]:.2f} to {-saved['ci95'][0]:.2f}). "
+        "Table~\\ref{tab:real} repeats the test on AirPassengers, the monthly count of "
+        "international airline passengers from 1949 to 1960~\\cite{rAirPassengers}. The shift check fails before "
+        "the fix and passes after it at all four dates, and the fix more than halves the error at each. The fixed "
+        "model is still a poor one for a series that grows and has seasons.",
         r"\begin{table}[htbp]\centering\small",
-        r"\caption{AirPassengers inverse-scaling illustration. MAE is in thousands of passengers. The declared shift relation fails before and passes after repair at all four origins.}",
+        r"\caption{\textbf{AirPassengers with and without the scaling bug.} Mean absolute error over the next 12 months, in thousands of passengers.}",
         r"\label{tab:real}",
         r"\begin{tabular}{@{}lrrr@{}}\toprule",
-        r"Last training month & Faulty MAE & Repaired MAE & Difference \\ \midrule",
+        r"\head{Last month seen} & \head{With the bug} & \head{Fixed} & \head{Change} \\ \midrule",
     ])
     for row in inverse["real"]:
-        lines.append(f"{row['origin']} & {row['faulty_mae']:.2f} & {row['repaired_mae']:.2f} & {row['repaired_mae']-row['faulty_mae']:+.2f}" + r" \\")
+        lines.append(f"{row['origin']} & {row['faulty_mae']:.2f} & {row['repaired_mae']:.2f} & $-${row['faulty_mae']-row['repaired_mae']:.2f}" + r" \\")
     lines.extend([
         r"\bottomrule\end{tabular}\end{table}",
-        "Repair improves MAE at every displayed origin, but the repaired historical "
-        "mean remains a poor model of this growing seasonal series.",
     ])
     return "\n\n".join(lines) + "\n"
 

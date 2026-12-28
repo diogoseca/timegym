@@ -150,7 +150,7 @@ def test_the_scorecard_settings_table_matches_the_package():
     from timegym.grid import scenario_grid
 
     text = (ROOT / "paper/main.tex").read_text(encoding="utf-8")
-    table = text.split(r"\label{tab:families}")[1].split(r"\label{tab:scorecard-settings}")[0]
+    table = text.split(r"\caption{\textbf{The ten rows of the scorecard}")[1].split(r"\end{table}")[0]
     words = " ".join(table.split())
     cells = scenario_grid()
     rows = {}
