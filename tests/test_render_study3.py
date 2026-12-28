@@ -58,11 +58,11 @@ def test_the_abstract_words_match_the_mutant_counts(summary):
     changed = macros["ThirdSilent"]
     abstract = (ROOT / "paper/main.tex").read_text(encoding="utf-8").split(r"\end{abstract}")[0]
     words = " ".join(abstract.split())
-    assert "Comparing with a trusted version of the pipeline caught all or nearly all." in words
+    assert "and a comparison with a trusted version of the code caught nearly all." in words
     assert macros["ThirdSecondCaught"] == changed and macros["ThirdPairedCaught"] >= 0.95 * changed
-    assert ("checks of dates and shapes caught few, checks that shift the history caught half, and an alarm on the "
-            "distance from the answer key caught most.") in words
-    assert 2 * macros["ThirdShiftCaught"] == changed and macros["ThirdOutputCaught"] <= 0.1 * changed
+    assert ("Of those that changed a forecast, checks of dates and shapes caught few, the distance from the answer "
+            "key exposed most,") in words
+    assert macros["ThirdOutputCaught"] <= 0.1 * changed
     assert macros["ThirdKeyCaught"] >= 0.8 * changed
     # The introduction calls the answer-key alarm sharper than the error alarm.
     assert macros["ThirdCurveKeyGenerated"] > macros["ThirdCurveErrorGenerated"]
