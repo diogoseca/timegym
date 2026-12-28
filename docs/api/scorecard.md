@@ -464,17 +464,25 @@ Only the labels change. The numbers, what happened and the answer key are the
 same under any `index`, so two runs that differ only in it can be compared:
 
 ```python
+import numpy as np
+
 plain = Pipeline(model).run(instances=30)
 dated = Pipeline(model).run(instances=30, index="D")
 print(dated.scorecard.compare(plain.scorecard))    # the point forecasts
-print(dated.compare(plain, metric="pinball"))      # the ranges, for a model that gives quantiles
+
+# the ranges, for a model that gives quantiles
+moved = ~np.isclose(dated.metrics["pinball"], plain.metrics["pinball"])
+print(moved.sum(), "of", len(moved), "series changed")
+print(dated.compare(plain, metric="pinball"))      # and whether they got worse
 ```
 
 "Unchanged" in every cell means that the model gives the same point forecasts
 whatever the labels, and this needs no version of the model that you already
-trust. A model that reads the calendar may rightly change: one that fits a line
-to days sees months of 28 to 31 days under `"MS"`. A large change is worth a
-look in any model, since the numbers are the same.
+trust. Look at the count for the ranges even when they did not get worse: a
+model that ignores the labels changes none. A model that reads the calendar may
+rightly change: one that fits a line to days sees months of 28 to 31 days under
+`"MS"`. A large change is worth a look in any model, since the numbers are the
+same.
 
 Two things to know when you read a card made this way:
 
