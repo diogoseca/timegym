@@ -479,10 +479,12 @@ print(dated.compare(plain, metric="pinball"))      # and whether they got worse
 "Unchanged" in every cell means that the model gives the same point forecasts
 whatever the labels, and this needs no version of the model that you already
 trust. Look at the count for the ranges even when they did not get worse: a
-model that ignores the labels changes none. A model that reads the calendar may
-rightly change: one that fits a line to days sees months of 28 to 31 days under
-`"MS"`. A large change is worth a look in any model, since the numbers are the
-same.
+model that ignores the labels changes none, as long as it gives the same answer
+twice. One that draws random numbers for its ranges needs a fixed seed first, or
+they move from run to run whatever the labels. A model that reads the calendar
+may rightly change: one that fits a line to days sees months of 28 to 31 days
+under `"MS"`. A large change is worth a look in any model, since the numbers are
+the same.
 
 Two things to know when you read a card made this way:
 
