@@ -14,6 +14,7 @@ Render the frozen records without running any study:
 ```bash
 .venv/bin/python -m experiments.render_results
 .venv/bin/python -m experiments.render_study3
+.venv/bin/python -m experiments.render_study3_followup
 .venv/bin/python -m experiments.render_supplement
 .venv/bin/python paper/render_figures.py
 .venv/bin/python paper/build_standalone.py
@@ -610,3 +611,51 @@ start otherwise, and every manifest names that commit. Nothing is written to `re
 The first command uses the study lock, the second the environment of `zoo/requirements-zoo.txt` and the third that of
 `zoo/requirements-chronos.txt`, both with the repository on `PYTHONPATH`. Both runners keep finished units
 of work in the output folder and continue from them when they are started again.
+
+### The run and its records
+
+The follow-up was run on 28 December 2026 on Linux (x86-64, four cores) with Python 3.13, one thread per process, from
+commit fc679be, which holds the plan. Its records are the folders of `experiments/results-v3-followup/`:
+
+| Folder | Files |
+|---|---|
+| `network/` | `results.json`, and for each of the three comparisons (`matched_seed`, `different_seeds`, `calibrated_shift`) the counts at each step, every decision and the alarms on the clean pipeline; `shift_classification.csv`, `warnings.csv` |
+| `errors/` | per model, `<model>.json` with the unavoidable and avoidable error of every series, cell and history length, its manifest and its run time |
+| `summary/` | one CSV file per plot or table, and `summary.json` with the controls and what became of each expectation |
+
+`experiments/render_study3_followup.py` checks the records, writes `summary/`, the appendix
+`paper/generated-followup.tex` and the numbers that the paper's text quotes. With `--check` it writes nothing and fails
+when a stored file does not follow from the records.
+
+Two controls came first. The first 30 series of every cell gave the errors that Study 3 had saved for the seven
+forecasters without random numbers, digit for digit. Chronos draws new random samples and came within half a point of
+its saved scores. And on 1,920 steps the right model loses less than one point in every cell.
+
+What the plan expected, and what happened:
+
+| Expectation | Result |
+|---|---|
+| Fewer than 1 in 1,000 fits of the trained network stop at a limit. | Held: none of 44,000 fits, and no warning on 3,936 clean cases of the planted bugs. |
+| With one training seed a case the network follows a shift exactly; with new seeds only in distribution. | Held: 96 of 96 cases pass with one seed, none with new seeds, where the calibrated check fails on 7 of 96. |
+| The exact shift checks then catch about what they catch with boosting. | **Wrong.** The common shift check catches 1 of 12 generated bugs, against 6. The other five switch the scaling step on in training only, and a network that standardizes its own window largely undoes that. |
+| Matched seeds help the paired check: it catches at least as many bugs as with the 500-iteration perceptron and as without matched seeds. | **Half wrong.** 11 generated and 10 catalogue bugs, against 6 and 9 with the perceptron. Without matched seeds it is 11 and 11. Finishing the training is what helps, not matching the seeds. |
+| Finishing the training does not make the paired check catch all 12 generated bugs. | Held, but not for the reason given: it catches all that return a forecast, and the twelfth returns none. |
+| With matched seeds each network scores the same on pure noise and on a fixed level at both noise levels. | Held: 84.9 four times for the trained network and 62.8 four times for the perceptron, for which Study 3 had printed 37, 54, 66 and 23. Over 20 training seeds the perceptron's score lies between 28 and 68. |
+| On pure noise nearly all of the points that the quick start's Ridge pipeline loses are estimation error; for the last value and the seasonal naive forecast nearly all are the wrong model. | Held: 5% of Ridge's loss is the wrong model; in the median cell of the two naive forecasts, all of it is. |
+
+One result has no expectation in the plan. With scikit-learn's default weight penalty (0.0001 instead of 10), the same
+network trained until it stops by itself scores below 0.01 in all 20 cells: its recursive forecasts explode. The
+iteration limit of Study 3 had worked as a penalty.
+
+What differs from the plan:
+
+- **The last step of the network run.** `run_followup_network` wrote `results.json` and then stopped with an error,
+  because the shared writer of manifests asked for a field that this plan does not have. Nothing was computed again.
+  The writer was corrected afterwards (`followup_common.py`, `run_followup_network.py`), and it wrote the manifest and
+  the tables from that `results.json`. The manifest says so, and lists the digests of the files as they ran.
+- **The two parts ran side by side,** with two processes each, and so did automatic ARIMA and Chronos at the end. No
+  part reads the output of another. Chronos was stopped halfway and continued with four processes, which kept the 20 of
+  its 40 cells that were finished; its `chronos_small.runtime.json` covers the second half only.
+- **What the split can say.** A model that goes on fitting noise on a long history is charged for it under "wrong
+  model". That is the trained network on pure noise: its penalty is divided by the number of rows. The paper says so
+  beside the split.

@@ -1,0 +1,7 @@
+{
+  "resumed": false,
+  "seconds": 14821,
+  "seconds_from": "file times, because the run stopped before it wrote this file",
+  "thread_limit": 1,
+  "workers": 2
+}

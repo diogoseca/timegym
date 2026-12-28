@@ -1,0 +1,27 @@
+{
+  "model": "ets",
+  "plan_commit": "fc679be4f7bd66c810dde51cdbc5b28bc0fface1",
+  "plan_committed": "2026-12-28T12:34:17+00:00",
+  "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+  "python": "3.13.18",
+  "record_sha256": "473050b43df5d7c5ce5206e0b0fa36e783ff0c65e6144bb830969d05b5ed2daf",
+  "source_files": {
+    "experiments/error_split.py": "24d50e3fc404853f71a20a26f7826e58315e4610c2820e095929ee019e0c0141",
+    "experiments/followup_common.py": "827c9246980c5757020c1589dbc6b9076e24c3f764dd4b8157a75d88b8755175",
+    "experiments/protocol-v3-followup.json": "0a41b258f48793ffc6cc16c7c20c80359b5477460b290a102baeb822eb21cc56",
+    "experiments/run_followup_errors.py": "9206053edb76a58c86c71eb54bf46be69ea9d376fc74ffaea40e9368833fb4cd",
+    "experiments/run_followup_network.py": "f4a47e542e3879d1faf62ec014bee9606a31c02b65d000b6a56d56f1bd26bbf9",
+    "experiments/trained_network.py": "ca6d054e7c7a5440b4e08cf11a93c08761e967f2d327d7e4011c164b606a7b22"
+  },
+  "versions": {
+    "chronos-forecasting": null,
+    "numpy": "2.5.4",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "statsforecast": "2.1.1",
+    "threadpoolctl": "3.8.0",
+    "timegym": null,
+    "torch": null
+  }
+}

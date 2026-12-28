@@ -1,0 +1,3 @@
+learner,binomial_p_value,calibrated_cases,calibrated_errors,calibrated_fails,class,public_cases,public_errors,public_max_absolute_error,public_pass
+network_free_seed,0.20481136988818993,96,0,7,in distribution,96,0,1.947528522003518,0
+network_matched_seed,,,,,exact,96,0,6.572520305780927e-14,96

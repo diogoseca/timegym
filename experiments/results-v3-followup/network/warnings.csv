@@ -1,0 +1,26 @@
+cases,learner,subject,phase,stage,records,records_with_warnings
+all,network_free_seed,clean,classification_calibrated,classification,96,0
+all,network_free_seed,clean,classification_calibrated,warmup,6,0
+all,network_free_seed,clean,classification_public,classification,96,0
+all,network_free_seed,clean,classification_public,warmup,6,0
+all,network_free_seed,mutants,evaluation,evaluation,13950,0
+all,network_free_seed,mutants,evaluation,screen,1200,0
+all,network_free_seed,mutants,evaluation,warmup,150,0
+all,network_matched_seed,clean,classification_public,classification,96,0
+all,network_matched_seed,clean,classification_public,warmup,6,0
+all,network_matched_seed,clean,full,calibration,1434,0
+all,network_matched_seed,clean,full,evaluation,558,0
+all,network_matched_seed,clean,full,screen,48,0
+all,network_matched_seed,clean,full,warmup,6,0
+all,network_matched_seed,mutants,evaluation,evaluation,16182,0
+all,network_matched_seed,mutants,evaluation,screen,1392,0
+all,network_matched_seed,mutants,evaluation,warmup,174,0
+all,network_matched_seed,mutants,screen,screen,4848,0
+all,network_matched_seed,mutants,screen,warmup,606,0
+calibrated shift check,network_free_seed,clean,full,calibration,1434,0
+calibrated shift check,network_free_seed,clean,full,evaluation,96,0
+calibrated shift check,network_free_seed,clean,full,screen,48,0
+calibrated shift check,network_free_seed,clean,full,warmup,6,0
+calibrated shift check,network_free_seed,mutants,evaluation,evaluation,2400,0
+calibrated shift check,network_free_seed,mutants,evaluation,screen,1200,0
+calibrated shift check,network_free_seed,mutants,evaluation,warmup,150,0
