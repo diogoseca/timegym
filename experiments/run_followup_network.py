@@ -85,6 +85,20 @@ def run(config, fixed, ordered, matched=None, free=None):
     return out
 
 
+def write_tables(output, results):
+    """The decisions as CSV files, and the warnings counted in the units that the run left in ``output``."""
+    for arm in ("matched_seed", "different_seeds", "calibrated_shift"):
+        for name, rows in study3.tables(results[arm]).items():
+            if rows:
+                study3._write_csv(output / f"{arm}-{name}.csv", rows)
+    study3._write_csv(output / "shift_classification.csv",
+                      [{"learner": name, **row} for name, row in results["shift_classification"].items()])
+    warnings = [{"cases": label, **row} for label, folder in (("all", "units"), ("calibrated shift check",
+                                                                               "units-calibrated-shift"))
+                for row in study3_warnings.tally(output / folder)]
+    study3._write_csv(output / "warnings.csv", warnings)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output", type=Path, default=followup.RESULTS / PART)
@@ -116,16 +130,7 @@ def main(argv=None):
     followup.write_record(args.output, results, registered=registered, force=args.force,
                           runtime={"seconds": time.perf_counter() - started, "workers": args.workers,
                                    "thread_limit": 1, "threadpools": pools, "resumed": args.resume})
-    for arm in ("matched_seed", "different_seeds", "calibrated_shift"):
-        for name, rows in study3.tables(result[arm]).items():
-            if rows:
-                study3._write_csv(args.output / f"{arm}-{name}.csv", rows)
-    study3._write_csv(args.output / "shift_classification.csv",
-                      [{"learner": name, **row} for name, row in result["shift_classification"].items()])
-    warnings = [{"cases": label, **row} for label, folder in (("all", "units"), ("calibrated shift check",
-                                                                               "units-calibrated-shift"))
-                for row in study3_warnings.tally(args.output / folder)]
-    study3._write_csv(args.output / "warnings.csv", warnings)
+    write_tables(args.output, results)
     print(json.dumps({"output": str(args.output), "seconds": round(time.perf_counter() - started)}))
 
 

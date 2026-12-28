@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 
 from . import study3_common as common
-from .common import sha256
+from .common import protect_output, sha256
 
 ROOT = common.ROOT
 PROTOCOL = ROOT / "experiments/protocol-v3-followup.json"
@@ -45,9 +45,22 @@ def registration() -> dict:
     return {"plan_commit": commit, "plan_committed": _git("show", "-s", "--format=%cI", commit)}
 
 
-def write_record(output: Path, results: dict, *, registered: dict, runtime: dict, extra: dict | None = None,
-                 force: bool = False) -> dict:
+def write_record(output: Path, results: dict, *, registered: dict, runtime: dict, force: bool = False) -> dict:
     """results.json, manifest.json and runtime.json, as the runners of Study 3 write them."""
-    return common.write_record(output, results, protocol_path=PROTOCOL, sources=tuple(plan_files()[1:]),
-                               runtime=runtime, force=force,
-                               extra={**registered, "study3_protocol_sha256": sha256(common.PROTOCOL), **(extra or {})})
+    protect_output(Path(output), force=force)
+    Path(output).mkdir(parents=True, exist_ok=True)
+    (Path(output) / "results.json").write_text(
+        json.dumps(results, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+    sources = {str(path.relative_to(ROOT)): sha256(path) for path in plan_files()}
+    return write_manifest(output, {**registered, "source_files": sources}, runtime)
+
+
+def write_manifest(output: Path, extra: dict, runtime: dict) -> dict:
+    """manifest.json and runtime.json for the results.json in ``output``."""
+    output = Path(output)
+    manifest = {"results_sha256": sha256(output / "results.json"), "study3_protocol_sha256": sha256(common.PROTOCOL),
+                **common.environment(), **extra}
+    for name, content in (("manifest", manifest), ("runtime", runtime)):
+        (output / f"{name}.json").write_text(json.dumps(content, indent=2, sort_keys=True, allow_nan=False) + "\n",
+                                             encoding="utf-8")
+    return manifest
