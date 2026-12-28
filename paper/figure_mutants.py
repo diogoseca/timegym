@@ -1,7 +1,8 @@
 """Every generated bug against every check, and the same checks on three other learners.
 
-Both figures read the frozen Study 3 records (protocol 3.0, parts 1 and 2). A check catches a
-mutant when it flags it in at least one of the six conditions, by the registered rule.
+Both figures read the frozen Study 3 records (protocol 3.0, parts 1 and 2); the network that finishes
+training comes from the follow-up (protocol 3.1). A check catches a mutant when it flags it in at least one
+of the six conditions, by the registered rule.
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from figure_common import Axes, _digest, _json, _sources, shade as _shade
 
 PART_1 = "experiments/results-v3/part-1"
 PART_2 = "experiments/results-v3/part-2"
+FOLLOWUP = "experiments/results-v3-followup"
 CHECKS = (("output", "Output checks"), ("scalar_shift", "Shift all series"), ("target_shift", "Shift each series"),
           ("loss", "Error alarm"), ("answer_key", "Answer-key alarm"), ("paired", "Paired check"),
           ("second_implementation", "Second implementation"))
@@ -102,55 +104,69 @@ def build_mutants(root: Path):
 
 
 LEARNERS = (("ridge", "Ridge", "circle"), ("hgb", "Gradient boosting", "square"),
-            ("mlp_window_standardized", "Perceptron, scaled lags", "triangle"), ("mlp_raw", "Perceptron, raw lags", "diamond"))
+            ("network_matched_seed", "Trained net, one seed", "diamond"),
+            ("network_free_seed", "Trained net, new seeds", "diamond"),
+            ("mlp_window_standardized", "Net cut short, new seeds", "triangle"), ("mlp_raw", "Net on raw lags", "triangle"))
+BLOCKS = (("hgb", "Boosting"), ("network_matched_seed", "Trained"), ("mlp_window_standardized", "Cut short"),
+          ("mlp_raw", "Raw lags"))
 ROWS = (("output", "Output checks"), ("scalar_shift", "Shift all series"), ("target_shift", "Shift each series"),
         ("loss", "Error alarm"), ("answer_key", "Answer-key alarm"), ("paired", "Paired check"))
 
 
+def _bugs_caught(root):
+    """{(learner, kind, check): bugs caught} from the summary of the follow-up, which repeats Study 3's counts."""
+    with (root / FOLLOWUP / "summary/bugs-caught.csv").open(encoding="utf-8") as handle:
+        rows = [row for row in csv.DictReader(handle) if row["arm"] in ("", "matched_seed")]
+    if {row["bugs"] for row in rows if row["kind"] != "study2"} != {"12"}:
+        raise ValueError("Each learner is expected to have 12 mutants of each source")
+    return {(row["learner"], row["kind"], row["check"]): int(row["caught"]) for row in rows}
+
+
 def build_learners(root: Path):
-    """How four learners answer a shift of the history, and what the checks catch on three of them."""
+    """How six learners answer a shift of the history, and what the checks catch on four of them."""
     root = Path(root)
-    study = _part(root, PART_2, "part-2")
-    with (root / PART_2 / "shift_classification.csv").open(encoding="utf-8") as handle:
-        shifts = {row["learner"]: row for row in csv.DictReader(handle)}
-    canvas = Canvas(width=448, height=138)
+    study, caught, shifts = _part(root, PART_2, "part-2"), _bugs_caught(root), {}
+    for folder in (PART_2, f"{FOLLOWUP}/network"):
+        with (root / folder / "shift_classification.csv").open(encoding="utf-8") as handle:
+            shifts.update({row["learner"]: row for row in csv.DictReader(handle)})
+    canvas = Canvas(width=448, height=150)
 
     canvas.text(0, 7, "Add 10 to the history: is the forecast 10 higher?", size=8, weight="bold")
     canvas.text(0, 19, "largest miss over 96 cases, log scale", size=6.6, color=MUTED)
-    top, row_h = 32, 20
-    axes = Axes(canvas, (94, top, 112, 4 * row_h), (1e-14, 1e3), (0, 1), xlog=True)
+    top, row_h = 30, 15.8
+    axes = Axes(canvas, (104, top, 96, len(LEARNERS) * row_h), (1e-14, 1e3), (0, 1), xlog=True)
     names = {1e-12: "10⁻¹²", 1e-6: "10⁻⁶", 1: "1"}
     axes.xaxis((1e-12, 1e-6, 1), names.get, grid=True)
     misses = {}
     for index, (key, label, shape) in enumerate(LEARNERS):
         row, y = shifts[key], top + (index + .5) * row_h
-        value, exact = float(row["public_max_absolute_error"]), row["class"] == "exact"
+        value, exact = max(float(row["public_max_absolute_error"]), 1e-14), row["class"] == "exact"
         if exact != (int(row["public_pass"]) == int(row["public_cases"])):
             raise ValueError("The recorded shift class disagrees with the public check")
-        canvas.text(89, y, label, size=7.2, align="right")
+        canvas.text(99, y, label, size=7.2, align="right")
         canvas.line(axes.x(1e-14), y, axes.x(value), y, color=GRID, width=1.2)
         canvas.marker(axes.x(value), y, shape, r=2.8, color=BLUE if exact else ORANGE)
         misses[key] = {"largest_miss": value, "class": row["class"], "passed": int(row["public_pass"]),
                        "cases": int(row["public_cases"])}
-    canvas.text(axes.x(3e-12), top + row_h, "yes, to rounding", size=7, weight="bold")
-    canvas.text(axes.x(1), top + 3 * row_h, "no", size=7, weight="bold", align="right")
+    exact = sum(row["class"] == "exact" for row in misses.values())
+    canvas.text(axes.x(1e-10), top + exact * row_h / 2, "yes, to\nrounding", size=7, weight="bold")
+    canvas.text(axes.x(1e-2), top + (exact + 1) * row_h, "no", size=7, weight="bold", align="right")
 
-    x0, cell_w, cell_h = 312, 22.4, 13.4
+    x0, cell_w, cell_h = 303, 17.6, 13.4
     canvas.text(x0 - 80, 7, "Bugs caught, of 12 generated and 12 by hand", size=8, weight="bold")
     plotted = {}
-    for block, (key, label) in enumerate((("hgb", "Boosting"), ("mlp_window_standardized", "Scaled lags"),
-                                          ("mlp_raw", "Raw lags"))):
-        left = x0 + block * (2 * cell_w + 1.2)
-        canvas.text(left + cell_w, 20, label, size=6.9, weight="bold", align="center")
+    for block, (key, label) in enumerate(BLOCKS):
+        left = x0 + block * (2 * cell_w + 1.4)
+        canvas.text(left + cell_w, 20, label, size=6.4, weight="bold", align="center")
         for column, kind in enumerate(("cosmic_ray", "catalogue")):
-            canvas.text(left + (column + .5) * cell_w, 30, "gen." if column == 0 else "hand", size=6.4, color=MUTED,
+            canvas.text(left + (column + .5) * cell_w, 30, "gen." if column == 0 else "hand", size=6.2, color=MUTED,
                         align="center")
-            stages = study["learners"][key]["funnel"][kind]["stages"]
-            if stages["not_equivalent"] != 12:
-                raise ValueError("Each learner is expected to have 12 mutants of each source")
+            stages = study["learners"][key]["funnel"][kind]["stages"] if key in study["learners"] else None
             for row, (check, _) in enumerate(ROWS):
                 y = 37 + row * cell_h
-                found = stages.get(f"caught_{check}")
+                found = caught.get((key, kind, check))
+                if stages and stages.get(f"caught_{check}") != found:
+                    raise ValueError(f"The summary and the record disagree on {key}, {kind}, {check}")
                 plotted.setdefault(key, {}).setdefault(kind, {})[check] = found
                 if found is None:
                     canvas.text(left + (column + .5) * cell_w, y + cell_h / 2, "–", size=7, color=GRAY, align="center")
@@ -163,10 +179,12 @@ def build_learners(root: Path):
         canvas.text(x0 - 5, 37 + (row + .5) * cell_h, label, size=7.2, align="right")
     canvas.text(448, 37 + len(ROWS) * cell_h + 9, "–  check does not apply", size=6.6, color=MUTED, align="right")
     metadata = {
-        "purpose": "The shift rule holds exactly for two learners only; mutants caught with three other learners",
-        "protocol_version": "3.0", "part": "part-2", "shift": misses, "caught_of_12": plotted,
+        "purpose": "Which learners follow a shift of the history exactly; mutants caught with four other learners",
+        "protocol_version": "3.0 and 3.1", "part": "part-2 and network", "shift": misses, "caught_of_12": plotted,
         "omitted": "the three Study 2 bugs that change these learners' forecasts are in the paper's table",
         "sources": _sources(root, [f"{PART_2}/results.json", f"{PART_2}/manifest.json",
-                                   f"{PART_2}/shift_classification.csv"]),
+                                   f"{PART_2}/shift_classification.csv",
+                                   f"{FOLLOWUP}/network/shift_classification.csv",
+                                   f"{FOLLOWUP}/summary/bugs-caught.csv"]),
     }
     return canvas, metadata

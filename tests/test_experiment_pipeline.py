@@ -12,7 +12,7 @@ from experiments.render_results import capability_summary, render_tex as pilot_t
 from experiments.render_addendum import check_addendum_conclusions, load_addendum, validate_addendum
 from experiments.render_followup import check_followup_conclusions, load_followup, validate_followup
 from experiments.run_followup import answer_key_counts, answer_key_totals
-from experiments import render_study3
+from experiments import render_study3, render_study3_followup
 from experiments.render_supplement import render_macros, render_tex as supplement_tex
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -123,7 +123,8 @@ def test_frozen_fragments_and_macros_are_reproducible():
     assert r'fixing the bug raised the error by 0.5132 (paired 95\% interval 0.2122 to 0.8141)' in text
     addendum, _ = load_addendum()
     study3 = render_study3.summarize(render_study3.load_study3())
-    macros = render_macros(supplement, manifest, records('results')[1], followup, addendum, study3)
+    extra = render_study3_followup.collect()
+    macros = render_macros(supplement, manifest, records('results')[1], followup, addendum, study3, extra)
     assert macros == (ROOT / 'paper/generated-macros.tex').read_text()
     assert macros.startswith(render_macros(supplement, manifest, records('results')[1], followup, addendum))
     for macro, value in [('RepairDeltaMean', '0.513'), ('RepairDeltaLow', '0.212'), ('RepairDeltaHigh', '0.814'),

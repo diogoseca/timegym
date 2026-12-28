@@ -1,0 +1,7 @@
+learner,condition,check,cases,count
+network_free_seed,ar1_negative,output,255,0
+network_free_seed,ar1_positive,output,255,0
+network_free_seed,opposing_trends,output,255,0
+network_free_seed,random_walk_drifts,output,255,0
+network_free_seed,seasonal_scales,output,255,0
+network_free_seed,white_noise_locations,output,255,0

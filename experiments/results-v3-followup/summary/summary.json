@@ -1,0 +1,223 @@
+{
+  "plan_commit": "fc679be4f7bd66c810dde51cdbc5b28bc0fface1",
+  "controls": {
+    "largest_relative_difference_from_study3": {
+      "last_value": 0.0,
+      "seasonal_naive": 0.0,
+      "ets": 0.0,
+      "auto_arima": 0.0,
+      "theta": 0.0,
+      "hgb_lags": 0.0,
+      "context_parroting": 0.0
+    },
+    "largest_score_difference_from_study3_with_other_samples": {
+      "chronos_small": 0.482873
+    },
+    "largest_difference_from_the_printed_marks": 0.0458115,
+    "right_model_wrong_model_points": [
+      0.00525086,
+      0.790335
+    ],
+    "verdicts_at_120_steps": {
+      "last_value": {
+        "worse": 20,
+        "level": 0,
+        "better": 0
+      },
+      "seasonal_naive": {
+        "worse": 20,
+        "level": 0,
+        "better": 0
+      },
+      "ets": {
+        "worse": 20,
+        "level": 0,
+        "better": 0
+      },
+      "auto_arima": {
+        "worse": 19,
+        "level": 1,
+        "better": 0
+      },
+      "theta": {
+        "worse": 20,
+        "level": 0,
+        "better": 0
+      },
+      "hgb_lags": {
+        "worse": 20,
+        "level": 0,
+        "better": 0
+      },
+      "context_parroting": {
+        "worse": 20,
+        "level": 0,
+        "better": 0
+      },
+      "ridge_quick_start": {
+        "worse": 20,
+        "level": 0,
+        "better": 0
+      },
+      "perceptron_500": {
+        "worse": 20,
+        "level": 0,
+        "better": 0
+      },
+      "trained_network": {
+        "worse": 20,
+        "level": 0,
+        "better": 0
+      },
+      "network_no_penalty": {
+        "worse": 20,
+        "level": 0,
+        "better": 0
+      },
+      "chronos_small": {
+        "worse": 19,
+        "level": 1,
+        "better": 0
+      }
+    },
+    "stopped_at_limit": {
+      "perceptron_500": [
+        39510,
+        44000
+      ],
+      "trained_network": [
+        0,
+        44000
+      ],
+      "network_no_penalty": [
+        0,
+        10000
+      ]
+    }
+  },
+  "expectations": [
+    {
+      "expected": "Fewer than 1 in 1,000 fits of the trained network stop at a limit.",
+      "held": true,
+      "fits": 44000,
+      "stopped_at_limit": 0,
+      "clean_cases_of_the_planted_bugs": 3936,
+      "clean_cases_with_a_warning": 0
+    },
+    {
+      "expected": "With one seed a case the network is exactly shift equivariant (96 of 96 classification cases); with a new seed at every fit it is so in distribution only.",
+      "held": true,
+      "matched_seed": {
+        "class": "exact",
+        "public_pass": 96,
+        "public_cases": 96
+      },
+      "free_seed": {
+        "class": "in distribution",
+        "public_pass": 0,
+        "public_cases": 96,
+        "calibrated_fails": 7,
+        "calibrated_cases": 96
+      }
+    },
+    {
+      "expected": "The exact shift checks then catch about what they catch with boosting (6 generic mutants, at most 2 catalogue mutants).",
+      "held": false,
+      "network": {
+        "scalar_shift": {
+          "cosmic_ray": 1,
+          "catalogue": 0
+        },
+        "target_shift": {
+          "cosmic_ray": 1,
+          "catalogue": 2
+        }
+      },
+      "boosting": {
+        "scalar_shift": {
+          "cosmic_ray": 6,
+          "catalogue": 0
+        },
+        "target_shift": {
+          "cosmic_ray": 6,
+          "catalogue": 2
+        }
+      }
+    },
+    {
+      "expected": "The paired check with matched seeds catches at least as many bugs as it did with the 500-iteration perceptron, and at least as many as without matched seeds.",
+      "held": false,
+      "paired": {
+        "trained_network": {
+          "cosmic_ray": 11,
+          "catalogue": 10,
+          "study2": 3
+        },
+        "other_seeds": {
+          "cosmic_ray": 11,
+          "catalogue": 11,
+          "study2": 3
+        },
+        "perceptron_500": {
+          "cosmic_ray": 6,
+          "catalogue": 9,
+          "study2": 3
+        }
+      }
+    },
+    {
+      "expected": "Bugs that only scale the inputs of a learner that standardizes its own inputs stay hard to see: finishing the training does not make the paired check catch all 12 generic mutants.",
+      "held": true,
+      "generated_bugs_caught": 11
+    },
+    {
+      "expected": "With matched seeds each network scores the same on pure noise and on a fixed level at both noise levels. The perceptron's 37, 54, 66 and 23 were training seeds.",
+      "held": true,
+      "scores": {
+        "perceptron_500": [
+          62.7908,
+          62.7908,
+          62.7908,
+          62.7908
+        ],
+        "trained_network": [
+          84.8836,
+          84.8836,
+          84.8836,
+          84.8836
+        ],
+        "network_no_penalty": [
+          8.02352e-06,
+          8.02352e-06,
+          8.02352e-06,
+          8.02352e-06
+        ]
+      },
+      "largest_difference": {
+        "perceptron_500": 7.81597e-14,
+        "trained_network": 0.0,
+        "network_no_penalty": 8.11458e-19
+      },
+      "perceptron_over_training_seeds": [
+        27.6602,
+        68.384
+      ]
+    },
+    {
+      "expected": "For the quick start's Ridge pipeline on pure noise nearly all of the points lost are estimation error; for the last value and the seasonal naive forecast nearly all are the cost of the wrong model.",
+      "held": true,
+      "ridge_on_noise_wrong_model_share": [
+        0.0505769,
+        0.0505769
+      ],
+      "median_wrong_model_share": {
+        "last_value": 1.0,
+        "seasonal_naive": 0.998238
+      },
+      "lowest_wrong_model_share": {
+        "last_value": 0.577533,
+        "seasonal_naive": 0.878754
+      }
+    }
+  ]
+}

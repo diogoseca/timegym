@@ -148,7 +148,8 @@ def build(*, paper_dir: Path = PAPER_DIR) -> str:
     for name, marker in (("generated-macros.tex", "MACROS"),
                          ("generated-results.tex", "RESULTS"),
                          ("generated-supplement.tex", "SUPPLEMENT"),
-                         ("generated-study3.tex", "STUDY3")):
+                         ("generated-study3.tex", "STUDY3"),
+                         ("generated-followup.tex", "FOLLOWUP")):
         results_path = paper_dir / name
         if not results_path.is_file():
             raise ValueError(f"Missing paper/{name}. Run and render the studies before building the manuscript.")

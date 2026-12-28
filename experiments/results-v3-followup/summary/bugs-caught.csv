@@ -1,0 +1,82 @@
+record,arm,learner,kind,check,caught,bugs
+Study 3,,hgb,cosmic_ray,output,3,12
+Study 3,,hgb,cosmic_ray,scalar_shift,6,12
+Study 3,,hgb,cosmic_ray,target_shift,6,12
+Study 3,,hgb,cosmic_ray,loss,8,12
+Study 3,,hgb,cosmic_ray,answer_key,9,12
+Study 3,,hgb,cosmic_ray,paired,11,12
+Study 3,,hgb,catalogue,output,0,12
+Study 3,,hgb,catalogue,scalar_shift,0,12
+Study 3,,hgb,catalogue,target_shift,2,12
+Study 3,,hgb,catalogue,loss,11,12
+Study 3,,hgb,catalogue,answer_key,12,12
+Study 3,,hgb,catalogue,paired,12,12
+Study 3,,hgb,study2,output,0,3
+Study 3,,hgb,study2,scalar_shift,0,3
+Study 3,,hgb,study2,target_shift,1,3
+Study 3,,hgb,study2,loss,3,3
+Study 3,,hgb,study2,answer_key,3,3
+Study 3,,hgb,study2,paired,3,3
+Study 3,,mlp_window_standardized,cosmic_ray,output,3,12
+Study 3,,mlp_window_standardized,cosmic_ray,calibrated_shift,0,12
+Study 3,,mlp_window_standardized,cosmic_ray,loss,5,12
+Study 3,,mlp_window_standardized,cosmic_ray,answer_key,5,12
+Study 3,,mlp_window_standardized,cosmic_ray,paired,6,12
+Study 3,,mlp_window_standardized,catalogue,output,0,12
+Study 3,,mlp_window_standardized,catalogue,calibrated_shift,0,12
+Study 3,,mlp_window_standardized,catalogue,loss,8,12
+Study 3,,mlp_window_standardized,catalogue,answer_key,7,12
+Study 3,,mlp_window_standardized,catalogue,paired,9,12
+Study 3,,mlp_window_standardized,study2,output,0,3
+Study 3,,mlp_window_standardized,study2,calibrated_shift,0,3
+Study 3,,mlp_window_standardized,study2,loss,3,3
+Study 3,,mlp_window_standardized,study2,answer_key,3,3
+Study 3,,mlp_window_standardized,study2,paired,3,3
+Study 3,,mlp_raw,cosmic_ray,output,3,12
+Study 3,,mlp_raw,cosmic_ray,loss,8,12
+Study 3,,mlp_raw,cosmic_ray,answer_key,8,12
+Study 3,,mlp_raw,cosmic_ray,paired,11,12
+Study 3,,mlp_raw,catalogue,output,0,12
+Study 3,,mlp_raw,catalogue,loss,6,12
+Study 3,,mlp_raw,catalogue,answer_key,7,12
+Study 3,,mlp_raw,catalogue,paired,12,12
+Study 3,,mlp_raw,study2,output,0,3
+Study 3,,mlp_raw,study2,loss,3,3
+Study 3,,mlp_raw,study2,answer_key,3,3
+Study 3,,mlp_raw,study2,paired,3,3
+network,matched_seed,network_matched_seed,cosmic_ray,output,3,12
+network,matched_seed,network_matched_seed,cosmic_ray,scalar_shift,1,12
+network,matched_seed,network_matched_seed,cosmic_ray,target_shift,1,12
+network,matched_seed,network_matched_seed,cosmic_ray,loss,5,12
+network,matched_seed,network_matched_seed,cosmic_ray,answer_key,6,12
+network,matched_seed,network_matched_seed,cosmic_ray,paired,11,12
+network,matched_seed,network_matched_seed,catalogue,output,0,12
+network,matched_seed,network_matched_seed,catalogue,scalar_shift,0,12
+network,matched_seed,network_matched_seed,catalogue,target_shift,2,12
+network,matched_seed,network_matched_seed,catalogue,loss,8,12
+network,matched_seed,network_matched_seed,catalogue,answer_key,10,12
+network,matched_seed,network_matched_seed,catalogue,paired,10,12
+network,matched_seed,network_matched_seed,study2,output,0,3
+network,matched_seed,network_matched_seed,study2,scalar_shift,0,3
+network,matched_seed,network_matched_seed,study2,target_shift,1,3
+network,matched_seed,network_matched_seed,study2,loss,3,3
+network,matched_seed,network_matched_seed,study2,answer_key,3,3
+network,matched_seed,network_matched_seed,study2,paired,3,3
+network,different_seeds,network_free_seed,cosmic_ray,output,3,12
+network,different_seeds,network_free_seed,cosmic_ray,loss,10,12
+network,different_seeds,network_free_seed,cosmic_ray,answer_key,11,12
+network,different_seeds,network_free_seed,cosmic_ray,paired,11,12
+network,different_seeds,network_free_seed,catalogue,output,0,12
+network,different_seeds,network_free_seed,catalogue,loss,7,12
+network,different_seeds,network_free_seed,catalogue,answer_key,10,12
+network,different_seeds,network_free_seed,catalogue,paired,11,12
+network,different_seeds,network_free_seed,study2,output,0,3
+network,different_seeds,network_free_seed,study2,loss,3,3
+network,different_seeds,network_free_seed,study2,answer_key,3,3
+network,different_seeds,network_free_seed,study2,paired,3,3
+network,calibrated_shift,network_free_seed,cosmic_ray,output,3,12
+network,calibrated_shift,network_free_seed,cosmic_ray,calibrated_shift,0,12
+network,calibrated_shift,network_free_seed,catalogue,output,0,12
+network,calibrated_shift,network_free_seed,catalogue,calibrated_shift,0,12
+network,calibrated_shift,network_free_seed,study2,output,0,3
+network,calibrated_shift,network_free_seed,study2,calibrated_shift,0,3
