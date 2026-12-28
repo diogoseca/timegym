@@ -583,3 +583,29 @@ What differs from the plan:
   the Chronos manifest carries the digest of the protocol with the revision
   written, where the earlier records carry the digest from before that
   commit; `experiments/render_study3.py` and the tests check both.
+
+## Follow-up to Study 3 (protocol 3.1)
+
+`protocol-v3-followup.json` declares three additions chosen on 23 December 2026, after the results of Study 3
+were known. The plan and the code it names were committed and pushed before the runs: the runners refuse to
+start otherwise, and every manifest names that commit. Nothing is written to `results-v3/`.
+
+1. **A network that finishes training.** The window-standardized perceptron of Study 3 stopped at its limit of 500
+   iterations on every fit. The part of the study that plants bugs is repeated with a network of the same size that
+   is fitted until its optimizer stops by itself (`trained_network.py`), once with one training seed for every fit on
+   a case and once with a new seed at every fit.
+2. **Each score beside the right model's.** Every model is scored on 100 series in each of the 20 scorecard cells,
+   next to the row's own model family fitted to the same series, with intervals for both.
+3. **Where the points are lost.** Every model is fitted again on histories 4 and 16 times as long. The avoidable error
+   that is left there is the cost of the wrong model; the part that went away is estimation error.
+   `error_split.py` holds the arithmetic and says how the intervals are formed.
+
+```bash
+.venv/bin/python -m experiments.run_followup_network --workers 4
+<zoo environment>/bin/python -m experiments.run_followup_errors --workers 4
+<Chronos environment>/bin/python -m experiments.run_followup_errors --workers 4 --models chronos_small
+```
+
+The first command uses the study lock, the second the environment of `zoo/requirements-zoo.txt` and the third that of
+`zoo/requirements-chronos.txt`, both with the repository on `PYTHONPATH`. Both runners keep finished units
+of work in the output folder and continue from them when they are started again.
