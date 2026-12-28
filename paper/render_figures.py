@@ -5,8 +5,7 @@ rewritten. ``--only NAME [NAME ...]`` renders the named figures and replaces
 only their entries in the existing provenance record; the record's top-level
 ``inputs_sha256`` and the other figures' entries stay as they are. A partial
 render lets one figure be updated on a machine that cannot reproduce the
-others byte for byte (Matplotlib PNG bytes, and the Study 1 dependence case,
-differ between platforms).
+others byte for byte (Matplotlib PNG bytes differ between platforms).
 """
 from __future__ import annotations
 
@@ -26,33 +25,50 @@ def _builder(module, function):
     return build
 
 
-# Name, builder, and the inputs that figure reads besides SHARED_INPUTS.
+STUDY_2 = ["experiments/protocol-v2.json", "experiments/results-v2/results.json",
+           "experiments/results-v2/manifest.json", "experiments/protocol-v2-followup.json",
+           "experiments/results-v2-followup/results.json", "experiments/results-v2-followup/manifest.json"]
+
+
+def _study_3(part, *tables):
+    return [f"experiments/results-v3/{part}/{name}" for name in ("results.json", "manifest.json", *tables)]
+
+
+# Name, builder, and the inputs that figure reads besides SHARED_INPUTS, in the order of the manuscript.
 FIGURES = {
+    "paper-causes": (_builder("figure_causes", "build_causes"), [f"{PAPER}/figure_causes.py"]),
     "paper-scorecard": (_builder("figure_scorecard", "build_scorecard"),
                         [f"{PAPER}/figure_scorecard.py"]),
-    "paper-dependence": (_builder("figure_dependence", "build_dependence"),
-                         [f"{PAPER}/figure_dependence.py", "experiments/protocol.json",
-                          "experiments/results/results.json", "experiments/results/manifest.json",
-                          "experiments/results-v2/manifest.json"]),
-    "paper-diagnostic-evidence": (_builder("figure_evidence", "build_ablation"),
-                                  [f"{PAPER}/figure_evidence.py", "experiments/protocol-v2.json",
-                                   "experiments/results-v2/results.json",
-                                   "experiments/results-v2/manifest.json",
-                                   "experiments/protocol-v2-followup.json",
-                                   "experiments/results-v2-followup/results.json",
-                                   "experiments/results-v2-followup/manifest.json"]),
+    "paper-horizon": (_builder("figure_horizon", "build_horizon"), [f"{PAPER}/figure_horizon.py"]),
+    "paper-bugs": (_builder("figure_bugs", "build_bugs"),
+                   [f"{PAPER}/figure_bugs.py", "experiments/protocol-v2.json",
+                    "experiments/results-v2/results.json"]),
+    "paper-check-matrix": (_builder("figure_evidence", "build_matrix"),
+                           [f"{PAPER}/figure_evidence.py", "experiments/results/results.json", *STUDY_2]),
+    "paper-mutants": (_builder("figure_mutants", "build_mutants"),
+                      [f"{PAPER}/figure_mutants.py", *_study_3("part-1")]),
     "paper-detection-curves": (_builder("figure_curves", "build_curves"),
-                               [f"{PAPER}/figure_curves.py", "experiments/results-v3/part-1/results.json",
-                                "experiments/results-v3/part-1/manifest.json"]),
+                               [f"{PAPER}/figure_curves.py", *_study_3("part-1")]),
+    "paper-repair": (_builder("figure_evidence", "build_repair"), [f"{PAPER}/figure_evidence.py", *STUDY_2]),
+    "paper-dependence": (_builder("figure_dependence", "build_dependence"),
+                         [f"{PAPER}/figure_dependence.py", "experiments/results/results.json",
+                          "experiments/results-v2/manifest.json"]),
+    "paper-learners": (_builder("figure_mutants", "build_learners"),
+                       [f"{PAPER}/figure_mutants.py", *_study_3("part-2", "shift_classification.csv")]),
+    "paper-measurement": (_builder("figure_measurement", "build_measurement"),
+                          [f"{PAPER}/figure_measurement.py", *_study_3("part-3", "variants.csv"),
+                           *_study_3("part-4", "cells.csv")]),
+    "paper-models": (_builder("figure_models", "build_models"),
+                     [f"{PAPER}/figure_models.py"]
+                     + [f"experiments/results-v3/zoo/{model}.table.csv" for model in
+                        ("last_value", "seasonal_naive", "ets", "auto_arima", "theta", "hgb_lags", "mlp_lags",
+                         "context_parroting", "chronos_small")]),
+    "paper-bound": (_builder("figure_measurement", "build_bound"),
+                    [f"{PAPER}/figure_measurement.py", *_study_3("part-5", "table.csv")]),
 }
 
 # Fingerprints recorded at the top level of a full render.
-ALL_INPUTS = ["experiments/results/results.json", "experiments/results-v2/results.json",
-              "experiments/results-v2-followup/results.json",
-              f"{PAPER}/render_figures.py", f"{PAPER}/figure_evidence.py",
-              f"{PAPER}/vector_canvas.py", f"{PAPER}/figure_common.py",
-              f"{PAPER}/figure_scorecard.py", f"{PAPER}/figure_dependence.py", f"{PAPER}/figure_curves.py",
-              "experiments/results-v3/part-1/results.json"]
+ALL_INPUTS = sorted({name for _, inputs in FIGURES.values() for name in inputs} | set(SHARED_INPUTS))
 
 
 def digests(root: Path, names):

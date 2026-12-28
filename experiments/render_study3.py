@@ -31,34 +31,30 @@ LEARNERS = ("hgb", "mlp_window_standardized", "mlp_raw")
 SCALING_FUNCTIONS = ("fit_scaler", "apply_scaler", "invert_scaler")
 SHARED = {"catalogue", "study2"}
 CHECK_LABELS = {
-    "output": "Output checks", "scalar_shift": "Common shift check", "target_shift": "Per-series shift check",
+    "output": "Output checks", "scalar_shift": "Shift all series", "target_shift": "Shift each series",
     "calibrated_shift": "Calibrated shift check", "second_implementation": "Second implementation",
-    "loss": "Calibrated loss alarm", "answer_key": "Answer-key alarm",
-    "paired": "Paired check with the clean pipeline",
+    "loss": "Error alarm", "answer_key": "Answer-key alarm", "paired": "Paired check",
 }
-PART_1_CHECKS = ("output", "scalar_shift", "target_shift", "second_implementation", "loss", "answer_key", "paired")
+PART_1_CHECKS = ("output", "scalar_shift", "target_shift", "loss", "answer_key", "paired", "second_implementation")
 PART_2_CHECKS = ("output", "scalar_shift", "target_shift", "calibrated_shift", "loss", "answer_key", "paired")
-LEARNER_LABELS = {"ridge": "Ridge with global scaling (control)", "hgb": "Histogram gradient boosting",
-                  "mlp_window_standardized": "Perceptron, window-standardized lags",
+LEARNER_LABELS = {"ridge": "Ridge", "hgb": "Histogram gradient boosting",
+                  "mlp_window_standardized": "Perceptron, scaled lags",
                   "mlp_raw": "Perceptron, raw lags"}
-LEARNER_HEADS = {"hgb": "Boosting", "mlp_window_standardized": "Perceptron, standardized",
-                 "mlp_raw": "Perceptron, raw"}
-CLASS_LABELS = {"exact": "exact", "in distribution": "in distribution", "not applicable": "not applicable"}
+LEARNER_HEADS = {"hgb": "Boosting", "mlp_window_standardized": "Perceptron, scaled lags",
+                 "mlp_raw": "Perceptron, raw lags"}
+CLASS_LABELS = {"exact": "Exact", "in distribution": "In distribution", "not applicable": "Not applicable"}
 SUITE_CONDITIONS = {"factorized_white_noise": "White noise: independent targets",
                     "correlated_white_noise": "White noise: correlated targets",
                     "negative_ar1": "Negative AR(1)",
                     "correlated_random_walk": "Correlated random walk with drift"}
-VARIANT_LABELS = {"clean": "Exact-reference control", "partial_shuffle": "Partial dependence shuffle",
-                  "reduced_spread": "Reduced spread"}
+VARIANT_LABELS = {"clean": "Correct samples", "partial_shuffle": "Half of the samples shuffled",
+                  "reduced_spread": "Spread too small"}
 PATTERN_LABELS = {"noise": "Pure noise", "level": "Noise around a fixed level", "trend": "Straight-line trend",
                   "seasonal": "Repeating seasonal cycle", "trend_seasonal": "Trend plus seasonal cycle",
                   "level_shift": "Sudden level shift", "mean_reverting": "Mean reversion (AR(1))",
                   "cycles": "Irregular cycles (AR(2))", "random_walk": "Random walk",
                   "random_walk_drift": "Random walk with drift"}
 STATIONARY = ("noise", "level", "mean_reverting", "cycles")
-MODEL_HEADS = {"last_value": "Last", "seasonal_naive": "Seas.", "ets": "ETS", "auto_arima": "ARIMA",
-               "theta": "Theta", "hgb_lags": "Boost.", "mlp_lags": "Perc.", "chronos_small": "Chronos",
-               "context_parroting": "Parrot"}
 PRETRAINED = "chronos_small"
 # The protocol's part_6_zoo.declared_overlap, written before the run: how each kind of series relates to the
 # synthetic data the pretrained model was trained on.
@@ -711,9 +707,11 @@ def study3_macros(summary):
     shift, learners = second["calibrated_shift"], second["learners"]
     window, boosting = learners["mlp_window_standardized"]["caught"], learners["hgb"]["caught"]
     variants = third["variants"]
-    holm_by_condition = [third["conditions"]["reduced_spread", name]["holm"]["count"]
-                         for name in third["condition_ids"]]
-    within = fourth["verdicts"]["WITHIN_TOLERANCE"]
+    within, curves = fourth["verdicts"]["WITHIN_TOLERANCE"], first["curves"]["sources"]
+    low, high = zoo["noise"]
+
+    def score(model, pattern, noise=low):
+        return f"{zoo['cells'][model, (pattern, noise)]:.0f}"
 
     return {
         "ThirdSubjectLines": first["subject_lines"], "ThirdMutantSources": summary["records"]["mutant_sources"],
@@ -735,7 +733,6 @@ def study3_macros(summary):
         "ThirdScalingShiftCaught": first["by_function"]["scaling"]["scalar_shift"],
         "ThirdLagMutants": first["by_function"]["lags"]["mutants"],
         "ThirdLearnerMutants": boosting["cosmic_ray"]["mutants"],
-        "ThirdBoostingShiftCaught": len(learners["hgb"]["shift_caught"]),
         "ThirdCalibratedCleanPercent": _percent(shift["clean"]["rate"]),
         "ThirdCalibratedMutantPercent": _percent(shift["mutants"]["rate"]),
         "ThirdWindowPairedCaught": window["cosmic_ray"]["checks"]["paired"]["any"],
@@ -745,17 +742,28 @@ def study3_macros(summary):
         "ThirdSuites": third["suites"],
         "ThirdCleanRawSuites": variants["clean"]["suites_flagged"]["raw"]["count"],
         "ThirdCleanFisherSuites": variants["clean"]["suites_flagged"]["fisher"]["count"],
-        "ThirdSpreadFisherSuites": variants["reduced_spread"]["suites_flagged"]["fisher"]["count"],
         "ThirdSpreadHolmSuites": variants["reduced_spread"]["suites_flagged"]["holm"]["count"],
-        "ThirdSpreadHolmLowest": min(holm_by_condition), "ThirdSpreadHolmHighest": max(holm_by_condition),
         "ThirdMarginCells": len(fourth["on_margin"]), "ThirdWithinAbove": within["above"],
         "ThirdWithinHighest": within["high"], "ThirdRepetitions": fourth["repetitions"][0],
-        "ThirdFailAbove": fourth["verdicts"]["FAIL"]["above"],
         "ThirdSpectralLowest": f"{fifth['stationary_low']:.2f}",
         "ThirdSpectralHighest": f"{fifth['stationary_high']:.2f}",
         "ThirdSpectralTrend": f"{fifth['medians']['trend', 0.5]:.0f}",
         "ThirdEntropyRho": f"{fifth['correlations']['wpe_vs_scale_free_floor']['rho']:.2f}",
-        "ThirdModels": len(zoo["models"]),
+        "ThirdCurveKeyGenerated": _percent(curves["cosmic_ray"]["answer_key"], 0),
+        "ThirdCurveErrorGenerated": _percent(curves["cosmic_ray"]["loss"], 0),
+        "ThirdCurveKeyCatalogue": _percent(curves["catalogue"]["answer_key"], 0),
+        "ThirdCurveErrorCatalogue": _percent(curves["catalogue"]["loss"], 0),
+        "ThirdCurveKeyClean": _percent(first["curves"]["false_alarm"]["answer_key"]["rate"]),
+        "ThirdCurveErrorClean": _percent(first["curves"]["false_alarm"]["loss"]["rate"]),
+        "ThirdSignMore": curves["cosmic_ray"]["more"], "ThirdSignTies": curves["cosmic_ray"]["ties"],
+        "ThirdZooBoostingTrend": score("hgb_lags", "trend"), "ThirdZooBoostingShift": score("hgb_lags", "level_shift"),
+        "ThirdZooThetaShift": score("theta", "level_shift"), "ThirdZooEtsCycles": score("ets", "cycles"),
+        "ThirdZooCyclesMark": f"{zoo['marks']['cycles', low]:.0f}",
+        "ThirdZooLastWalk": score("last_value", "random_walk"),
+        "ThirdZooPerceptronWalk": score("mlp_lags", "random_walk"),
+        "ThirdZooChronosNoise": score(PRETRAINED, "noise"),
+        "ThirdZooChronosReversion": score(PRETRAINED, "mean_reverting", high),
+        "ThirdZooChronosTrend": score(PRETRAINED, "trend"),
     }
 
 
@@ -765,34 +773,13 @@ def _cell(stat):
     return f"{stat['count']}/{stat['n']} [{100 * low:.1f}, {100 * high:.1f}]"
 
 
-def _table(caption, label, columns, head, body, size="small", separation=None):
-    narrow = rf"\setlength{{\tabcolsep}}{{{separation}}}" if separation else ""
-    lines = [rf"\begin{{table}}[htbp]\centering\{size}{narrow}", "", rf"\caption{{{caption}}}", "",
+def _table(caption, label, columns, head, body, size="small"):
+    lines = [rf"\begin{{table}}[htbp]\centering\{size}", "", rf"\caption{{{caption}}}", "",
              rf"\label{{{label}}}", "", rf"\begin{{tabular}}{{{columns}}}\toprule", ""]
     lines += [line for row in head for line in (row, "")]
     lines += [line for row in body for line in (row, "")]
     lines.append(r"\bottomrule\end{tabular}\end{table}")
     return "\n".join(lines)
-
-
-CURVES_FIGURE = r"""\begin{figure}[!t]
-\centering
-% BEGIN VECTOR FIGURE paper-detection-curves
-\input{figures/paper-detection-curves.tikz}
-% END VECTOR FIGURE paper-detection-curves
-\caption{\textbf{Detection curves of the two calibrated alarms}, the
-comparison that Study 3's plan named. Ridge pipeline, six conditions,
-93 evaluation cases each. For each source of mutants and each level
-$k/240$ ($k=1,\ldots,24$), the alarm rate of each mutant that changes a
-forecast, among its evaluated cases and pooled over the conditions, is
-averaged over the mutants; the generated mutant that returns no forecast
-has no evaluated case. Right: the share of the bug-free pipeline's 558
-evaluation cases on which each alarm fired; the gray diagonal is the
-level itself. Solid: alarm on the distance from the answer key; dashed:
-alarm on realized error. As the plan says, the curves are drawn without
-intervals.}
-\label{fig:detection-curves}
-\end{figure}"""
 
 
 def _p_value(value):
@@ -804,7 +791,6 @@ def mutants_section(first):
     groups, clean = first["by_function"], first["clean"]
     curves = first["curves"]
     ray_curve, catalogue_curve, bugs_curve = (curves["sources"][kind] for kind in KINDS)
-    false_alarm = curves["false_alarm"]
 
     def pair(row):
         return f"{_percent(row['answer_key'])}\\% against {_percent(row['loss'])}\\%"
@@ -816,76 +802,45 @@ def mutants_section(first):
     body = [f"{CHECK_LABELS[check]} & " + " & ".join(entry(kind, check) for kind in KINDS) + r" \\"
             for check in PART_1_CHECKS]
     text = [
-        r"\subsection{Study 3: generated mutants}",
+        r"\subsection{Study 3: generated bugs}",
         r"\label{sec:results-mutants}",
         "",
-        f"Cosmic Ray generated {first['generated']} mutants of the {first['subject_lines']}-line subject. "
-        f"{first['not_runnable']} raise an exception on every input, so no check is needed to see them. Of the "
-        f"{ray['runnable']} that run, {ray['equivalent']} return the clean forecast on all 24 screening inputs and "
-        f"are counted as equivalent; {ray['mutants']} change a forecast. Of the {catalogue['generated']} catalogue "
-        "mutants one is equivalent, a target scaler reused across histories (the Ridge fit is linear in its "
-        "targets, so the inverse transform undoes it), and none of the four Study 2 bugs is. The "
-        "equivalent sources were also run on every evaluation case, and none differed from the clean pipeline "
-        "there; 6 and 48 screening inputs give the same equivalent mutants as 24.",
+        f"Of the {first['generated']} mutants that Cosmic Ray generated, {first['not_runnable']} crash on every "
+        f"input and {ray['equivalent']} of the other {ray['runnable']} return the clean forecast on all 24 "
+        "screening inputs. Those also agreed with the clean pipeline on every evaluation series, and 6 or 48 "
+        f"screening inputs single out the same ones. Of the {catalogue['generated']} catalogue bugs one changes "
+        "nothing: with Ridge, a target scaler reused across histories is undone by its own inverse. "
+        r"Table~\ref{tab:mutants} counts what each check caught.",
         "",
-        r"Table~\ref{tab:mutants} counts, for each check, the mutants caught in at least one of the six "
-        "conditions and, in parentheses, the pairs of a mutant and a condition in which it was caught.",
-        "",
-        _table("Study 3, Ridge pipeline: mutants that change a forecast and are caught by each check in at least "
-               "one of six conditions; in parentheses, the mutant--condition pairs caught. A deterministic check "
-               "catches a mutant in a condition when it alarms on any of the 93 evaluation cases, a calibrated "
-               r"check when its Holm-adjusted test rejects (Section~\ref{sec:third-study}). The counts describe "
-               "these sets of mutants, not a population of real faults. Three of the four Study 2 bugs are the "
-               "same code as catalogue mutants and are counted in both columns.",
+        _table(r"\textbf{Bugs caught in at least one of six conditions}, and in parentheses the pairs of a bug and "
+               "a condition in which it was caught. Three of the four Study 2 bugs are the same code as catalogue "
+               "bugs and count in both columns.",
                "tab:mutants", "@{}lrrr@{}",
-               [r"Check & Cosmic Ray & Catalogue & Study 2 bugs \\",
-                f" & ({ray['mutants']} mutants, {ray['pairs']} pairs) & ({catalogue['mutants']}, "
-                f"{catalogue['pairs']}) & ({bugs['mutants']}, {bugs['pairs']}) \\\\ \\midrule"], body),
+               [r"\head{Check} & \head{Generated} & \head{Catalogue} & \head{Study 2} \\",
+                f" & {ray['mutants']} ({ray['pairs']}) & {catalogue['mutants']} ({catalogue['pairs']}) & "
+                f"{bugs['mutants']} ({bugs['pairs']}) \\\\ \\midrule"], body),
         "",
-        "The second implementation flagged every mutant in every condition in which the mutant returned a "
-        f"forecast. The {first['raised_pairs']} pairs it did not flag belong to {first['raised_mutants']} "
-        "generated mutants that raise an exception on every case of four conditions, where the output checks "
-        "report them. The paired check missed one generated mutant, which returns no valid forecast on any case "
-        "and so leaves nothing to pair; the output checks caught it. The answer-key alarm caught at least as "
-        f"many mutants as the loss alarm in every set: {ray['checks']['answer_key']['any']} against "
-        f"{ray['checks']['loss']['any']} generated mutants ({ray['checks']['answer_key']['pairs']} against "
-        f"{ray['checks']['loss']['pairs']} pairs), {catalogue['checks']['answer_key']['any']} against "
-        f"{catalogue['checks']['loss']['any']} catalogue mutants ({catalogue['checks']['answer_key']['pairs']} "
-        f"against {catalogue['checks']['loss']['pairs']}), and the Study 2 bugs in "
-        f"{bugs['checks']['answer_key']['pairs']} against {bugs['checks']['loss']['pairs']} pairs.",
+        f"The second implementation missed only the {first['raised_pairs']} pairs in which "
+        f"{first['raised_mutants']} generated bugs returned no forecast, and there the output checks report them. "
+        "On the detection curves of Figure~\\ref{fig:detection-curves}, at the 5\\% level, the answer-key alarm "
+        f"flagged on average {pair(ray_curve)} of a generated bug's cases, {pair(catalogue_curve)} for the "
+        f"catalogue and {pair(bugs_curve)} for the Study 2 bugs, each time against the error alarm. A sign test "
+        "added after the results were known finds it higher for "
+        f"{ray_curve['more']} generated bugs, lower for {ray_curve['less'] or 'none'} and equal for "
+        f"{ray_curve['ties']} ({_p_value(ray_curve['p_value'])}), and higher for {catalogue_curve['more']} of "
+        f"{catalogue_curve['mutants']} catalogue bugs and lower for {catalogue_curve['less'] or 'none'} "
+        f"({_p_value(catalogue_curve['p_value'])}). On the bug-free pipeline the error alarm fired on "
+        f"{_cell(clean['loss'])}\\% of the evaluation cases and the answer-key alarm on "
+        f"{_cell(clean['answer_key'])}\\%. No other check fired there, on {clean['deterministic_cases'][0]} cases "
+        "per condition.",
         "",
-        "The plan compares the two alarms on detection curves, not on counts of Holm rejections, whose families "
-        r"differ in size between the sources. Figure~\ref{fig:detection-curves} draws them for levels up to 10\%: "
-        "at each level $k/240$, the share of a mutant's evaluation cases on which the alarm fired, averaged over "
-        "the mutants of a source. The answer-key alarm's curve lies above the loss alarm's at every level for all "
-        f"three sources. At the 5\\% level it flagged on average {pair(ray_curve)} of a generated mutant's cases, "
-        f"{pair(catalogue_curve)} for the catalogue mutants and {pair(bugs_curve)} for the Study 2 bugs, while on "
-        f"the bug-free pipeline the two fired on {_percent(false_alarm['answer_key']['rate'])}\\% and "
-        f"{_percent(false_alarm['loss']['rate'])}\\% of the {false_alarm['loss']['n']} evaluation cases. A paired "
-        "sign test on the mutants' rates at that level, added after the results were known, finds the answer-key "
-        f"rate higher for {ray_curve['more']} generated mutants, lower for {ray_curve['less'] or 'none'} and equal "
-        f"for {ray_curve['ties']} (two-sided {_p_value(ray_curve['p_value'])}), and higher for "
-        f"{catalogue_curve['more']} of the {catalogue_curve['mutants']} catalogue mutants and lower for "
-        f"{catalogue_curve['less'] or 'none'} ({_p_value(catalogue_curve['p_value'])}); "
-        f"the {'four' if bugs_curve['mutants'] == 4 else bugs_curve['mutants']} Study 2 bugs are too few for the "
-        "test.",
-        "",
-        CURVES_FIGURE,
-        "",
-        f"Each shift check caught {ray['checks']['scalar_shift']['any']} of the {ray['mutants']} generated "
-        "mutants. Grouped by the function they change, a breakdown made after the results were known, the shift "
-        f"checks caught all {groups['loop']['mutants']} mutants of the forecasting loop, "
-        f"{groups['scaling']['scalar_shift']} of the {groups['scaling']['mutants']} mutants of the two functions "
-        f"that apply and invert the scaling, and none of the {groups['lags']['mutants']} mutants of the lag "
-        "construction and of the scaler fit. The catalogue agrees: the common shift check caught only its two "
-        "inverse-transform mutants, the per-series check those and the two column swaps, and the other "
-        f"{catalogue['mutants'] - catalogue['checks']['target_shift']['any']} (lag window, lag order, recursion "
-        "state, horizon index, seasonal period, dropped training rows and a reused feature scaler) passed both.",
-        "",
-        "No deterministic check alarmed on the clean pipeline, on "
-        f"{clean['deterministic_cases'][0]} cases in each condition (239 calibration and 93 evaluation cases). "
-        f"At the 5\\% level the loss alarm fired on {_cell(clean['loss'])}\\% of the clean evaluation cases and "
-        f"the answer-key alarm on {_cell(clean['answer_key'])}\\%.",
+        "In the catalogue, shifting all series caught the two bugs of the inverse transform, and shifting each "
+        "series caught those and the two column swaps. The other "
+        f"{catalogue['mutants'] - catalogue['checks']['target_shift']['any']} passed both: lag window, lag order, "
+        "recursion state, horizon index, seasonal period, dropped training rows and a reused feature scaler. The "
+        f"generated bugs agree. The shift checks caught all {groups['loop']['mutants']} in the forecasting loop, "
+        f"{groups['scaling']['scalar_shift']} of {groups['scaling']['mutants']} in the scaling and none of "
+        f"{groups['lags']['mutants']} in the lags and the scaler fit.",
     ]
     return "\n".join(text)
 
@@ -910,71 +865,49 @@ def learners_section(second):
     sizes = " / ".join(str(first["caught"][kind]["mutants"]) for kind in KINDS)
     body = [f"{CHECK_LABELS[check]} & " + " & ".join(entry(name, check) for name in LEARNERS) + r" \\"
             for check in PART_2_CHECKS]
-    window, boosting, raw = (learners[name] for name in ("mlp_window_standardized", "hgb", "mlp_raw"))
-
-    def paired(learner, kind):
-        return learner["caught"][kind]["checks"]["paired"]["any"]
-
+    boosting, raw = learners["hgb"], learners["mlp_raw"]
     clean_cases = boosting["clean"]["deterministic_cases"][0] * boosting["clean"]["conditions"]
     text = [
-        r"\subsection{Study 3: learners beyond Ridge}",
+        r"\subsection{Study 3: other learners}",
         r"\label{sec:results-learners}",
         "",
-        r"Table~\ref{tab:shift-classes} classifies each learner on its clean pipeline, on 16 cases in each of the "
-        "six conditions. Every learner received the class that the protocol expected.",
+        r"Table~\ref{tab:shift-classes} classifies each learner on its clean pipeline, with 16 series in each of "
+        "the six conditions. Every learner got the class that the plan expected.",
         "",
-        _table("Study 3: how each learner's clean pipeline responds to a shift of 10 in its history. The public "
-               "shift check asks for the same forecast plus 10; the calibrated check asks only that the shifted "
-               "forecast look like one more refit with a new training seed. A learner is exact when the public "
-               "check passes on every case, in distribution when the calibrated check fails no more often than "
-               "its 5\\% level allows, and not applicable otherwise.",
+        _table(r"\textbf{How a bug-free pipeline responds when its history is raised by 10.} The shift check asks "
+               "for the same forecast plus 10. The calibrated check asks only that the shifted forecast look like "
+               "one more training run.",
                "tab:shift-classes", "@{}lrrl@{}",
-               [r"Learner & Public: PASS & Calibrated: FAIL & Class \\ \midrule"],
+               [r"\head{Learner} & \head{Shift check passes} & \head{Calibrated check fails} & \head{Class} "
+                r"\\ \midrule"],
                [class_row(name) for name in ("ridge", *LEARNERS)]),
         "",
-        "The three learners run the subject without its scaling step, so a mutant of a scaling function changes "
-        f"nothing. Of the first {first['screened']} Cosmic Ray mutants in the seeded order, "
-        f"{first['not_runnable']} raise an exception on every input and {first['equivalent']} are equivalent, "
-        f"{first['equivalent_in_scaling']} of them in the three scaling functions; the "
-        f"{first['caught']['cosmic_ray']['mutants']} that remain are the same for the three learners. Of the "
-        f"{first['caught']['catalogue']['generated']} catalogue mutants "
-        f"{first['caught']['catalogue']['equivalent']} are equivalent, and one of the four Study 2 bugs, as the "
-        r"protocol expected. Table~\ref{tab:learners} counts the mutants caught.",
+        "These learners run without the scaling step, so a bug in the scaling changes nothing. Of the first "
+        f"{first['screened']} generated mutants in a seeded order, {first['not_runnable']} crash and "
+        f"{first['equivalent']} change nothing, {first['equivalent_in_scaling']} of them in the scaling; the same "
+        f"{first['caught']['cosmic_ray']['mutants']} remain for all three learners. So do "
+        f"{first['caught']['catalogue']['mutants']} of the {first['caught']['catalogue']['generated']} catalogue "
+        r"bugs and three of the four Study 2 bugs. Table~\ref{tab:learners} counts what was caught.",
         "",
-        _table("Study 3: mutants caught in at least one condition with each learner, as Cosmic Ray / catalogue / "
-               f"Study 2 bugs (of {sizes}). A dash marks a check that does not apply to the learner's shift class "
-               r"(Table~\ref{tab:shift-classes}); no second implementation exists for these learners.",
+        _table(r"\textbf{Bugs caught in at least one condition with each learner}, as generated / catalogue / Study "
+               f"2 bugs, of {sizes}. A dash means that the check does not apply to the learner.",
                "tab:learners", "@{}lccc@{}",
-               ["Check & " + " & ".join(LEARNER_HEADS[name] for name in LEARNERS) + r" \\ \midrule"], body),
+               [r"\head{Check} & " + " & ".join(rf"\head{{{LEARNER_HEADS[name]}}}" for name in LEARNERS)
+                + r" \\ \midrule"], body),
         "",
-        "The calibrated shift check kept its level and caught no mutant. On the clean window-standardized "
-        f"pipeline it returned FAIL on {_cell(shift['clean'])}\\% of the evaluation cases. On the "
-        f"{shift['evaluated_sources']} distinct mutants evaluated (Table~\\ref{{tab:learners}} lists "
-        f"{shift['evaluated_sources'] + shift['shared_sources']}, because two of the Study 2 "
-        f"bugs there are the same code as catalogue mutants) it returned FAIL on {shift['mutants']['count']:,} of "
-        f"{shift['mutants']['n']:,} cases ({_percent(shift['mutants']['rate'])}\\%); "
-        f"{shift['pairs_unadjusted']} of the {shift['pairs']} pairs of a mutant and a condition have an unadjusted "
-        f"$p$-value of at most 0.05, no more than its level gives by chance, and none is left after Holm's "
-        "correction. With this learner the paired check also caught fewer mutants than with the other two: "
-        f"{paired(window, 'cosmic_ray')} generated and {paired(window, 'catalogue')} catalogue mutants, against "
-        f"{paired(boosting, 'cosmic_ray')} and {paired(boosting, 'catalogue')} with each of the others. Every fit "
-        "of this learner stopped at its limit of 500 iterations "
-        f"({warned['window_warnings']:,} convergence warnings on the {warned['window_cases']} clean evaluation "
-        "cases, 41 fits a case); the perceptron on raw lags did so on "
-        f"{warned['raw_cases_warned']} of its {warned['raw_cases']:,} clean calibration and evaluation cases, and "
-        "gradient boosting raised no warning. With gradient boosting the exact shift checks behaved as with "
-        f"Ridge: no alarm on its {clean_cases:,} clean cases, "
-        f"{boosting['caught']['cosmic_ray']['checks']['scalar_shift']['any']} of the "
-        f"{boosting['caught']['cosmic_ray']['mutants']} generated mutants caught, and at most "
-        f"{boosting['caught']['catalogue']['checks']['target_shift']['any']} catalogue mutants.",
+        "The calibrated shift check fired on "
+        f"{_cell(shift['clean'])}\\% of the clean cases and on {shift['mutants']['count']:,} of "
+        f"{shift['mutants']['n']:,} cases ({_percent(shift['mutants']['rate'])}\\%) of the "
+        f"{shift['evaluated_sources']} distinct bugs. No bug was caught. Every training run of that perceptron "
+        "stopped at its limit of 500 iterations, as did those behind "
+        f"{warned['raw_cases_warned']} of the {warned['raw_cases']:,} clean cases of the perceptron on raw lags. "
+        "Gradient boosting raised no warning, and its shift checks never fired on its "
+        f"{clean_cases:,} clean cases.",
         "",
-        "No deterministic check alarmed on a clean pipeline "
-        f"({boosting['clean']['deterministic_cases'][0]} cases for each learner and condition). At the 5\\% level "
-        "the loss alarm fired on "
+        "At the 5\\% level the error alarm fired on "
         + ", ".join(str(learners[name]["clean"]["loss"]["count"]) for name in LEARNERS[:-1])
         + f" and {raw['clean']['loss']['count']} of the {raw['clean']['loss']['n']} clean evaluation cases of "
-        "gradient boosting, the window-standardized perceptron and the raw-lag perceptron, and the answer-key "
-        "alarm on "
+        "gradient boosting, the perceptron on scaled lags and the one on raw lags, and the answer-key alarm on "
         + ", ".join(str(learners[name]["clean"]["answer_key"]["count"]) for name in LEARNERS[:-1])
         + f" and {raw['clean']['answer_key']['count']}.",
     ]
@@ -987,7 +920,6 @@ def suites_section(third):
     def flagged(name, method):
         return variants[name]["suites_flagged"][method]
 
-    clean_fisher = flagged("clean", "fisher")
     null_condition = third["condition_ids"][0]
     shuffled = third["conditions"]["partial_shuffle", null_condition]
     holm = [third["conditions"]["reduced_spread", name]["holm"]["count"] for name in third["condition_ids"]]
@@ -998,22 +930,16 @@ def suites_section(third):
         r"\subsection{Study 3: two questions about a suite}",
         r"\label{sec:results-suites}",
         "",
-        r"Table~\ref{tab:suite-questions} repeats the covariance suites of Study 2 on "
-        f"{third['suites']} new suites with 239 calibration draws. Of the clean suites, "
-        f"{flagged('clean', 'raw')['count']} contain at least one unadjusted rejection, "
-        f"{flagged('clean', 'holm')['count']} a Holm rejection, and Fisher's combination flags "
-        f"{clean_fisher['count']}, a rate whose interval holds the nominal 5\\%. Under the partial shuffle all "
-        "three flag every suite; on the condition with independent targets, where the shuffle changes nothing, "
-        f"the unadjusted check rejected in {shuffled['raw']['count']} suites and Holm in "
-        f"{shuffled['holm']['count']}. Under the reduced spread Fisher's combination flags all "
-        f"{flagged('reduced_spread', 'fisher')['count']} suites, while Holm rejects at least one condition in "
-        f"{flagged('reduced_spread', 'holm')['count']} and a given condition in {min(holm)} to {max(holm)}.",
+        r"Table~\ref{tab:suite-questions} gives the counts behind the left panel of "
+        r"Figure~\ref{fig:measurement}. On the independent series, where the shuffle changes nothing, single tests "
+        f"rejected in {shuffled['raw']['count']} suites and Holm in {shuffled['holm']['count']}. With the spread "
+        f"too small in all four conditions, Holm named a given condition in {min(holm)} to {max(holm)} of "
+        f"{third['suites']} suites.",
         "",
-        _table(f"Study 3: suites of four covariance checks flagged, of {third['suites']}, with Wilson 95\\% "
-               "intervals (percent). Raw counts a suite with any unadjusted rejection, Holm one with any rejection "
-               "after Holm's adjustment, and Fisher one whose combined test rejects. Every flag on the control is "
-               "a false alarm; the other two rows measure detection.",
-               "tab:suite-questions", "@{}lrrr@{}", [r"Variant & Raw & Holm & Fisher \\ \midrule"], body),
+        _table(rf"\textbf{{Suites of four joint-spread checks flagged}}, of {third['suites']}, with Wilson 95\% "
+               "intervals (percent). In the first row every flag is a false alarm.",
+               "tab:suite-questions", "@{}lrrr@{}",
+               [r"\head{Samples} & \head{Any single test} & \head{Holm} & \head{Fisher} \\ \midrule"], body),
     ]
     return "\n".join(text)
 
@@ -1032,7 +958,7 @@ def margin_section(fourth):
 
     body = []
     for condition in conditions:
-        for direction, label in (("shrink", "narrower"), ("inflate", "wider")):
+        for direction, label in (("shrink", "too narrow"), ("inflate", "too wide")):
             name = SUITE_CONDITIONS[condition] if direction == "shrink" else ""
             body.append(f"{name} & {label} & " + " & ".join(pair(condition, direction, margin, n_paths)
                                                            for margin in margins for n_paths in paths) + r" \\")
@@ -1043,49 +969,37 @@ def margin_section(fourth):
         return f"{zero[margin, n_paths]['count']:,}"
 
     repetitions = fourth["repetitions"][0]
-    head = [" & & " + " & ".join(rf"\multicolumn{{{len(paths)}}}{{c}}{{Margin {margin:g}}}" for margin in margins)
+    head = [" & & " + " & ".join(rf"\multicolumn{{{len(paths)}}}{{c}}{{\head{{Margin {margin:g}}}}}" for margin in margins)
             + r" \\",
-            "Condition & Spread & " + " & ".join(f"{n_paths} paths" for _ in margins for n_paths in paths)
+            "".join(rf"\cmidrule(lr){{{3 + len(paths) * i}-{2 + len(paths) * (i + 1)}}}" for i in range(len(margins))),
+            r"\head{Condition} & \head{Spread} & " + " & ".join(f"{n_paths} futures" for _ in margins for n_paths in paths)
             + r" \\ \midrule"]
-    outside = sum(abs(value) > 2 for value in fourth["bias_z"])
     text = [
-        r"\subsection{Study 3: a joint-spread decision with a margin}",
+        r"\subsection{Study 3: a verdict with a margin}",
         r"\label{sec:results-margin}",
         "",
-        r"Table~\ref{tab:margin} gives how often each one-sided verdict was returned when the true distance lay "
-        "exactly on the margin, where each was designed to occur in at most about 5\\% of repetitions. FAIL meets "
-        f"the design: between {fail['low']} and {fail['high']} of {repetitions} repetitions over the "
-        f"{len(fourth['on_margin'])} cells, with a 95\\% interval above 5\\% in {fail['above']} of them. "
-        f"WITHIN\\_TOLERANCE does not: between {within['low']} and {within['high']} of {repetitions}, with the "
-        f"interval above 5\\% in {within['above']} of the {len(fourth['on_margin'])} cells, "
-        f"{within['above_inflated']} of them with a spread that is too wide and {within['above_dependent']} in "
-        "the two conditions with dependence over time. With the distance "
+        r"Table~\ref{tab:margin} gives the counts behind the right panel of Figure~\ref{fig:measurement}. FAIL "
+        f"meets the design, with {fail['low']} to {fail['high']} errors in {repetitions} repetitions and an "
+        f"interval above 5\\% in {fail['above']} of {len(fourth['on_margin'])} settings. WITHIN\\_TOLERANCE does "
+        f"not: {within['low']} to {within['high']} errors, and an interval above 5\\% in {within['above']} settings, "
+        f"{within['above_inflated']} of them with a spread that is too wide. With the distance "
         f"{100 * (fourth['within_beyond_multiple'] - 1):.0f}\\% beyond the margin it was still returned in up to "
-        f"{fourth['within_beyond']} of {repetitions} repetitions. The expectation that the protocol wrote down "
-        "for this verdict was therefore wrong.",
+        f"{fourth['within_beyond']} repetitions. Our plan had expected it to keep its level.",
         "",
-        _table(f"Study 3: verdicts of the margin decision when the true distance equals the margin, as FAIL / "
-               f"WITHIN\\_TOLERANCE counts of {repetitions} repetitions; the remainder is INCONCLUSIVE. Either "
-               f"verdict is an error here, designed to occur in at most about 5\\% of repetitions "
-               f"({0.05 * repetitions:.0f} of {repetitions}).",
+        _table(rf"\textbf{{Wrong verdicts with the truth exactly on the margin}}, as FAIL / WITHIN\_TOLERANCE, of "
+               f"{repetitions} repetitions. The design allows about {0.05 * repetitions:.0f}.",
                "tab:margin", "@{}ll" + "r" * (len(margins) * len(paths)) + "@{}", head,
                body[:-1], size="footnotesize"),
         "",
-        "The estimator itself shows no bias: over the "
-        f"{fourth['cells']} cells its mean differs from the squared distance by at most "
-        f"{max(abs(value) for value in fourth['bias_z']):.1f} of its standard errors, and by more than two in "
-        f"{outside}. A reading made after the run locates the problem in the interval. The jackknife standard "
-        "error has the right size on average (its mean is "
-        f"{reading['ratio_median']:.2f} times the standard deviation of the estimator in the median cell), but "
-        "with a spread that is too wide it moves with the estimate (correlation between "
-        f"{min(reading['inflated']):.2f} and {max(reading['inflated']):.2f} in the {len(reading['inflated'])} such "
-        "cells of "
-        r"Table~\ref{tab:margin}), so a low estimate arrives with a short interval and falls below the margin. "
-        f"At a distance of zero, where it is the correct verdict, WITHIN\\_TOLERANCE was returned in "
-        f"{at_zero(margins[0], paths[0])} of "
-        f"{zero[margins[0], paths[0]]['n']:,} repetitions at {paths[0]} paths and {at_zero(margins[0], paths[1])} "
-        f"at {paths[1]} with the margin {margins[0]:g}, and in {at_zero(margins[1], paths[0])} and "
-        f"{at_zero(margins[1], paths[1])} with the margin {margins[1]:g}.",
+        f"The estimator is not biased: over {fourth['cells']} settings its mean is within "
+        f"{max(abs(value) for value in fourth['bias_z']):.1f} standard errors of the truth. The interval is the "
+        "problem (a reading made after the run). Its standard error has the right size on average, but with a "
+        "spread that is too wide it moves with the estimate (correlation "
+        f"{min(reading['inflated']):.2f} to {max(reading['inflated']):.2f}), so a low estimate comes with a short "
+        "interval and slips below the margin. At a distance of zero, where WITHIN\\_TOLERANCE is correct, it was "
+        f"returned in {at_zero(margins[0], paths[0])} of {zero[margins[0], paths[0]]['n']:,} repetitions with "
+        f"{paths[0]} futures and {at_zero(margins[0], paths[1])} with {paths[1]} at a margin of {margins[0]:g}, and "
+        f"in {at_zero(margins[1], paths[0])} and {at_zero(margins[1], paths[1])} at {margins[1]:g}.",
     ]
     return "\n".join(text)
 
@@ -1108,102 +1022,56 @@ def predictability_section(fifth):
     history = rows["level_shift", low]["history_ratio"]["median"]
     correlations = fifth["correlations"]
     text = [
-        r"\subsection{Study 3: predictability estimates against the exact floor}",
+        r"\subsection{Study 3: predictability estimates}",
         r"\label{sec:results-predictability}",
         "",
-        r"Table~\ref{tab:predictability} divides the spectral bound by the exact unavoidable error on "
-        f"{fifth['series'][0]} series of each scorecard cell. On the eight stationary rows (pure noise, a fixed "
-        "level, mean reversion and irregular cycles) the median ratio lies between "
-        f"{fifth['stationary_low']:.2f} and {fifth['stationary_high']:.2f}, as the protocol expected. On the four "
-        f"rows with a trend it is far above 1 ({median('trend', low)} and {median('trend_seasonal', low)} at low "
-        f"noise, {median('trend', high)} and {median('trend_seasonal', high)} at high noise), as expected. Two "
-        "expectations were wrong: on the seasonal rows "
-        f"({median('seasonal', low)} and {median('seasonal', high)}) and on the level-shift rows "
-        f"({median('level_shift', low)} and {median('level_shift', high)}) the bound is close to the exact value, "
-        "where the protocol expected it to be off. Those ratios use the realized future segment, as the bound is "
-        "defined; computed from the history alone, the level-shift ratio is "
-        f"{history:.1f} at low noise. The random-walk rows have no stationary spectrum, so the bound is not "
-        "defined there in theory; its values are reported as computed. Weighted permutation entropy is highest on "
-        "the pure-noise and fixed-level rows. Across the 20 rows its rank correlation with the exact floor is "
+        r"Table~\ref{tab:predictability} gives the numbers behind Figure~\ref{fig:bound}. The plan expected the "
+        "bound to be close on the eight stationary rows and off on the others. It was wrong about four of them: on "
+        f"the seasonal rows ({median('seasonal', low)} and {median('seasonal', high)}) and the level-shift rows "
+        f"({median('level_shift', low)} and {median('level_shift', high)}) the bound is close. As its paper defines "
+        "it, the bound uses the future values that were realized; from the history alone, the ratio for the level "
+        f"shift is {history:.1f} at low noise. Entropy is highest on the rows of pure noise and of a fixed level. "
+        "Over the 20 rows its rank correlation with the exact unavoidable error is "
         f"{correlations['wpe_vs_floor']['rho']:.2f}, and {correlations['wpe_vs_scale_free_floor']['rho']:.2f} once "
-        "the floor is divided by the variance of the history, which removes the scale that the entropy ignores.",
+        "that error is divided by the variance of the history.",
         "",
-        _table("Study 3: the spectral bound divided by the exact unavoidable error (median and 5th to 95th "
-               f"percentile over {fifth['series'][0]} series; 1 is exact), and the median weighted permutation "
-               "entropy (0 to 1), at low and high noise. The two random-walk rows have no stationary spectrum.",
+        _table(r"\textbf{Two estimates of predictability.} The spectral bound divided by the exact unavoidable error "
+               f"(median and 5th to 95th percentile over {fifth['series'][0]} series; 1 is exact) and the median "
+               "weighted permutation entropy (0 to 1).",
                "tab:predictability", "@{}lrrrr@{}",
-               [r" & \multicolumn{2}{c}{Spectral bound / exact floor} & \multicolumn{2}{c}{Entropy} \\",
+               [r" & \multicolumn{2}{c}{\head{Bound / exact value}} & \multicolumn{2}{c}{\head{Entropy}} \\",
                 r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}",
-                r"Kind of series & Low noise & High noise & Low & High \\ \midrule"], body),
+                r"\head{Kind of series} & Low noise & High noise & Low & High \\ \midrule"], body),
     ]
     return "\n".join(text)
 
 
 def zoo_section(zoo):
-    cells, marks, low, high = zoo["cells"], zoo["marks"], *zoo["noise"]
-
-    def score(model, pattern, noise=low):
-        return f"{cells[model, (pattern, noise)]:.0f}"
-
-    def mark(pattern, noise=low):
-        return f"{marks[pattern, noise]:.0f}"
-
-    body = []
-    for pattern in zoo["order"]:
-        for noise, label in ((low, "low"), (high, "high")):
-            name = PATTERN_LABELS[pattern] if noise == low else ""
-            body.append(f"{name} & {label} & {marks[pattern, noise]:.0f} & "
-                        + " & ".join(f"{cells[model, (pattern, noise)]:.0f}" for model in zoo["models"]) + r" \\")
     pretrained = zoo["pretrained"]
 
     def spread(group):
         values = pretrained["groups"][group]
         return f"{min(values):.0f} to {max(values):.0f}"
 
-    lowest_pattern, lowest_noise = pretrained["lowest"]
     cycles = " and ".join(f"{value:.0f}" for value in pretrained["groups"]["partly"])
     text = [
-        r"\subsection{Study 3: scorecards of nine models}",
+        r"\subsection{Study 3: nine models}",
         r"\label{sec:results-zoo}",
         "",
-        r"Table~\ref{tab:zoo} gives the scorecard of each model beside the row's attainable mark. No check "
-        "failed for any model. The scores show where each model stops; they rank no model, because the rows are "
-        "mechanisms chosen for their known answers and not a sample of real series. At low noise, ETS scores "
-        f"{score('ets', 'cycles')} on irregular cycles (mark {mark('cycles')}); gradient boosting on lags scores "
-        f"{score('hgb_lags', 'trend')} on a straight-line trend (mark {mark('trend')}), which a tree cannot "
-        f"extrapolate, and {score('hgb_lags', 'level_shift')} on a sudden level shift (mark "
-        f"{mark('level_shift')}), where Theta scores {score('theta', 'level_shift')}; the perceptron on lags "
-        f"scores {score('mlp_lags', 'random_walk')} on a random walk (mark {mark('random_walk')}).",
-        "",
-        "Chronos is the one pretrained model. Before its run the protocol declared how each kind of series "
-        "relates to the synthetic part of its pretraining data, which is drawn from Gaussian processes with "
-        r"constant, white-noise, linear, RBF, rational-quadratic and periodic kernels~\cite{ansari2024chronos}: "
-        "five kinds resemble it (pure noise, a fixed "
-        "level, a straight-line trend, a seasonal cycle and a trend with a seasonal cycle), irregular cycles "
-        "resemble it in part, and four are not in its kernel bank (a level shift, mean reversion and the two "
-        f"random walks). Chronos scores {spread('resembling')} on the five kinds that resemble that data, "
-        f"{cycles} on irregular cycles, and {spread('not_contained')} on the four that it does not contain. Its "
-        f"lowest score, {score(PRETRAINED, lowest_pattern, lowest_noise)}, is on the "
-        f"{'low' if lowest_noise == low else 'high'}-noise {PATTERN_LABELS[lowest_pattern].lower()} (mark "
-        f"{mark(lowest_pattern, lowest_noise)}), and it scores {score(PRETRAINED, 'mean_reverting', low)} and "
-        f"{score(PRETRAINED, 'mean_reverting', high)} on mean reversion (marks {mark('mean_reverting', low)} and "
-        f"{mark('mean_reverting', high)}). The declared resemblance does not order its scores; what the model "
-        "saw in its real pretraining data cannot be stated.",
-        "",
-        _table("Study 3: scores out of 100 of nine models on the default scorecard grid (30 series a cell) at low "
-               "and high noise, beside the attainable mark. Last is the last value, Seas.\\ the seasonal naive "
-               "forecast (period 12), Boost.\\ and Perc.\\ gradient boosting and a perceptron on lags, Chronos "
-               "the pretrained small model, Parrot context parroting. The interval of every score is in the "
-               "study's records. No ranking is claimed.",
-               "tab:zoo", "@{}p{0.24\\linewidth}l" + "r" * (1 + len(zoo["models"])) + "@{}",
-               ["Kind of series & Noise & Mark & " + " & ".join(MODEL_HEADS[model] for model in zoo["models"])
-                + r" \\ \midrule"], body, size="footnotesize", separation="3.4pt"),
+        r"Figure~\ref{fig:models} prints every score, and the records hold the interval of each. Before its run, "
+        "the plan stated how each kind of series relates to the synthetic part of the data that Chronos was trained "
+        "on, which comes from Gaussian processes with constant, white-noise, linear, RBF, rational-quadratic and "
+        r"periodic kernels~\cite{ansari2024chronos}. Five kinds resemble it (pure noise, a fixed level, a trend, a "
+        "seasonal cycle, and a trend with a cycle), irregular cycles do in part, and four are not in it (a level "
+        f"shift, mean reversion and the two random walks). Chronos scores {spread('resembling')} on the first group, "
+        f"{cycles} on irregular cycles and {spread('not_contained')} on the last. So the resemblance does not order "
+        "its scores. What its real training data held cannot be stated.",
     ]
     return "\n".join(text)
 
 
 def render_tex(summary):
-    """The Study 3 part of the Results section."""
+    """The Study 3 part of the appendix with the full results."""
     check_study3_conclusions(summary)
     sections = [mutants_section(summary["part_1"]), learners_section(summary["part_2"]),
                 suites_section(summary["part_3"]), margin_section(summary["part_4"]),

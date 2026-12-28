@@ -11,8 +11,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .common import (answer_key_error, close_statistics, interval_cell, rate_cell, require_conclusion, scientific_tex,
-                     sha256)
+from .common import (answer_key_error, close_statistics, require_conclusion, scientific_tex, sha256)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,17 +21,16 @@ CONDITION_LABELS = {
     "ar1_positive": "Positive AR(1)",
     "ar1_negative": "Negative AR(1)",
     "opposing_trends": "Opposing trends",
-    "seasonal_scales": "Seasonal scales",
+    "seasonal_scales": "Seasonal cycles",
     "random_walk_drifts": "Random walk with drift",
     "factorized_white_noise": "White noise: independent targets",
     "correlated_white_noise": "White noise: correlated targets",
     "negative_ar1": "Negative AR(1)",
     "correlated_random_walk": "Correlated random walk with drift",
 }
-VARIANT_LABELS = {"clean": "Exact-reference control", "partial_shuffle": "Partial dependence shuffle",
-                  "reduced_spread": "Reduced spread"}
-SHORT_FAULTS = {"reverse_prediction_lags": "Reversed lags", "stale_recursive_state": "Stale state",
-                "omit_inverse_target_scaling": "No inverse scale", "swap_recursive_targets": "Target swap"}
+SHORT_FAULTS = {"reverse_prediction_lags": "Lags read backwards", "stale_recursive_state": "Loop reuses old inputs",
+                "omit_inverse_target_scaling": "Scaling never undone",
+                "swap_recursive_targets": "Two series swapped"}
 
 
 def validate_recorded_results(results_path, results, manifest):
@@ -65,15 +63,11 @@ def render_tex(results, manifest, followup=None):
     loss_comparisons = [row for row in results["model"]["condition_summaries"] if row["check"] == "loss"]
     loss_gained = sum(row["paired_alarm_gain"] for row in loss_comparisons)
     loss_lost = sum(row["paired_alarm_loss"] for row in loss_comparisons)
-    repair_counterexamples = []
-    for row in losses:
-        delta = row["clean_minus_faulty_mse"]
-        if delta["ci95"][0] > 0:
-            repair_counterexamples.append(
-                f"For {CONDITION_LABELS[row['condition']].lower()} with {SHORT_FAULTS[row['fault']].lower()}, "
-                f"clean-minus-faulty mean MSE was {interval_cell(delta)} (paired 95\\% t interval); "
-                f"only {row['cases_improved_by_repair']}/{row['n']} realized forecasts improved."
-            )
+    counterexamples = [row for row in losses if row["clean_minus_faulty_mse"]["ci95"][0] > 0]
+    require_conclusion([(row["condition"], row["fault"]) for row in counterexamples]
+                       == [("random_walk_drifts", "stale_recursive_state")],
+                       "one repair makes the realized error reliably larger, the loop on random walks with drift")
+    repair = counterexamples[0]
     max_crps = max(abs(row["score_delta_from_clean"]["crps"]) for row in results["covariance"]["records"]
                    if row["variant"] == "partial_shuffle")
     suites = {row["variant"]: row for row in results["covariance"]["suite_summaries"]}
@@ -87,25 +81,21 @@ def render_tex(results, manifest, followup=None):
     require_conclusion(all(row["null_hypotheses"] == {"clean": 4, "partial_shuffle": 1, "reduced_spread": 0}[row["variant"]]
                            for row in suites.values()), "declared suite null counts match the table caption")
 
+    raised = repair["clean_minus_faulty_mse"]
+    require_conclusion(raised["ci95"][0] > 0, "fixing the reused input raises the error on random walks with drift")
+
     lines = [
         "% Generated from experiments/results-v2; do not edit numerical statements manually.",
-        r"\subsection{Study 2: implementation regressions}",
-        "Figure~\\ref{fig:diagnostic-evidence} gives the pooled "
-        "alarm counts, and Table~\\ref{tab:supplement-complete} gives them for each condition. "
-        "The paired comparison is clean-minus-faulty, with no separate repaired arm. "
-        "Any output-contract violation terminates the study.",
+        r"\subsection{Study 2: four bugs in six conditions}",
+        "Table~\\ref{tab:supplement-complete} breaks the lower half of Figure~\\ref{fig:matrix} down by condition. "
+        f"The correct code had the lower mean squared error in {improved} of the {len(losses)} pairs of a bug and a "
+        f"condition, and in {intervals_below_zero} the paired 95\\% interval lies wholly on that side. The "
+        "exception discussed in the text is the reused input on random walks with drift, where fixing the bug "
+        f"raised the error by {raised['mean']:.4f} (paired 95\\% interval {raised['ci95'][0]:.4f} to "
+        f"{raised['ci95'][1]:.4f}) and improved "
+        f"{repair['cases_improved_by_repair']} of {repair['n']} forecasts. Compared case by case with the correct "
+        f"code, a bug turned the error alarm on {loss_gained} times and off {loss_lost} times.",
     ]
-    lines.extend([
-        f"Across the fixed condition--fault pairs, the calibrated loss alarm changed from no alarm to alarm "
-        f"in {loss_gained} paired comparisons and from alarm to no alarm in {loss_lost}. "
-        "The same clean case appears once per fault in these descriptive paired counts; they are not "
-        "independent replicates of a pooled statistical test.",
-        f"The clean implementation reduced mean realized MSE in {improved}/{len(losses)} condition--fault pairs; "
-        f"{intervals_below_zero}/{len(losses)} paired 95\\% t intervals were wholly below zero. "
-        "The full paired loss differences, intervals, and numbers of individually improved cases are retained "
-        r"in \code{model-repair-losses.csv}.",
-        *repair_counterexamples,
-    ])
     key_cells = None
     if followup is not None:
         from .render_followup import answer_key_cells, check_followup_conclusions
@@ -119,28 +109,23 @@ def render_tex(results, manifest, followup=None):
                          if record["condition"] == condition and record["branch"] == branch)
             require_conclusion(row["loss_alarms"] == frozen, "the follow-up quotes the frozen loss alarms")
         lines.append(
-            "As an exploratory addition, chosen after these results were known (protocol 2.1, "
-            r"\code{experiments/results-v2-followup/}), an alarm on the distance from the answer key, calibrated "
-            r"in the same way, caught reversed lags or stale state in \AnswerKeySubtleAlarms{} of \SubtleCases{} "
-            r"cases outside the seasonal condition, against \LossSubtleAlarms{} for the realized-loss alarm, with "
-            r"\AnswerKeyCleanAlarms{} rather than \LossCleanAlarms{} false alarms in \CleanNonSeasonalCases{} clean "
-            "cases. It helps most on the autoregressive conditions, where future noise hides these faults. On "
-            r"trends and random walks it caught fewer of these cases than the realized-loss alarm "
-            r"(\AnswerKeyTrendWalkAlarms{} against \LossTrendWalkAlarms{} of \TrendWalkSubtleCases{}), with fewer "
-            r"false alarms (\AnswerKeyTrendWalkClean{} against \LossTrendWalkClean{} of \TrendWalkCleanCases{} "
-            "clean cases): there the clean pipeline's own estimation error varies too much from case to case.")
-    columns = "C & S & T & N & L" + (" & K" if key_cells else "")
+            "The two exploratory checks compare distances from the answer key. The answer-key alarm is best on the "
+            "two autoregressive conditions, where future noise hides reversed lags and reused inputs from the error "
+            r"alarm. The paired check flagged \PairedFlagged{} of the \PairedPairs{} pairs as further from the key "
+            "than the correct code. The three it did not flag are reversed lags on white noise and on opposing "
+            "trends, which hardly change the distance, and the reused input on random walks with drift, which "
+            "shortens it.")
+    columns = " & ".join(rf"\head{{{name}}}" for name in ("Output", "Shift all", "Shift each", "Second", "Error", "Key")[
+        :len(CHECKS) + bool(key_cells)])
     lines.extend([
-        r"\begin{table}[p]\centering\scriptsize",
-        r"\caption{Complete condition-specific implementation alarm counts. Each entry is out of "
-        f"{model['evaluation_cases']} paired cases. C, S, T, N, and L denote contract, scalar shift, target "
-        "shift, NumPy agreement, and calibrated loss respectively. "
-        + ("K is the alarm on the distance from the answer key, an exploratory addition chosen after these "
-           "results were known (protocol 2.1), calibrated like L on the same clean cases. " if key_cells else "")
-        + "Clean rows are negative controls; there is no separate corrected-refit row.}",
+        r"\begin{table}[p]\centering\footnotesize\renewcommand{\arraystretch}{1.0}",
+        f"\\caption{{\\textbf{{Study 2 by condition.}} Cases flagged, of {model['evaluation_cases']}, by the output "
+        "checks, the shift of all series, the shift of each series, the second implementation, the error alarm"
+        + (" and the exploratory answer-key alarm" if key_cells else "") + ". The first row of each block, without "
+        "a bug, counts false alarms.}",
         r"\label{tab:supplement-complete}",
         r"\begin{tabular}{@{}ll" + "r" * (len(CHECKS) + bool(key_cells)) + r"@{}}\toprule",
-        r"Condition & Branch & " + columns + r" \\ \midrule",
+        r"\head{Condition} & \head{Bug} & " + columns + r" \\ \midrule",
     ])
     for condition in model["conditions"]:
         records = [row for row in results["model"]["records"] if row["condition"] == condition["id"]]
@@ -148,42 +133,41 @@ def render_tex(results, manifest, followup=None):
             values = [sum(row["alarms"][check] for row in records if row["branch"] == branch) for check in CHECKS]
             if key_cells:
                 values.append(key_cells[condition["id"], branch])
-            label = "Clean" if branch == "clean" else SHORT_FAULTS[branch]
+            label = "None" if branch == "clean" else SHORT_FAULTS[branch]
             lines.append((CONDITION_LABELS[condition["id"]] if index == 0 else "") + " & " + label
                          + " & " + " & ".join(str(v) for v in values) + r" \\")
         lines.append(r"\addlinespace")
+    lines.pop()
     lines.extend([
         r"\bottomrule\end{tabular}\end{table}",
-        r"\subsection{Study 2: covariance checks under multiplicity}",
-        f"For clean suites, any false alarm occurred in {suites['clean']['raw_any_false_alarm']['count']}/"
-        f"{suites['clean']['raw_any_false_alarm']['n']} raw suites versus "
-        f"{suites['clean']['holm_any_false_alarm']['count']}/{suites['clean']['holm_any_false_alarm']['n']} "
-        "after Holm correction. For reduced-spread suites, detection of at least one altered condition "
-        f"fell from {suites['reduced_spread']['raw_any_alarm']['count']}/"
-        f"{suites['reduced_spread']['raw_any_alarm']['n']} "
-        r"([\SpreadRawAnyLow{}, \SpreadRawAnyHigh{}]\%) to "
-        f"{suites['reduced_spread']['holm_any_alarm']['count']}/{suites['reduced_spread']['holm_any_alarm']['n']} "
-        r"([\SpreadHolmAnyLow{}, \SpreadHolmAnyHigh{}]\%).",
+        r"\subsection{Study 2: suites of joint-spread checks}",
+        "With four checks per suite, "
+        f"{suites['clean']['raw_any_false_alarm']['count']} of {suites['clean']['raw_any_false_alarm']['n']} suites "
+        r"of correct samples raised at least one false alarm (95\% interval \CleanRawAnyLow{} to "
+        r"\CleanRawAnyHigh\%), and "
+        f"{suites['clean']['holm_any_false_alarm']['count']} "
+        r"after Holm's correction (\CleanHolmAnyLow{} to \CleanHolmAnyHigh\%). With the spread too small in every "
+        f"condition, {suites['reduced_spread']['raw_any_alarm']['count']} suites noticed "
+        r"(\SpreadRawAnyLow{} to \SpreadRawAnyHigh\%), and "
+        f"{suites['reduced_spread']['holm_any_alarm']['count']} after the correction "
+        r"(\SpreadHolmAnyLow{} to \SpreadHolmAnyHigh\%). Table~\ref{tab:supplement-covariance} gives each "
+        "condition. The shuffle left the sorted samples of every step and series unchanged; the largest change of "
+        f"the CRPS was {scientific_tex(max_crps)}.",
+        r"An exploratory analysis of the stored $p$-values (protocol 2.2) first showed that Fisher's test answers "
+        r"the other question. It noticed the small spread in \FisherSpreadSuites{} of \SuitesPerVariant{} suites, "
+        r"with \FisherCleanSuites{} false alarms in \SuitesPerVariant{} (interval \FisherCleanLow{} to "
+        r"\FisherCleanHigh\%, against a nominal \SuiteAlphaPercent\%), where Holm noticed it in "
+        r"\HolmSpreadSuites, with \HolmCleanSuites. Hochberg's procedure noticed it in \HochbergSpreadSuites{} and "
+        r"Simes' test in \SimesSpreadSuites, with \HochbergCleanSuites{} and \SimesCleanSuites{} false alarms.",
         r"\begin{table}[htbp]\centering\small",
-        r"\caption{Any false alarm per four-check suite, counts and Wilson 95\% intervals (percent). Clean suites have four true nulls and partial-shuffle suites one; reduced-spread suites have none and are omitted.}",
-        r"\label{tab:supplement-familywise}",
-        r"\begin{tabular}{@{}lrr@{}}\toprule",
-        r"Variant & Raw & Holm \\ \midrule",
-    ])
-    for row in results["covariance"]["suite_summaries"]:
-        if row["null_hypotheses"]:
-            lines.append(VARIANT_LABELS[row["variant"]] + " & " + rate_cell(row["raw_any_false_alarm"])
-                         + " & " + rate_cell(row["holm_any_false_alarm"]) + r" \\")
-    lines.extend([
-        r"\bottomrule\end{tabular}\end{table}",
-        r"\begin{table}[htbp]\centering\small",
-        r"\caption{All condition-specific covariance rejections, raw and Holm, out of "
-        f"{covariance['independent_suites']} suites. Clean columns and the first shuffled row are negative "
-        "controls; other entries measure power on these alternatives.}",
+        r"\caption{\textbf{Joint-spread checks that rejected in Study 2}, out of "
+        f"{covariance['independent_suites']} suites, one by one and after Holm's correction. The first two columns "
+        "and the shuffle of independent series are false alarms; the rest is detection.}",
         r"\label{tab:supplement-covariance}",
-        r"\begin{tabular}{@{}p{0.34\linewidth}rrrrrr@{}}\toprule",
-        r" & \multicolumn{2}{c}{Clean} & \multicolumn{2}{c}{Partial shuffle} & \multicolumn{2}{c}{Reduced spread} \\",
-        r"Condition & Raw & Holm & Raw & Holm & Raw & Holm \\ \midrule",
+        r"\begin{tabular}{@{}l*{6}{>{\centering\arraybackslash}p{3em}}@{}}\toprule",
+        r" & \multicolumn{2}{c}{\head{Correct}} & \multicolumn{2}{c}{\head{Half shuffled}} & \multicolumn{2}{c}{\head{Spread too small}} \\",
+        r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}",
+        r"\head{Condition} & Each & Holm & Each & Holm & Each & Holm \\ \midrule",
     ])
     for condition in covariance["conditions"]:
         counts = []
@@ -194,9 +178,6 @@ def render_tex(results, manifest, followup=None):
         lines.append(CONDITION_LABELS[condition["id"]] + " & " + " & ".join(str(v) for v in counts) + r" \\")
     lines.extend([
         r"\bottomrule\end{tabular}\end{table}",
-        f"Coordinate-wise sorted sample arrays were identical before and after every partial permutation. "
-        f"The largest absolute marginal CRPS change was {scientific_tex(max_crps)}. Paired energy and variogram "
-        "score differences are retained for every condition.",
     ])
     return "\n\n".join(lines) + "\n"
 
@@ -233,6 +214,10 @@ def render_macros(results, manifest, pilot_manifest, followup=None, addendum=Non
                  "CleanHolmAny": suites["clean"]["holm_any_false_alarm"],
                  "SpreadRawAny": suites["reduced_spread"]["raw_any_alarm"],
                  "SpreadHolmAny": suites["reduced_spread"]["holm_any_alarm"]}
+    others = [row for row in results["model"]["loss_summaries"]
+              if row["fault"] == selected["fault"] and row["condition"] != selected["condition"]]
+    require_conclusion(len(others) == 5 and all(row["clean_minus_faulty_mse"]["mean"] < 0 for row in others),
+                       "correcting the loop lowers the mean error in the other five conditions")
     values = {"RepairDeltaMean": f"{delta['mean']:.3f}", "RepairDeltaLow": f"{delta['ci95'][0]:.3f}",
               "RepairDeltaHigh": f"{delta['ci95'][1]:.3f}", "RepairImproved": improved,
               "CasesPerCondition": selected["n"], "CasesPerRow": len(clean),

@@ -1,0 +1,560 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="448pt" height="138pt" viewBox="0 0 448 138" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 138
+L 448 138
+L 448 0
+L 0 0
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #18314b" x="0" y="9.078438" transform="rotate(-0 0 9.078438)">Add 10 to the history: is the forecast 10 higher?</text>
+   </g>
+   <g id="text_2">
+    <text style="font-size: 6.6px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #5b646c" x="0" y="20.714711" transform="rotate(-0 0 20.714711)">largest miss over 96 cases, log scale</text>
+   </g>
+   <g id="line2d_1">
+    <path d="M 107.176471 32
+L 107.176471 112
+" clip-path="url(#pe586f9154e)" style="fill: none; stroke: #e4e7ea; stroke-width: 0.5; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 107.176471 112
+L 107.176471 114.5
+" clip-path="url(#pe586f9154e)" style="fill: none; stroke: #b9bfc5; stroke-width: 0.6; stroke-linecap: round"/>
+   </g>
+   <g id="text_3">
+    <text style="font-size: 6.8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b646c" x="107.176471" y="121.766406" transform="rotate(-0 107.176471 121.766406)">10⁻¹²</text>
+   </g>
+   <g id="line2d_3">
+    <path d="M 146.705882 32
+L 146.705882 112
+" clip-path="url(#pe586f9154e)" style="fill: none; stroke: #e4e7ea; stroke-width: 0.5; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_4">
+    <path d="M 146.705882 112
+L 146.705882 114.5
+" clip-path="url(#pe586f9154e)" style="fill: none; stroke: #b9bfc5; stroke-width: 0.6; stroke-linecap: round"/>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 6.8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b646c" x="146.705882" y="121.766406" transform="rotate(-0 146.705882 121.766406)">10⁻⁶</text>
+   </g>
+   <g id="line2d_5">
+    <path d="M 186.235294 32
+L 186.235294 112
+" clip-path="url(#pe586f9154e)" style="fill: none; stroke: #e4e7ea; stroke-width: 0.5; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_6">
+    <path d="M 186.235294 112
+L 186.235294 114.5
+" clip-path="url(#pe586f9154e)" style="fill: none; stroke: #b9bfc5; stroke-width: 0.6; stroke-linecap: round"/>
+   </g>
+   <g id="text_5">
+    <text style="font-size: 6.8px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b646c" x="186.235294" y="121.766406" transform="rotate(-0 186.235294 121.766406)">1</text>
+   </g>
+   <g id="line2d_7">
+    <path d="M 94 112
+L 206 112
+" clip-path="url(#pe586f9154e)" style="fill: none; stroke: #b9bfc5; stroke-width: 0.7; stroke-linecap: round"/>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #18314b" x="89" y="43.870594" transform="rotate(-0 89 43.870594)">Ridge</text>
+   </g>
+   <g id="line2d_8">
+    <path d="M 94 42
+L 100.071903 42
+" clip-path="url(#pe586f9154e)" style="fill: none; stroke: #e4e7ea; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_2">
+    <path d="M 102.871903 42
+L 102.776495 42.724693
+L 102.496774 43.4
+L 102.051802 43.979899
+L 101.471903 44.424871
+L 100.796596 44.704592
+L 100.071903 44.8
+L 99.347209 44.704592
+L 98.671903 44.424871
+L 98.092004 43.979899
+L 97.647031 43.4
+L 97.36731 42.724693
+L 97.271903 42
+L 97.36731 41.275307
+L 97.647031 40.6
+L 98.092004 40.020101
+L 98.671903 39.575129
+L 99.347209 39.295408
+L 100.071903 39.2
+L 100.796596 39.295408
+L 101.471903 39.575129
+L 102.051802 40.020101
+L 102.496774 40.6
+L 102.776495 41.275307
+z
+" clip-path="url(#pe586f9154e)" style="fill: #1f66c1; stroke: #1f66c1; stroke-width: 0.9"/>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #18314b" x="89" y="63.870594" transform="rotate(-0 89 63.870594)">Gradient boosting</text>
+   </g>
+   <g id="line2d_9">
+    <path d="M 94 62
+L 105.542307 62
+" clip-path="url(#pe586f9154e)" style="fill: none; stroke: #e4e7ea; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 103.078307 59.536
+L 108.006307 59.536
+L 108.006307 64.464
+L 103.078307 64.464
+z
+" clip-path="url(#pe586f9154e)" style="fill: #1f66c1; stroke: #1f66c1; stroke-width: 0.9"/>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #18314b" x="89" y="83.870594" transform="rotate(-0 89 83.870594)">Perceptron, scaled lags</text>
+   </g>
+   <g id="line2d_10">
+    <path d="M 94 82
+L 195.43053 82
+" clip-path="url(#pe586f9154e)" style="fill: none; stroke: #e4e7ea; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 195.43053 78.64
+L 198.51053 84.24
+L 192.35053 84.24
+z
+" clip-path="url(#pe586f9154e)" style="fill: #d4580f; stroke: #d4580f; stroke-width: 0.9"/>
+   </g>
+   <g id="text_9">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #18314b" x="89" y="103.870594" transform="rotate(-0 89 103.870594)">Perceptron, raw lags</text>
+   </g>
+   <g id="line2d_11">
+    <path d="M 94 102
+L 197.332884 102
+" clip-path="url(#pe586f9154e)" style="fill: none; stroke: #e4e7ea; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 197.332884 98.5
+L 200.832884 102
+L 197.332884 105.5
+L 193.832884 102
+z
+" clip-path="url(#pe586f9154e)" style="fill: #d4580f; stroke: #d4580f; stroke-width: 0.9"/>
+   </g>
+   <g id="text_10">
+    <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #18314b" x="110.319858" y="53.818633" transform="rotate(-0 110.319858 53.818633)">yes, to rounding</text>
+   </g>
+   <g id="text_11">
+    <text style="font-weight: 700; font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #18314b" x="186.235294" y="93.818359" transform="rotate(-0 186.235294 93.818359)">no</text>
+   </g>
+   <g id="text_12">
+    <text style="font-weight: 700; font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #18314b" x="232" y="9.078438" transform="rotate(-0 232 9.078438)">Bugs caught, of 12 generated and 12 by hand</text>
+   </g>
+   <g id="text_13">
+    <text style="font-weight: 700; font-size: 6.9px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="334.4" y="21.792652" transform="rotate(-0 334.4 21.792652)">Boosting</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b646c" x="323.2" y="31.6625" transform="rotate(-0 323.2 31.6625)">gen.</text>
+   </g>
+   <g id="patch_6">
+    <path d="M 312.5 37.5
+L 333.9 37.5
+L 333.9 49.9
+L 312.5 49.9
+z
+" clip-path="url(#pe586f9154e)" style="fill: #b8c9df"/>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="323.2" y="45.570312" transform="rotate(-0 323.2 45.570312)">3</text>
+   </g>
+   <g id="patch_7">
+    <path d="M 312.5 50.9
+L 333.9 50.9
+L 333.9 63.3
+L 312.5 63.3
+z
+" clip-path="url(#pe586f9154e)" style="fill: #819ec5"/>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="323.2" y="58.970312" transform="rotate(-0 323.2 58.970312)">6</text>
+   </g>
+   <g id="patch_8">
+    <path d="M 312.5 64.3
+L 333.9 64.3
+L 333.9 76.7
+L 312.5 76.7
+z
+" clip-path="url(#pe586f9154e)" style="fill: #819ec5"/>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="323.2" y="72.370312" transform="rotate(-0 323.2 72.370312)">6</text>
+   </g>
+   <g id="patch_9">
+    <path d="M 312.5 77.7
+L 333.9 77.7
+L 333.9 90.1
+L 312.5 90.1
+z
+" clip-path="url(#pe586f9154e)" style="fill: #5d82b4"/>
+   </g>
+   <g id="text_18">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="323.2" y="85.770313" transform="rotate(-0 323.2 85.770313)">8</text>
+   </g>
+   <g id="patch_10">
+    <path d="M 312.5 91.1
+L 333.9 91.1
+L 333.9 103.5
+L 312.5 103.5
+z
+" clip-path="url(#pe586f9154e)" style="fill: #4a74ab"/>
+   </g>
+   <g id="text_19">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="323.2" y="99.170312" transform="rotate(-0 323.2 99.170312)">9</text>
+   </g>
+   <g id="patch_11">
+    <path d="M 312.5 104.5
+L 333.9 104.5
+L 333.9 116.9
+L 312.5 116.9
+z
+" clip-path="url(#pe586f9154e)" style="fill: #26589a"/>
+   </g>
+   <g id="text_20">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="323.2" y="112.570312" transform="rotate(-0 323.2 112.570312)">11</text>
+   </g>
+   <g id="text_21">
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b646c" x="345.6" y="31.66275" transform="rotate(-0 345.6 31.66275)">hand</text>
+   </g>
+   <g id="patch_12">
+    <path d="M 334.9 37.5
+L 356.3 37.5
+L 356.3 49.9
+L 334.9 49.9
+z
+" clip-path="url(#pe586f9154e)" style="fill: #eef3f9"/>
+   </g>
+   <g id="text_22">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="345.6" y="45.570312" transform="rotate(-0 345.6 45.570312)">0</text>
+   </g>
+   <g id="patch_13">
+    <path d="M 334.9 50.9
+L 356.3 50.9
+L 356.3 63.3
+L 334.9 63.3
+z
+" clip-path="url(#pe586f9154e)" style="fill: #eef3f9"/>
+   </g>
+   <g id="text_23">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="345.6" y="58.970312" transform="rotate(-0 345.6 58.970312)">0</text>
+   </g>
+   <g id="patch_14">
+    <path d="M 334.9 64.3
+L 356.3 64.3
+L 356.3 76.7
+L 334.9 76.7
+z
+" clip-path="url(#pe586f9154e)" style="fill: #cad7e8"/>
+   </g>
+   <g id="text_24">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="345.6" y="72.370312" transform="rotate(-0 345.6 72.370312)">2</text>
+   </g>
+   <g id="patch_15">
+    <path d="M 334.9 77.7
+L 356.3 77.7
+L 356.3 90.1
+L 334.9 90.1
+z
+" clip-path="url(#pe586f9154e)" style="fill: #26589a"/>
+   </g>
+   <g id="text_25">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="345.6" y="85.770313" transform="rotate(-0 345.6 85.770313)">11</text>
+   </g>
+   <g id="patch_16">
+    <path d="M 334.9 91.1
+L 356.3 91.1
+L 356.3 103.5
+L 334.9 103.5
+z
+" clip-path="url(#pe586f9154e)" style="fill: #144a91"/>
+   </g>
+   <g id="text_26">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="345.6" y="99.170312" transform="rotate(-0 345.6 99.170312)">12</text>
+   </g>
+   <g id="patch_17">
+    <path d="M 334.9 104.5
+L 356.3 104.5
+L 356.3 116.9
+L 334.9 116.9
+z
+" clip-path="url(#pe586f9154e)" style="fill: #144a91"/>
+   </g>
+   <g id="text_27">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="345.6" y="112.570312" transform="rotate(-0 345.6 112.570312)">12</text>
+   </g>
+   <g id="text_28">
+    <text style="font-weight: 700; font-size: 6.9px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="380.4" y="21.792652" transform="rotate(-0 380.4 21.792652)">Scaled lags</text>
+   </g>
+   <g id="text_29">
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b646c" x="369.2" y="31.6625" transform="rotate(-0 369.2 31.6625)">gen.</text>
+   </g>
+   <g id="patch_18">
+    <path d="M 358.5 37.5
+L 379.9 37.5
+L 379.9 49.9
+L 358.5 49.9
+z
+" clip-path="url(#pe586f9154e)" style="fill: #b8c9df"/>
+   </g>
+   <g id="text_30">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="369.2" y="45.570312" transform="rotate(-0 369.2 45.570312)">3</text>
+   </g>
+   <g id="text_31">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #808080" x="369.2" y="58.918359" transform="rotate(-0 369.2 58.918359)">–</text>
+   </g>
+   <g id="text_32">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #808080" x="369.2" y="72.318359" transform="rotate(-0 369.2 72.318359)">–</text>
+   </g>
+   <g id="patch_19">
+    <path d="M 358.5 77.7
+L 379.9 77.7
+L 379.9 90.1
+L 358.5 90.1
+z
+" clip-path="url(#pe586f9154e)" style="fill: #93adce"/>
+   </g>
+   <g id="text_33">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="369.2" y="85.770313" transform="rotate(-0 369.2 85.770313)">5</text>
+   </g>
+   <g id="patch_20">
+    <path d="M 358.5 91.1
+L 379.9 91.1
+L 379.9 103.5
+L 358.5 103.5
+z
+" clip-path="url(#pe586f9154e)" style="fill: #93adce"/>
+   </g>
+   <g id="text_34">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="369.2" y="99.170312" transform="rotate(-0 369.2 99.170312)">5</text>
+   </g>
+   <g id="patch_21">
+    <path d="M 358.5 104.5
+L 379.9 104.5
+L 379.9 116.9
+L 358.5 116.9
+z
+" clip-path="url(#pe586f9154e)" style="fill: #819ec5"/>
+   </g>
+   <g id="text_35">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="369.2" y="112.570312" transform="rotate(-0 369.2 112.570312)">6</text>
+   </g>
+   <g id="text_36">
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b646c" x="391.6" y="31.66275" transform="rotate(-0 391.6 31.66275)">hand</text>
+   </g>
+   <g id="patch_22">
+    <path d="M 380.9 37.5
+L 402.3 37.5
+L 402.3 49.9
+L 380.9 49.9
+z
+" clip-path="url(#pe586f9154e)" style="fill: #eef3f9"/>
+   </g>
+   <g id="text_37">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="391.6" y="45.570312" transform="rotate(-0 391.6 45.570312)">0</text>
+   </g>
+   <g id="text_38">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #808080" x="391.6" y="58.918359" transform="rotate(-0 391.6 58.918359)">–</text>
+   </g>
+   <g id="text_39">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #808080" x="391.6" y="72.318359" transform="rotate(-0 391.6 72.318359)">–</text>
+   </g>
+   <g id="patch_23">
+    <path d="M 380.9 77.7
+L 402.3 77.7
+L 402.3 90.1
+L 380.9 90.1
+z
+" clip-path="url(#pe586f9154e)" style="fill: #5d82b4"/>
+   </g>
+   <g id="text_40">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="391.6" y="85.770313" transform="rotate(-0 391.6 85.770313)">8</text>
+   </g>
+   <g id="patch_24">
+    <path d="M 380.9 91.1
+L 402.3 91.1
+L 402.3 103.5
+L 380.9 103.5
+z
+" clip-path="url(#pe586f9154e)" style="fill: #6f90bc"/>
+   </g>
+   <g id="text_41">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="391.6" y="99.170312" transform="rotate(-0 391.6 99.170312)">7</text>
+   </g>
+   <g id="patch_25">
+    <path d="M 380.9 104.5
+L 402.3 104.5
+L 402.3 116.9
+L 380.9 116.9
+z
+" clip-path="url(#pe586f9154e)" style="fill: #4a74ab"/>
+   </g>
+   <g id="text_42">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="391.6" y="112.570312" transform="rotate(-0 391.6 112.570312)">9</text>
+   </g>
+   <g id="text_43">
+    <text style="font-weight: 700; font-size: 6.9px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="426.4" y="21.792652" transform="rotate(-0 426.4 21.792652)">Raw lags</text>
+   </g>
+   <g id="text_44">
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b646c" x="415.2" y="31.6625" transform="rotate(-0 415.2 31.6625)">gen.</text>
+   </g>
+   <g id="patch_26">
+    <path d="M 404.5 37.5
+L 425.9 37.5
+L 425.9 49.9
+L 404.5 49.9
+z
+" clip-path="url(#pe586f9154e)" style="fill: #b8c9df"/>
+   </g>
+   <g id="text_45">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="415.2" y="45.570312" transform="rotate(-0 415.2 45.570312)">3</text>
+   </g>
+   <g id="text_46">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #808080" x="415.2" y="58.918359" transform="rotate(-0 415.2 58.918359)">–</text>
+   </g>
+   <g id="text_47">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #808080" x="415.2" y="72.318359" transform="rotate(-0 415.2 72.318359)">–</text>
+   </g>
+   <g id="patch_27">
+    <path d="M 404.5 77.7
+L 425.9 77.7
+L 425.9 90.1
+L 404.5 90.1
+z
+" clip-path="url(#pe586f9154e)" style="fill: #5d82b4"/>
+   </g>
+   <g id="text_48">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="415.2" y="85.770313" transform="rotate(-0 415.2 85.770313)">8</text>
+   </g>
+   <g id="patch_28">
+    <path d="M 404.5 91.1
+L 425.9 91.1
+L 425.9 103.5
+L 404.5 103.5
+z
+" clip-path="url(#pe586f9154e)" style="fill: #5d82b4"/>
+   </g>
+   <g id="text_49">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="415.2" y="99.170312" transform="rotate(-0 415.2 99.170312)">8</text>
+   </g>
+   <g id="patch_29">
+    <path d="M 404.5 104.5
+L 425.9 104.5
+L 425.9 116.9
+L 404.5 116.9
+z
+" clip-path="url(#pe586f9154e)" style="fill: #26589a"/>
+   </g>
+   <g id="text_50">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="415.2" y="112.570312" transform="rotate(-0 415.2 112.570312)">11</text>
+   </g>
+   <g id="text_51">
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #5b646c" x="437.6" y="31.66275" transform="rotate(-0 437.6 31.66275)">hand</text>
+   </g>
+   <g id="patch_30">
+    <path d="M 426.9 37.5
+L 448.3 37.5
+L 448.3 49.9
+L 426.9 49.9
+z
+" clip-path="url(#pe586f9154e)" style="fill: #eef3f9"/>
+   </g>
+   <g id="text_52">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="437.6" y="45.570312" transform="rotate(-0 437.6 45.570312)">0</text>
+   </g>
+   <g id="text_53">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #808080" x="437.6" y="58.918359" transform="rotate(-0 437.6 58.918359)">–</text>
+   </g>
+   <g id="text_54">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #808080" x="437.6" y="72.318359" transform="rotate(-0 437.6 72.318359)">–</text>
+   </g>
+   <g id="patch_31">
+    <path d="M 426.9 77.7
+L 448.3 77.7
+L 448.3 90.1
+L 426.9 90.1
+z
+" clip-path="url(#pe586f9154e)" style="fill: #819ec5"/>
+   </g>
+   <g id="text_55">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #18314b" x="437.6" y="85.770313" transform="rotate(-0 437.6 85.770313)">6</text>
+   </g>
+   <g id="patch_32">
+    <path d="M 426.9 91.1
+L 448.3 91.1
+L 448.3 103.5
+L 426.9 103.5
+z
+" clip-path="url(#pe586f9154e)" style="fill: #6f90bc"/>
+   </g>
+   <g id="text_56">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="437.6" y="99.170312" transform="rotate(-0 437.6 99.170312)">7</text>
+   </g>
+   <g id="patch_33">
+    <path d="M 426.9 104.5
+L 448.3 104.5
+L 448.3 116.9
+L 426.9 116.9
+z
+" clip-path="url(#pe586f9154e)" style="fill: #144a91"/>
+   </g>
+   <g id="text_57">
+    <text style="font-weight: 700; font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="437.6" y="112.570312" transform="rotate(-0 437.6 112.570312)">12</text>
+   </g>
+   <g id="text_58">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #18314b" x="307" y="45.570594" transform="rotate(-0 307 45.570594)">Output checks</text>
+   </g>
+   <g id="text_59">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #18314b" x="307" y="58.970594" transform="rotate(-0 307 58.970594)">Shift all series</text>
+   </g>
+   <g id="text_60">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #18314b" x="307" y="72.370594" transform="rotate(-0 307 72.370594)">Shift each series</text>
+   </g>
+   <g id="text_61">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #18314b" x="307" y="85.770594" transform="rotate(-0 307 85.770594)">Error alarm</text>
+   </g>
+   <g id="text_62">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #18314b" x="307" y="99.170594" transform="rotate(-0 307 99.170594)">Answer-key alarm</text>
+   </g>
+   <g id="text_63">
+    <text style="font-size: 7.2px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #18314b" x="307" y="112.570594" transform="rotate(-0 307 112.570594)">Paired check</text>
+   </g>
+   <g id="text_64">
+    <text style="font-size: 6.6px; font-family: 'DejaVu Sans'; text-anchor: end; fill: #5b646c" x="448" y="128.114711" transform="rotate(-0 448 128.114711)">–  check does not apply</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pe586f9154e">
+   <rect x="0" y="0" width="448" height="138"/>
+  </clipPath>
+ </defs>
+</svg>

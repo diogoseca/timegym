@@ -1,6 +1,6 @@
-"""Figure 1: the package scorecard of the quick start's Ridge pipeline, in print style.
+"""The package scorecard of the quick start's Ridge pipeline, in print style.
 
-Every score, verdict, mistake, title and sentence comes from the ``Scorecard``
+Every score, interval, color, mistake, title and sentence comes from the ``Scorecard``
 object; this module only lays them out on the shared vector canvas. The
 scorecard is an illustration of the package output, not a study result.
 """
@@ -10,34 +10,24 @@ from pathlib import Path
 import warnings
 
 import numpy as np
-from matplotlib.backends.backend_agg import RendererAgg
-from matplotlib.font_manager import FontProperties
 from sklearn.linear_model import Ridge
 from sklearn.preprocessing import StandardScaler
 
-from figure_common import AXIS, BLUE, GRAY, INK, MUTED
+from figure_common import AXIS, BLACK, BLUE, GRAY, INK, MUTED
+from figure_common import legend, text_width as _width
 from vector_canvas import Canvas
 
 # The quick start's contender, scored with the scorecard defaults.
 SCORECARD_MODEL = {"window_length": 24, "ridge_alpha": 1.0}
-ANSWER_KEY = "#000000"
-WIDTH, HEIGHT = 448, 590
+WIDTH, HEIGHT = 448, 546
 TEXT_SIZE = 6.2
 
 # Column geometry in bp: kind of series, one panel per noise level, mistakes.
-TEXT_LEFT, TEXT_WIDTH = 0, 162
-PANEL_LEFT, PANEL_WIDTH, PANEL_GAP = 168, 80, 7
-MISTAKES_WIDTH = 102
+TEXT_LEFT, TEXT_WIDTH = 0, 158
+PANEL_LEFT, PANEL_WIDTH, PANEL_GAP = 164, 86, 10
+MISTAKES_WIDTH = 92
 INDENT = 6
 PANEL_MIN = 40
-
-_RENDERER = RendererAgg(10, 10, 72)
-
-
-def _width(text, size, weight="normal"):
-    """Width in bp of one line set in DejaVu Sans, the wider of the two typefaces used."""
-    prop = FontProperties(family="DejaVu Sans", size=size, weight=weight)
-    return _RENDERER.get_text_width_height_descent(text, prop, ismath=False)[0]
 
 
 def _wrap(text, width, size, weight="normal", sep=" "):
@@ -100,8 +90,7 @@ def build_scorecard(root: Path):
     """Return the scorecard canvas and the values behind every mark."""
     from timegym import Pipeline
     from timegym.grid import PATTERNS
-    from timegym.plotting import _BAND_COLORS
-    from timegym.scorecard import _LEGEND, _mistake_notes
+    from timegym.scorecard import _LEGEND, _closeness, _interval_words, _mistake_notes, _out_of, _score_color
 
     model = SCORECARD_MODEL
     with warnings.catch_warnings():
@@ -120,7 +109,6 @@ def build_scorecard(root: Path):
         first.setdefault(entry.scenario_index, entry)
 
     canvas = Canvas(WIDTH, HEIGHT)
-    hex_color = lambda value: "#ffffff" if value == "white" else value
 
     # Header: model and overall score, design, verdict lines and output checks.
     canvas.text(0, 7, f"{card.title}: {card.score:.0f}/100", size=10.2, weight="bold")
@@ -139,18 +127,19 @@ def build_scorecard(root: Path):
     y = _block(canvas, 0, y + 1.5, _wrap(checks, WIDTH, TEXT_SIZE, sep="   "), TEXT_SIZE, color=MUTED)
 
     # Column headers.
-    header_y = y + 9
+    header_y = y + 13
     panel_x = [PANEL_LEFT + i * (PANEL_WIDTH + PANEL_GAP) for i in range(len(levels))]
     mistakes_x = WIDTH - MISTAKES_WIDTH
     headers = [(TEXT_LEFT, "What can and can't be predicted")]
     headers += [(x, f"{level} (sd {sd:g})") for x, level, sd in zip(panel_x, levels, sds)]
+    canvas.text(panel_x[-1] + PANEL_WIDTH, header_y - 10, "score / what the fitted true model gets", size=TEXT_SIZE,
+                color=MUTED, align="right")
     headers += [(mistakes_x, "Mistakes")]
     for x, header in headers:
         canvas.text(x, header_y, header, size=7, weight="bold")
     canvas.line(0, header_y + 6, WIDTH, header_y + 6, color=AXIS, width=.45)
 
-    legend_lines = _wrap(_LEGEND + " Each panel has its own vertical scale.", WIDTH, TEXT_SIZE)
-    footer_height = TEXT_SIZE * 1.2 * (len(legend_lines) + 1) + 4
+    footer_height = 14
     rows_top = header_y + 10
 
     # Rows take the height their text needs, at least PANEL_MIN; the rest is shared equally.
@@ -203,13 +192,14 @@ def build_scorecard(root: Path):
             index, row = rows_by_cell[(key, level)]
             if row.failed_checks or not np.isfinite(row.score):
                 raise ValueError("The print scorecard expects every cell to be scored")
-            label = f"{row.score:.0f}  {row.verdict}"
-            fill, ink = (hex_color(value) for value in _BAND_COLORS[row.verdict])
-            badge_w = _width(label, 6.6, "bold") + 5
-            canvas.rect(left, top + 2.5, badge_w, 8.6, fill=fill)
-            canvas.text(left + badge_w / 2, top + 6.8, label, size=6.6, weight="bold", color=ink, align="center")
+            color = _score_color(_closeness(row))
+            shown, best = f"{row.score:.0f}", _out_of(row)[0]
+            canvas.text(left, top + 8.2, shown, size=13, weight="bold", color=color, family="serif")
+            canvas.text(left + 9.3 * len(shown) + 1, top + 9.4, f"/ {best:.0f}", size=7)
+            canvas.text(left + PANEL_WIDTH, top + 9.4, _interval_words(row), size=TEXT_SIZE, color=MUTED,
+                        align="right")
             panel = _example(first[index], visible)
-            plot_top, plot_bottom = top + 13.5, top + row_height - 3
+            plot_top, plot_bottom = top + 16, top + row_height - 3
             times = panel["history_time"] + panel["future_time"]
             values = np.r_[panel["history"], panel["observed"], panel["answer_key"], panel["forecast"]]
             low, high = float(values.min()), float(values.max())
@@ -222,18 +212,19 @@ def build_scorecard(root: Path):
             canvas.line(xx(panel["forecast_origin"]), plot_top, xx(panel["forecast_origin"]), plot_bottom,
                         color="#9da7b0", width=.5, dash=True)
             for t, v in zip(times, panel["history"] + panel["observed"]):
-                canvas.circle(xx(t), yy(v), r=.42, color=GRAY)
+                canvas.circle(xx(t), yy(v), r=.5, color=GRAY)
             canvas.polyline([(xx(t), yy(v)) for t, v in zip(panel["future_time"], panel["answer_key"])],
-                            color=ANSWER_KEY, width=.7)
+                            color=BLACK, width=.9)
             for t, v in zip(panel["future_time"], panel["forecast"]):
-                canvas.cross(xx(t), yy(v), r=.55, color=BLUE, width=.3)
+                canvas.cross(xx(t), yy(v), r=.75, color=BLUE, width=.45)
             metadata["cells"].append({
                 "pattern": key, "title": row.title, "noise": row.noise, "noise_sd": float(row.noise_sd),
                 "score": float(row.score), "score_shown": f"{row.score:.0f}", "verdict": row.verdict,
                 "mistakes": row.mistakes, "unavoidable_mse": float(row.unavoidable_mse),
                 "avoidable_mse": float(row.avoidable_mse), "mse": float(row.mse),
                 "instances": int(row.instances), "failed_checks": int(row.failed_checks),
-                "badge_fill": fill, "example": {**panel, "y_limits": [low, high],
+                "score_low": float(row.score_low), "score_high": float(row.score_high),
+                "attainable": float(row.attainable), "score_color": color, "example": {**panel, "y_limits": [low, high],
                                                 "manifest": first[index].manifest},
             })
         # Mistakes named for the row, one note per noise level, as the package plot.
@@ -241,28 +232,12 @@ def build_scorecard(root: Path):
             canvas.text(mistakes_x + indent, top + 2.5 + TEXT_SIZE * 1.2 * (line_number + .5), line,
                         size=TEXT_SIZE, color=INK if notes else MUTED)
 
-    # Footnote: what the score means and what the marks are.
-    y = HEIGHT - footer_height + 3
+    # Key to the marks.
+    y = HEIGHT - footer_height + 2
     canvas.line(0, y - 1.5, WIDTH, y - 1.5, color=AXIS, width=.45)
-    y = _block(canvas, 0, y, legend_lines, TEXT_SIZE, color=MUTED)
-    marks_y = y + TEXT_SIZE * .6
-    x = 0
-    canvas.text(x, marks_y, "Panels show instance 1:", size=TEXT_SIZE, color=MUTED)
-    x += _width("Panels show instance 1:", TEXT_SIZE) + 9
-    for kind, label in (("dot", "observations"), ("line", "answer key"),
-                        ("cross", "forecast"), ("origin", "forecast origin.")):
-        if kind == "dot":
-            for dx in (-5, -2.5, 0):
-                canvas.circle(x + dx, marks_y, r=.6, color=GRAY)
-        elif kind == "line":
-            canvas.line(x - 7, marks_y, x, marks_y, color=ANSWER_KEY, width=.8)
-        elif kind == "cross":
-            for dx in (-5, -1):
-                canvas.cross(x + dx, marks_y, r=1.1, color=BLUE, width=.45)
-        else:
-            canvas.line(x - 2, marks_y - 3.2, x - 2, marks_y + 3.2, color="#9da7b0", width=.6, dash=True)
-        x += 4
-        canvas.text(x, marks_y, label, size=TEXT_SIZE, color=MUTED)
-        x += _width(label, TEXT_SIZE) + 12
+    legend(canvas, 0, y + 7, [("dots", GRAY, "observations"), ("line", BLACK, "answer key"),
+                              ("crosses", BLUE, "forecast")], size=6.6)
+    canvas.text(WIDTH, y + 7, "The first of the ten series is drawn; each panel has its own scale.", size=6.6,
+                color=MUTED, align="right")
     metadata["run_metadata"] = card.report.metadata
     return canvas, metadata

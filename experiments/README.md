@@ -140,12 +140,13 @@ It takes well under a minute on one CPU thread. The record answers:
   from the answer key, and the threshold to the frozen evaluation records'
   `mean_reference_mse` (the records keep that name; TimeGym's reports now call
   the same number `avoidable_mse`). Counts appear beside the frozen loss alarm in
-  column K of the complete Study 2 table and in the diagnostic-evidence figure.
+  the last column of the paper's table of Study 2 by condition and in its figure
+  of what each check sees.
 - **Repair mechanism** on the random walk with drift: own-lag coefficient sums
   of the clean fit, the per-step distance from the answer key of the clean and
   stale-state branches, and the frozen paired distance from the answer key.
-- **Scorecard precision:** the Figure 1 pipeline with 30 instances per cell and
-  a bootstrap of ten-instance scores.
+- **Scorecard precision:** the pipeline of the scorecard figure with 30
+  instances per cell and a bootstrap of ten-instance scores.
 - **Fitted AR(1) on the trend** in the Study 1 capability setting: its mean
   coefficient and its mean offset from the answer key.
 
@@ -392,7 +393,7 @@ reads back every count stated below.
 `experiments/render_study3.py` brings the records into the manuscript without
 running anything again. It validates every record, checks each statement the
 manuscript makes from them (`check_study3_conclusions`) and writes
-`paper/generated-study3.tex`, the Study 3 part of the Results section. It also
+`paper/generated-study3.tex`, the Study 3 part of the appendix with the full results. It also
 supplies the numbers that the hand-written text quotes to `render_supplement`,
 which accepts `--study3-dir`. `tests/test_render_study3.py` compares both with
 the committed files.
