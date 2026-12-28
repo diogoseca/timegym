@@ -550,12 +550,21 @@ Each cell gets one of three outcomes in the `change` column:
 - `"changed, no worse"`: the forecasts differ, and the test did not find the
   new version worse.
 
-Four things to keep in mind when you read the result:
+Five things to keep in mind when you read the result:
 
 - "Changed, no worse" does not mean better. It only means the test did not
   find the new version worse.
 - A small worsening can pass. With few series only large ones are found, so
   `compare` warns below 20 instances. Use 30.
+- A large worsening can pass too, when only a few series carry it. The test
+  asks whether more series got worse, and by more, than coin flips would
+  explain, and a series that goes far wrong is one coin flip, however far. The
+  score is an average, so it falls all the same: with 1 series in 30 going
+  wrong it can drop from 99 to 7. The printed comparison gives the score of
+  each such cell that fell by 10 points or more, and how many series are
+  further off, and `score_falls` holds their rows. `assert_no_regression()`
+  lets them pass with a warning; `assert_no_regression(score_fall=10)` fails
+  on them.
 - A very small worsening can fail when it shows up on almost every series.
   Adding a ridge penalty of 1 to a least-squares regression on six lags raised
   one cell's mean avoidable error by 0.04% on the default grid at 30
@@ -608,13 +617,17 @@ cell by cell on two scorecard runs with
 `noise`, `noise_sd`, `change`, `baseline_score`, `score`,
 `baseline_avoidable_mse` and `avoidable_mse` (each card's mean avoidable error over
 the series it scored), `p_value` (before Holm's correction; NaN where no
-series moved beyond roundoff), and `newly_failing` and `newly_passing`, the
+series moved beyond roundoff), `newly_failing` and `newly_passing`, the
 numbers of series that crash or fail an output check now but did not in the
-baseline, and the reverse. `worse` holds the rows that are changed and worse.
-`assert_no_regression()` raises `AssertionError` naming each of them with its
-numbers. `baseline_version` is the TimeGym version that wrote the baseline
-and `card_version` this card's. `print(diff)` gives a plain summary, and names
-the baseline's version when the two differ. This one, from
+baseline, and the reverse, and `series_worse`, the number that moved further
+from the answer key. `worse` holds the rows that are changed and worse, and
+`score_falls` those that are changed, no worse, whose score fell by 10 points
+or more. `assert_no_regression(*, score_fall=None)` raises `AssertionError`
+naming each worse cell with its numbers and, with `score_fall`, each other cell
+whose score fell by that many points. `baseline_version` is the TimeGym version
+that wrote the baseline and `card_version` this card's. `print(diff)` gives a
+plain summary, and names the baseline's version when the two differ. This one,
+from
 [source notebook 13](../../source/13_scorecard.ipynb), compares a lag
 regression with an off-by-one bug against the baseline of the correct model,
 with 15 of its "changed, no worse" rows left out:

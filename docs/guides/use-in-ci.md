@@ -63,7 +63,10 @@ Compared with scorecard-baseline.json (30 series per cell)
 ```
 
 `assert_no_regression()` then raises an `AssertionError` that names the 14
-worse cells. When a change is meant to make some cells worse, save a new
+worse cells. A bug that ruins only a few series can bring a cell's score far
+down without the test calling the cell worse; `assert_no_regression()` warns
+about it, and `assert_no_regression(score_fall=10)` fails when a score fell by
+10 points or more. When a change is meant to make some cells worse, save a new
 baseline.
 
 Use 30 series per cell: with fewer, only large changes are found, and
