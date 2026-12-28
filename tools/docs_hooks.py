@@ -319,6 +319,9 @@ LLMS_FULL_LEAVE_OUT += ("docs/api/fault-fixtures.md",)
 # The data preparation page documents differencing, the reversible target transforms and readings taken at
 # irregular times, looked up when one is used; the API overview still names each of them.
 LLMS_FULL_LEAVE_OUT += ("docs/api/data-preparation.md",)
+# The synthetic scenarios page explains the kinds of series one by one; the scorecard page's table says what can
+# and cannot be predicted on each, and the scenarios page lists their parameters.
+LLMS_FULL_LEAVE_OUT += ("docs/stress-cases.md",)
 
 
 # ---------------------------------------------------------------------------

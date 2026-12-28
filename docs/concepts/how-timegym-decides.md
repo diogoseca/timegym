@@ -63,7 +63,8 @@ that is right next step but drifts away later is marked down on every step it
 is off. The last-value forecaster on the straight-line trend at low noise
 scores 54.6 when it forecasts 1 step ahead, 40.9 at 6 steps and 9.8 at 24,
 because the line moves further from the last value with every step.
-`pipeline.run(horizon=..., history_length=...)` changes both.
+`pipeline.run(horizon=..., history_length=...)` changes both, and `index=`
+puts the series [under dates](../api/scorecard.md#dates-other-numbers-and-short-histories).
 
 **The noise columns.** The two columns add measurement noise with a standard
 deviation of 0.5 and of 2.0 to the same hidden series, drawn with the same
