@@ -655,7 +655,7 @@ What differs from the plan:
   the tables from that `results.json`. The manifest says so, and lists the digests of the files as they ran.
 - **The two parts ran side by side,** with two processes each, and so did automatic ARIMA and Chronos at the end. No
   part reads the output of another. Chronos was stopped halfway and continued with four processes, which kept the 20 of
-  its 40 cells that were finished; its `chronos_small.runtime.json` covers the second half only.
+  its 40 cells that were finished; `seconds` in its `chronos_small.runtime.json` covers the second half only.
 - **What the split can say.** A model that goes on fitting noise on a long history is charged for it under "wrong
   model". That is the trained network on pure noise: its penalty is divided by the number of rows. The paper says so
   beside the split.
