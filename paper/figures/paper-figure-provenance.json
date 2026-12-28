@@ -6,6 +6,10 @@
     "experiments/results-v2-followup/results.json": "e6601277e17d3cc8781982a29eb7faa79a2f6d7dfe3b8f132aeff8b6154938c1",
     "experiments/results-v2/manifest.json": "1493117a28eb30b0c80ed1eae0745e66caa1f9f660ec28c8e8d4ba919ce9029f",
     "experiments/results-v2/results.json": "13b1228e7124b95f30953c8ee23e5189087e4c45d34de12c509ae9433a90b5b5",
+    "experiments/results-v3-followup/network/shift_classification.csv": "cef654e2ae3d5ada442d20a9d6a66c3d6b06ea24812f792c5b9f854cbea992ce",
+    "experiments/results-v3-followup/summary/against-right-model.csv": "ad11421d8b66c32d8331f2ee9f381b65853a60f6e4aa435ba88a3ce145ca879b",
+    "experiments/results-v3-followup/summary/bugs-caught.csv": "15d13471f34f06e67b97d0fa6ba843a92e96ab5d36ec29435c427fd3564bc2b4",
+    "experiments/results-v3-followup/summary/split.csv": "bb9269c15b73871bf14042e52473dd924613516096a22e7dbbe6fe60dbd7604c",
     "experiments/results-v3/part-1/manifest.json": "4e930bf60cdf385b8c2dd37c3370520b258207346cb4095046b58c5a41baeb41",
     "experiments/results-v3/part-1/results.json": "7cb859e5bab16918f3f040405ccc05889f41d0214488102c2db2cad603891647",
     "experiments/results-v3/part-2/manifest.json": "091ba417cddd8d566b45f5d8ca5dbde0d5ba6a01b2cc6b3057d48e7e0f174892",
@@ -20,15 +24,6 @@
     "experiments/results-v3/part-5/manifest.json": "43ee14fe66a180bf264ccbbd8b756e3a3601e6a0d1833e9fcc5415e3a9fa090b",
     "experiments/results-v3/part-5/results.json": "1ed2ba26b13b6e42b7f41e9a98a5e0992eb503dda75f3cfb7da04cbcdab5993b",
     "experiments/results-v3/part-5/table.csv": "18c5cc9dbe7e12f77e5d1bf88b2715a0dd5534b500295224f79900b14ce82ad8",
-    "experiments/results-v3/zoo/auto_arima.table.csv": "eefa050e072d91878b886d5e909beaafade3bc57f040e32678b597e7b89ac2c8",
-    "experiments/results-v3/zoo/chronos_small.table.csv": "5640ea9a6efe0081f294ba0fef1f5b7ac4627676b5810aafbfbc23570d00f91f",
-    "experiments/results-v3/zoo/context_parroting.table.csv": "d09b0eb8d569f53a4c9435fe8d1bdfdc584b1e8ebacd70db003de20c80c3c415",
-    "experiments/results-v3/zoo/ets.table.csv": "68023f9e04d005d61097a7e3a97f3fb25c779885f59736306c76982a03927d04",
-    "experiments/results-v3/zoo/hgb_lags.table.csv": "6d4d56d3c3eb9dd41f17ef4c9702847cd86f92fc221898da9f02fb19d3db7baf",
-    "experiments/results-v3/zoo/last_value.table.csv": "4d014234814a24738f470ca5d12740ee4b9223611ca60e93f41371e4a735b267",
-    "experiments/results-v3/zoo/mlp_lags.table.csv": "d59e7c3e09ba7e35ffc20dd86a1e59f5cd207310c7572d103549cf9c64b337b8",
-    "experiments/results-v3/zoo/seasonal_naive.table.csv": "c65b8eab4e509037587810748108a51b3606d398844efc74abf67503222954e8",
-    "experiments/results-v3/zoo/theta.table.csv": "10b0894c8e9637540a75a11ec78bcafc3319c98646c43652040314efe920f855",
     "experiments/results/results.json": "cb8b53b50f30c6b6bfcdf945cd84640fcbeb44ed49588e3ecf87dcc62a59b014",
     "paper/figure_bugs.py": "9715b3bcbe5690fad287feae2c11fd18d1d4983f0357a11b5e5540fa250948b0",
     "paper/figure_causes.py": "c194a8fe43b3053e5b19fe83c789dfaa698f4b3068eaf9ec718933b25cc787eb",
@@ -38,10 +33,10 @@
     "paper/figure_evidence.py": "8ff2e30b0d8fd97033db2a5056b7a095d84760c7fb0dcc2d57f21107d6e296ee",
     "paper/figure_horizon.py": "b04aa62558a98664506fa7b158a00c62b6b5bc73e1beef0242550697dee78a2e",
     "paper/figure_measurement.py": "cd4c9adbd7f6eb430aee77eb9dc216b70e8ba0684b63fcb66855123fe1de09a6",
-    "paper/figure_models.py": "639c127eb4dc1975176f966767837a3517921ccf0413e921383cd3a2b97cbf7d",
-    "paper/figure_mutants.py": "5b2ff3eaf86b619c5394b7fae735ebe6a9cb8fb7f7ab4b9a9a43fce611da65fc",
+    "paper/figure_models.py": "9e9a9fed9d391dae4406f73850db69e72378155ffee75f2d2d4163416988fac1",
+    "paper/figure_mutants.py": "d3123ab66d8f88734d225b1c8d8a5c7b08e760b495c71d5e5a03086195c1a139",
     "paper/figure_scorecard.py": "ec3060e6cc53182decfc4eea7b87db744eefc50669d4cd8ebef51313b4677e5e",
-    "paper/render_figures.py": "b35f112881bb40a1531ce974fba7c92b0c926a3f5813618960745c4c84bafe11",
+    "paper/render_figures.py": "5f0d36b2aa964b0a1b2801d0c32a1a0783842d9ea436331d3e38fb255eef4b0c",
     "paper/vector_canvas.py": "549f9a5b85345b34f72dbae7c1ce709661b831d7b3d1179eadced44984c53a49"
   },
   "paper-bound": {
@@ -51,7 +46,7 @@
       "experiments/results-v3/part-5/table.csv": "18c5cc9dbe7e12f77e5d1bf88b2715a0dd5534b500295224f79900b14ce82ad8",
       "paper/figure_common.py": "aa54f1a4450d39236219036db718951fa12ee772fc814bc1980db64014ce966a",
       "paper/figure_measurement.py": "cd4c9adbd7f6eb430aee77eb9dc216b70e8ba0684b63fcb66855123fe1de09a6",
-      "paper/render_figures.py": "b35f112881bb40a1531ce974fba7c92b0c926a3f5813618960745c4c84bafe11",
+      "paper/render_figures.py": "5f0d36b2aa964b0a1b2801d0c32a1a0783842d9ea436331d3e38fb255eef4b0c",
       "paper/vector_canvas.py": "549f9a5b85345b34f72dbae7c1ce709661b831d7b3d1179eadced44984c53a49"
     },
     "part": "part-5",
@@ -531,7 +526,7 @@
       "experiments/results-v2/results.json": "13b1228e7124b95f30953c8ee23e5189087e4c45d34de12c509ae9433a90b5b5",
       "paper/figure_bugs.py": "9715b3bcbe5690fad287feae2c11fd18d1d4983f0357a11b5e5540fa250948b0",
       "paper/figure_common.py": "aa54f1a4450d39236219036db718951fa12ee772fc814bc1980db64014ce966a",
-      "paper/render_figures.py": "b35f112881bb40a1531ce974fba7c92b0c926a3f5813618960745c4c84bafe11",
+      "paper/render_figures.py": "5f0d36b2aa964b0a1b2801d0c32a1a0783842d9ea436331d3e38fb255eef4b0c",
       "paper/vector_canvas.py": "549f9a5b85345b34f72dbae7c1ce709661b831d7b3d1179eadced44984c53a49"
     },
     "purpose": "The four bugs of Study 2 on the first test case of its seasonal condition; saved forecasts",
@@ -546,7 +541,7 @@
     "inputs_sha256": {
       "paper/figure_causes.py": "c194a8fe43b3053e5b19fe83c789dfaa698f4b3068eaf9ec718933b25cc787eb",
       "paper/figure_common.py": "aa54f1a4450d39236219036db718951fa12ee772fc814bc1980db64014ce966a",
-      "paper/render_figures.py": "b35f112881bb40a1531ce974fba7c92b0c926a3f5813618960745c4c84bafe11",
+      "paper/render_figures.py": "5f0d36b2aa964b0a1b2801d0c32a1a0783842d9ea436331d3e38fb255eef4b0c",
       "paper/vector_canvas.py": "549f9a5b85345b34f72dbae7c1ce709661b831d7b3d1179eadced44984c53a49"
     },
     "plotted": {
@@ -1055,7 +1050,7 @@
       "experiments/results/results.json": "cb8b53b50f30c6b6bfcdf945cd84640fcbeb44ed49588e3ecf87dcc62a59b014",
       "paper/figure_common.py": "aa54f1a4450d39236219036db718951fa12ee772fc814bc1980db64014ce966a",
       "paper/figure_evidence.py": "8ff2e30b0d8fd97033db2a5056b7a095d84760c7fb0dcc2d57f21107d6e296ee",
-      "paper/render_figures.py": "b35f112881bb40a1531ce974fba7c92b0c926a3f5813618960745c4c84bafe11",
+      "paper/render_figures.py": "5f0d36b2aa964b0a1b2801d0c32a1a0783842d9ea436331d3e38fb255eef4b0c",
       "paper/vector_canvas.py": "549f9a5b85345b34f72dbae7c1ce709661b831d7b3d1179eadced44984c53a49"
     },
     "not_run": "A dot marks a check that the study did not run, or could not run on that output",
@@ -1392,7 +1387,7 @@
       "experiments/results/results.json": "cb8b53b50f30c6b6bfcdf945cd84640fcbeb44ed49588e3ecf87dcc62a59b014",
       "paper/figure_common.py": "aa54f1a4450d39236219036db718951fa12ee772fc814bc1980db64014ce966a",
       "paper/figure_dependence.py": "6983b8a91163b39bc097bf13a88b1338220d796e28b1b33621152ac55d1030ad",
-      "paper/render_figures.py": "b35f112881bb40a1531ce974fba7c92b0c926a3f5813618960745c4c84bafe11",
+      "paper/render_figures.py": "5f0d36b2aa964b0a1b2801d0c32a1a0783842d9ea436331d3e38fb255eef4b0c",
       "paper/vector_canvas.py": "549f9a5b85345b34f72dbae7c1ce709661b831d7b3d1179eadced44984c53a49"
     },
     "purpose": "Paths change and every step's samples stay the same; the scores are the Study 1 record",
@@ -1536,7 +1531,7 @@
       "experiments/results-v3/part-1/results.json": "7cb859e5bab16918f3f040405ccc05889f41d0214488102c2db2cad603891647",
       "paper/figure_common.py": "aa54f1a4450d39236219036db718951fa12ee772fc814bc1980db64014ce966a",
       "paper/figure_curves.py": "2ab28a0933e20eb5a92ee6a3437a068c0b94d61821b2b3633974f86609171751",
-      "paper/render_figures.py": "b35f112881bb40a1531ce974fba7c92b0c926a3f5813618960745c4c84bafe11",
+      "paper/render_figures.py": "5f0d36b2aa964b0a1b2801d0c32a1a0783842d9ea436331d3e38fb255eef4b0c",
       "paper/vector_canvas.py": "549f9a5b85345b34f72dbae7c1ce709661b831d7b3d1179eadced44984c53a49"
     },
     "learner": "ridge",
@@ -1776,7 +1771,7 @@
     "inputs_sha256": {
       "paper/figure_common.py": "aa54f1a4450d39236219036db718951fa12ee772fc814bc1980db64014ce966a",
       "paper/figure_horizon.py": "b04aa62558a98664506fa7b158a00c62b6b5bc73e1beef0242550697dee78a2e",
-      "paper/render_figures.py": "b35f112881bb40a1531ce974fba7c92b0c926a3f5813618960745c4c84bafe11",
+      "paper/render_figures.py": "5f0d36b2aa964b0a1b2801d0c32a1a0783842d9ea436331d3e38fb255eef4b0c",
       "paper/vector_canvas.py": "549f9a5b85345b34f72dbae7c1ce709661b831d7b3d1179eadced44984c53a49"
     },
     "plotted": {
@@ -2406,7 +2401,7 @@
       "experiments/results-v3/part-4/results.json": "ea47696640ed7b35800286a1136cac224835f73ad156879b1f8c475b22d62bac",
       "paper/figure_common.py": "aa54f1a4450d39236219036db718951fa12ee772fc814bc1980db64014ce966a",
       "paper/figure_measurement.py": "cd4c9adbd7f6eb430aee77eb9dc216b70e8ba0684b63fcb66855123fe1de09a6",
-      "paper/render_figures.py": "b35f112881bb40a1531ce974fba7c92b0c926a3f5813618960745c4c84bafe11",
+      "paper/render_figures.py": "5f0d36b2aa964b0a1b2801d0c32a1a0783842d9ea436331d3e38fb255eef4b0c",
       "paper/vector_canvas.py": "549f9a5b85345b34f72dbae7c1ce709661b831d7b3d1179eadced44984c53a49"
     },
     "margin_shares": {
@@ -2848,8 +2843,8 @@
       "experiments/results-v3/part-1/manifest.json": "4e930bf60cdf385b8c2dd37c3370520b258207346cb4095046b58c5a41baeb41",
       "experiments/results-v3/part-1/results.json": "7cb859e5bab16918f3f040405ccc05889f41d0214488102c2db2cad603891647",
       "paper/figure_common.py": "aa54f1a4450d39236219036db718951fa12ee772fc814bc1980db64014ce966a",
-      "paper/figure_mutants.py": "5b2ff3eaf86b619c5394b7fae735ebe6a9cb8fb7f7ab4b9a9a43fce611da65fc",
-      "paper/render_figures.py": "b35f112881bb40a1531ce974fba7c92b0c926a3f5813618960745c4c84bafe11",
+      "paper/figure_mutants.py": "d3123ab66d8f88734d225b1c8d8a5c7b08e760b495c71d5e5a03086195c1a139",
+      "paper/render_figures.py": "5f0d36b2aa964b0a1b2801d0c32a1a0783842d9ea436331d3e38fb255eef4b0c",
       "paper/vector_canvas.py": "549f9a5b85345b34f72dbae7c1ce709661b831d7b3d1179eadced44984c53a49"
     },
     "part": "part-1",
@@ -4207,7 +4202,7 @@
       "experiments/results-v2/results.json": "13b1228e7124b95f30953c8ee23e5189087e4c45d34de12c509ae9433a90b5b5",
       "paper/figure_common.py": "aa54f1a4450d39236219036db718951fa12ee772fc814bc1980db64014ce966a",
       "paper/figure_evidence.py": "8ff2e30b0d8fd97033db2a5056b7a095d84760c7fb0dcc2d57f21107d6e296ee",
-      "paper/render_figures.py": "b35f112881bb40a1531ce974fba7c92b0c926a3f5813618960745c4c84bafe11",
+      "paper/render_figures.py": "5f0d36b2aa964b0a1b2801d0c32a1a0783842d9ea436331d3e38fb255eef4b0c",
       "paper/vector_canvas.py": "549f9a5b85345b34f72dbae7c1ce709661b831d7b3d1179eadced44984c53a49"
     },
     "per_step_squared_distance": {
@@ -11819,7 +11814,7 @@
     "inputs_sha256": {
       "paper/figure_common.py": "aa54f1a4450d39236219036db718951fa12ee772fc814bc1980db64014ce966a",
       "paper/figure_scorecard.py": "ec3060e6cc53182decfc4eea7b87db744eefc50669d4cd8ebef51313b4677e5e",
-      "paper/render_figures.py": "b35f112881bb40a1531ce974fba7c92b0c926a3f5813618960745c4c84bafe11",
+      "paper/render_figures.py": "5f0d36b2aa964b0a1b2801d0c32a1a0783842d9ea436331d3e38fb255eef4b0c",
       "paper/vector_canvas.py": "549f9a5b85345b34f72dbae7c1ce709661b831d7b3d1179eadced44984c53a49"
     },
     "instances": 10,
@@ -11974,7 +11969,7 @@
       "seed": 0,
       "source": {
         "algorithm": "sha256",
-        "digest": "cda24b33008e8a422a615f21b99537af032f072b1a4663e0516d6393bd425bfb",
+        "digest": "d8ec0a853324061f562aa3037574593bb9edc19bc933dd376770883a8515d446",
         "file_count": 26,
         "scope": "timegym/**/*.py relative paths and contents"
       },

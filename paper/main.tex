@@ -59,20 +59,19 @@ tests a pipeline on series whose generating rules are known, so every test
 comes with an answer key: the best forecast that anyone who knew those
 rules could make from the history. The distance to that key is the error
 that knowing the rules would have avoided; nobody could avoid the rest. One
-picture scores a pipeline from 0 to 100 on ten kinds of series, and a set of checks looks
-for bugs. We then tested the checks by planting bugs on purpose, by hand
-and, in a study registered before it ran, with a tool that rewrites code.
+picture scores a pipeline from 0 to 100 on ten kinds of series, and a set
+of checks looks for bugs. To test the checks we planted bugs, by hand and,
+in a study registered before it ran, with a tool that rewrites code.
 Of those that ran and changed the forecasts, checks of dates and shapes
-caught few, and checks that shift the history caught half. An alarm on the
-distance from the answer key caught most, and flagged more cases than the
-same alarm on ordinary forecast error, at a similar rate of false alarms.
-Comparing with a trusted version of the pipeline caught all or nearly all.
-Two results surprised us. Fixing a bug can make forecasts worse: on a
-random walk with drift, the broken loop beat the correct one. And sampled
-futures can be shuffled until no path is realistic without changing their
-CRPS, a standard score for probabilistic forecasts. Scorecards of nine
-forecasting models, from the last value to the pretrained Chronos, show
-where each one stops. The package, the study plans, the saved results and
+caught few, checks that shift the history caught half, and an alarm on the
+distance from the answer key caught most. Comparing with a trusted version
+of the pipeline caught all or nearly all. Two results surprised us. Fixing
+a bug can make forecasts worse: on a random walk with drift, the broken
+loop beat the correct one. And sampled futures can be shuffled until no
+path is realistic without changing their CRPS, a standard score for
+probabilistic forecasts. Scorecards of nine forecasting models, from the
+last value to the pretrained Chronos, show where each one stops and whether
+more data would help. The package, the study plans, the saved results and
 the scripts that rerun the studies are open in the GitHub repository
 \href{https://github.com/diogoseca/timegym}{diogoseca/timegym}.
 \end{abstract}
@@ -170,13 +169,16 @@ where the same alarm on forecast error flagged
 \ThirdCurveErrorGenerated\%.
 \item \lead{Fixing a bug can make forecasts worse.} One broken loop beat
 the correct one in \FaultyCloserCases{} of \CasesPerCondition{} random
-walks with drift, for a reason that can be worked out.
+walks with drift.
 \item \lead{A forecast can keep its CRPS and lose its paths.} Shuffling
 sampled futures leaves this standard score exactly where it was.
-\item \lead{Two ideas failed.} A shift check for randomly trained
-networks had no power, and a verdict that a spread is ``close enough''
-was wrong too often in half of the settings we tried. We report both and
-recommend neither.
+\item \lead{A low score has two possible repairs.} On a random walk, Ridge
+on lags loses \FollowRidgeWalkLost{} points, and a longer history wins back
+all but \FollowRidgeWalkWrong. The seasonal naive forecast loses
+\FollowNaiveWalkLost{} and wins back none.
+\item \lead{Two ideas failed.} A shift check for randomly trained networks
+had no power, and a verdict that a spread is ``close enough'' was wrong too
+often in half of the settings. We recommend neither.
 \end{itemize}
 
 \section{An answer key for every forecast}
@@ -235,14 +237,13 @@ fitted to the same history. Fitting a mean to 120 values costs one point,
 so the mark is 99. Fitting the drift of a random walk costs about twelve
 (Appendix~\ref{app:key}).
 
-A forecaster that falls short of the mark does so for one of two reasons,
-and they call for different repairs. It may be able to learn the rule but
-have seen too little of it. That is estimation error, and more data or a
-simpler model cures it. Or it may be unable to follow the rule however
-long it looks. That is the cost of the wrong model, and only another model
-cures it. To tell them apart, fit the same forecaster to a much longer
-history: what goes away was estimation, what stays is the wrong model.
-Section~\ref{sec:models} does this for ten models.
+A forecaster falls short of the mark for one of two reasons. It may be able
+to learn the rule but have seen too little of it: that is estimation error,
+and more data or a simpler model cures it. Or it may be unable to follow
+the rule however long it looks: that is the wrong model, and only another
+model cures it. To tell them apart, fit the same forecaster to a much
+longer history. What goes away was estimation, and what stays is the wrong
+model. Section~\ref{sec:models} does this for ten forecasters.
 
 When a forecast stands for a median or a quantile instead of a mean, the
 key is the median or the quantile, scored with the loss that
@@ -297,6 +298,26 @@ equations and settings.
 
 \subsection{Reading a scorecard}
 \label{sec:grades}
+
+% Declared here so that it lands on the page of Sections 3 and 4.
+\begin{table}[t]
+\centering\small
+\caption{\textbf{Three studies, with less and less choice left to us.} In
+the third a tool chose most of the bugs, and the plan was public before
+the study ran.}
+\label{tab:studies}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.13\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}@{}}
+\toprule
+ & \head{Study 1} & \head{Study 2} & \head{Study 3} \\
+\midrule
+Question & Does each check do what it claims? & Which checks see a bug inside the code? & Do the answers hold for bugs that we did not pick? \\\addlinespace[2.5pt]
+Bugs & 8 ways to damage a finished forecast & 4 placed by hand in the code & \ThirdGenerated{} generated by a tool, 16 written by hand, and the 4 of Study 2 \\\addlinespace[2.5pt]
+Pipeline & Exact answer keys, damaged on purpose & Ridge on six lags, forecasting step by step & The same kind of Ridge pipeline, gradient boosting, and two neural networks \\\addlinespace[2.5pt]
+Series & 64 per bug & 64 per bug in each of 6 conditions & 93 per bug in each of 6 conditions \\\addlinespace[2.5pt]
+Plan & Fixed before the run & Fixed before the run & Published before the run, with the outcomes we expected \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 Figure~\ref{fig:scorecard} is the scorecard of a plain Ridge regression.
 On pure noise it scores \ScorecardNoiseScore{} where 99 is attainable. It
@@ -379,25 +400,6 @@ check notices. This is mutation analysis, a standard way to grade a test
 suite: change a correct program in small ways and see how many of the
 changed copies, the mutants, the tests catch~\cite{jia2011analysis}.
 Table~\ref{tab:studies} shows the three studies.
-
-\begin{table}[t]
-\centering\small
-\caption{\textbf{Three studies, with less and less choice left to us.} In
-the third a tool chose most of the bugs, and the plan was public before
-the study ran.}
-\label{tab:studies}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.13\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}@{}}
-\toprule
- & \head{Study 1} & \head{Study 2} & \head{Study 3} \\
-\midrule
-Question & Does each check do what it claims? & Which checks see a bug inside the code? & Do the answers hold for bugs that we did not pick? \\\addlinespace[2.5pt]
-Bugs & 8 ways to damage a finished forecast & 4 placed by hand in the code & \ThirdGenerated{} generated by a tool, 16 written by hand, and the 4 of Study 2 \\\addlinespace[2.5pt]
-Pipeline & Exact answer keys, damaged on purpose & Ridge on six lags, forecasting step by step & The same kind of Ridge pipeline, gradient boosting, and two neural networks \\\addlinespace[2.5pt]
-Series & 64 per bug & 64 per bug in each of 6 conditions & 93 per bug in each of 6 conditions \\\addlinespace[2.5pt]
-Plan & Fixed before the run & Fixed before the run & Published before the run, with the outcomes we expected \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 The six conditions are pairs of series: noise around two different levels,
 two kinds of mean reversion, opposing trends, seasonal cycles, and random
@@ -634,35 +636,34 @@ an iteration limit, on raw lags in about half of the cases.}
 
 Do these results depend on Ridge? We swapped in gradient boosting and
 small neural networks (Figure~\ref{fig:learners}). With gradient boosting,
-the pattern carries over. A network that draws a new training seed at every
-fit fails the shift check without any bug. Keep one seed, and a network
-that scales its own lags follows a shift exactly. The check then works, but
-it catches \FollowShiftCaught{} of \ThirdLearnerMutants{} generated bugs
-where boosting caught \FollowBoostingShiftCaught{}. The others switch on a
-scaling step in training only, and such a network largely undoes it by
-itself. So try a shift check on the clean pipeline before trusting it on a
-changed one.
+the pattern carries over. Networks bring two problems of their own.
 
-Training has to finish, too. Our first network hit its iteration limit on
-every fit, and with it the paired check caught only
+The first is chance. A network that draws a new training seed at every fit
+fails the shift check without any bug. Keep one seed, and a network that
+scales its own lags follows a shift exactly. The check then works, but it
+catches \FollowShiftCaught{} of \ThirdLearnerMutants{} generated bugs where
+boosting caught \FollowBoostingShiftCaught{}. The others switch on a scaling
+step in training only, and such a network largely undoes it by itself.
+
+The second is training that stops too early. Our first network hit its
+iteration limit on every fit, and the paired check caught only
 \ThirdWindowPairedCaught{} generated and \ThirdWindowCataloguePairedCaught{}
 hand-written bugs of \ThirdLearnerMutants{} each, against
 \ThirdOtherPairedCaught{} and \ThirdOtherCataloguePairedCaught{} with
-boosting. We suspected that a network cut short changes too much from one
-training run to the next. A network on the same lags that trains until it
-stops by itself needs a weight penalty, or its forecasts explode. With one
-it hardly depends on its seed, and it brings the counts to
-\FollowPairedCaught{} and \FollowCataloguePairedCaught{}. They stay there,
-at \FollowOtherSeedsCaught{} and \FollowOtherSeedsCatalogueCaught{}, when
-the faulty pipeline is trained with other seeds than the clean one.
+boosting. A network on the same lags that trains until it stops by itself
+brings the counts to \FollowPairedCaught{} and
+\FollowCataloguePairedCaught{}. Trained with other seeds than the clean
+pipeline, it still catches \FollowOtherSeedsCaught{} and
+\FollowOtherSeedsCatalogueCaught{}. It needs a weight penalty, or its
+forecasts explode.
 
-We also tried to rescue the shift check for networks that change their
-seed. A calibrated version asks only whether the shifted forecast looks
-like one more training run. It raised few false alarms, on
-\ThirdCalibratedCleanPercent\% of clean cases, and flagged
-\ThirdCalibratedMutantPercent\% of the cases with bugs, which is to say
-that it saw nothing. With the trained network it flagged
-\FollowCalibratedMutantPercent\%. We do not recommend it.
+We also tried a shift check for networks that change their seed. It asks
+only whether the shifted forecast looks like one more training run. It
+flagged \ThirdCalibratedCleanPercent\% of the clean cases and
+\ThirdCalibratedMutantPercent\% of the cases with bugs
+(\FollowCalibratedMutantPercent\% with the trained network), which is to say
+that it saw nothing. So let training finish, keep one seed, and try a shift
+check on the clean pipeline before trusting it on a changed one.
 
 \subsection{One suite, two questions, and a verdict to avoid}
 
@@ -907,8 +908,10 @@ with a pipeline to look after, our results come down to a short routine.
 \item \lead{Run the output checks on every forecast.} They need no
 calibration, and nothing else catches a wrong date as cheaply.
 \item \lead{Read the scorecard against the attainable score.} A wide gap
-on one kind of series shows what the pipeline cannot do. Decide whether your
-data contains that kind.
+on one kind of series shows what the pipeline cannot do. Score it again
+on a longer history (\code{run(history\_length=1920)}): a gap that closes
+calls for more data or a simpler model, a gap that stays for another model. Then decide whether your data
+contains that kind of series.
 \item \lead{Keep the last version you trusted, and compare every change
 with it on the same series.} In our studies only writing the algorithm twice caught more.
 \item \lead{Do not judge a fix by the error.} Correct code can forecast
