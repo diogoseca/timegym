@@ -702,21 +702,14 @@ def study3_macros(summary):
     """Macro name to value for every number the hand-written prose takes from the Study 3 records."""
     check_study3_conclusions(summary)
     first, second, third = summary["part_1"], summary["part_2"], summary["part_3"]
-    fourth, fifth, zoo = summary["part_4"], summary["part_5"], summary["zoo"]
+    fourth, fifth = summary["part_4"], summary["part_5"]
     ray, catalogue = first["caught"]["cosmic_ray"], first["caught"]["catalogue"]
     shift, learners = second["calibrated_shift"], second["learners"]
     window, boosting = learners["mlp_window_standardized"]["caught"], learners["hgb"]["caught"]
     variants = third["variants"]
     within, curves = fourth["verdicts"]["WITHIN_TOLERANCE"], first["curves"]["sources"]
-    low, high = zoo["noise"]
-
-    def score(model, pattern, noise=low):
-        return f"{zoo['cells'][model, (pattern, noise)]:.0f}"
-
     return {
         "ThirdSubjectLines": first["subject_lines"], "ThirdMutantSources": summary["records"]["mutant_sources"],
-        "ThirdZooCells": len(zoo["cells"]), "ThirdZooAboveMark": zoo["above_mark"],
-        "ThirdZooAboveMarkMost": f"{zoo['above_mark_most']:.1f}",
         "ThirdPython": summary["records"]["pythons"][0],
         "ThirdGenerated": first["generated"], "ThirdCrashing": first["not_runnable"],
         "ThirdEquivalent": ray["equivalent"], "ThirdSilent": ray["mutants"],
@@ -756,14 +749,6 @@ def study3_macros(summary):
         "ThirdCurveKeyClean": _percent(first["curves"]["false_alarm"]["answer_key"]["rate"]),
         "ThirdCurveErrorClean": _percent(first["curves"]["false_alarm"]["loss"]["rate"]),
         "ThirdSignMore": curves["cosmic_ray"]["more"], "ThirdSignTies": curves["cosmic_ray"]["ties"],
-        "ThirdZooBoostingTrend": score("hgb_lags", "trend"), "ThirdZooBoostingShift": score("hgb_lags", "level_shift"),
-        "ThirdZooThetaShift": score("theta", "level_shift"), "ThirdZooEtsCycles": score("ets", "cycles"),
-        "ThirdZooCyclesMark": f"{zoo['marks']['cycles', low]:.0f}",
-        "ThirdZooLastWalk": score("last_value", "random_walk"),
-        "ThirdZooPerceptronWalk": score("mlp_lags", "random_walk"),
-        "ThirdZooChronosNoise": score(PRETRAINED, "noise"),
-        "ThirdZooChronosReversion": score(PRETRAINED, "mean_reverting", high),
-        "ThirdZooChronosTrend": score(PRETRAINED, "trend"),
     }
 
 
@@ -1058,14 +1043,15 @@ def zoo_section(zoo):
         r"\subsection{Study 3: nine models}",
         r"\label{sec:results-zoo}",
         "",
-        r"Figure~\ref{fig:models} prints every score, and the records hold the interval of each. Before its run, "
-        "the plan stated how each kind of series relates to the synthetic part of the data that Chronos was trained "
-        "on, which comes from Gaussian processes with constant, white-noise, linear, RBF, rational-quadratic and "
+        r"The registered run scored nine models on 30 series per cell. Figure~\ref{fig:models} repeats it on 100, with "
+        "the perceptron replaced by a network that finishes training. Before the registered run, the plan stated how "
+        "each kind of series relates to the synthetic part of the data that Chronos was trained on, which comes from "
+        "Gaussian processes with constant, white-noise, linear, RBF, rational-quadratic and "
         r"periodic kernels~\cite{ansari2024chronos}. Five kinds resemble it (pure noise, a fixed level, a trend, a "
         "seasonal cycle, and a trend with a cycle), irregular cycles do in part, and four are not in it (a level "
-        f"shift, mean reversion and the two random walks). Chronos scores {spread('resembling')} on the first group, "
-        f"{cycles} on irregular cycles and {spread('not_contained')} on the last. So the resemblance does not order "
-        "its scores. What its real training data held cannot be stated.",
+        f"shift, mean reversion and the two random walks). There Chronos scored {spread('resembling')} on the first "
+        f"group, {cycles} on irregular cycles and {spread('not_contained')} on the last. So the resemblance does not "
+        "order its scores. What its real training data held cannot be stated.",
     ]
     return "\n".join(text)
 

@@ -39,7 +39,7 @@ def test_the_manuscript_uses_exactly_the_macros_that_are_generated(summary):
     used = set(re.findall(r"\\(Third[A-Za-z]+)", manuscript))
     assert used == set(macros)
     committed = (ROOT / "paper/generated-macros.tex").read_text(encoding="utf-8")
-    assert committed.endswith(render.macros_text(summary))
+    assert committed.count(render.macros_text(summary)) == 1
     for name, value in macros.items():
         assert committed.count(rf"\newcommand{{\{name}}}{{{value}}}") == 1
 
@@ -67,7 +67,7 @@ def test_the_abstract_words_match_the_mutant_counts(summary):
     assert macros["ThirdKeyCaught"] >= 0.8 * changed
     assert macros["ThirdCurveKeyGenerated"] > macros["ThirdCurveErrorGenerated"]
     assert abs(float(macros["ThirdCurveKeyClean"]) - float(macros["ThirdCurveErrorClean"])) < 1
-    assert "Scorecards of nine forecasting models" in words and macros["ThirdZooCells"] == 9 * 20
+    assert "Scorecards of nine forecasting models" in words and len(summary["zoo"]["cells"]) == 9 * 20
 
 
 def test_every_statement_is_checked_against_the_records(summary):

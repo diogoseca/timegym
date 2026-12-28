@@ -233,10 +233,16 @@ cost of that estimation is part of $A$. TimeGym therefore prints a second
 number beside each score: what the row's own true model gets when it is
 fitted to the same history. Fitting a mean to 120 values costs one point,
 so the mark is 99. Fitting the drift of a random walk costs about twelve
-(Appendix~\ref{app:key}). The mark is a yardstick, not a ceiling: among
-the \ThirdZooCells{} model scores of Section~\ref{sec:models},
-\ThirdZooAboveMark{} exceed it, by at most \ThirdZooAboveMarkMost{}
-points.
+(Appendix~\ref{app:key}).
+
+A forecaster that falls short of the mark does so for one of two reasons,
+and they call for different repairs. It may be able to learn the rule but
+have seen too little of it. That is estimation error, and more data or a
+simpler model cures it. Or it may be unable to follow the rule however
+long it looks. That is the cost of the wrong model, and only another model
+cures it. To tell them apart, fit the same forecaster to a much longer
+history: what goes away was estimation, what stays is the wrong model.
+Section~\ref{sec:models} does this for ten models.
 
 When a forecast stands for a median or a quantile instead of a mean, the
 key is the median or the quantile, scored with the loss that
@@ -617,33 +623,46 @@ fail once it draws enough samples.
 % BEGIN VECTOR FIGURE paper-learners
 \input{figures/paper-learners.tikz}
 % END VECTOR FIGURE paper-learners
-\caption{\textbf{Three other learners.} Left: the largest miss when the
-history of a bug-free pipeline is raised by 10. Ridge and gradient
-boosting follow the shift to rounding error; neither neural network does.
-Right: bugs caught with each learner, in at least one of six conditions.}
+\caption{\textbf{Other learners.} Left: the largest miss when the history
+of a bug-free pipeline is raised by 10. A network that draws a new training
+seed at every fit does not follow the shift; with one seed it does. Right:
+bugs caught with each learner, in at least one of six conditions. The
+trained network keeps one seed. Training of the other two was cut short at
+an iteration limit, on raw lags in about half of the cases.}
 \label{fig:learners}
 \end{figure}
 
-Do these results depend on Ridge? We swapped in gradient boosting and two
+Do these results depend on Ridge? We swapped in gradient boosting and
 small neural networks (Figure~\ref{fig:learners}). With gradient boosting,
-the pattern carries over. With the networks the shift check fails on a
-pipeline that has no bug. The network on scaled lags follows a shift
-only up to the randomness of its training; the one on raw lags does not
-follow it at all. So try a shift check on the clean pipeline before trusting it on a
+the pattern carries over. A network that draws a new training seed at every
+fit fails the shift check without any bug. Keep one seed, and a network
+that scales its own lags follows a shift exactly. The check then works, but
+it catches \FollowShiftCaught{} of \ThirdLearnerMutants{} generated bugs
+where boosting caught \FollowBoostingShiftCaught{}. The others switch on a
+scaling step in training only, and such a network largely undoes it by
+itself. So try a shift check on the clean pipeline before trusting it on a
 changed one.
 
-We also tried to rescue the check for the first network. A calibrated
-version asks only whether the shifted forecast looks like one more
-training run. It kept its promise on
-false alarms, \ThirdCalibratedCleanPercent\% on clean cases, and flagged
+Training has to finish, too. Our first network hit its iteration limit on
+every fit, and with it the paired check caught only
+\ThirdWindowPairedCaught{} generated and \ThirdWindowCataloguePairedCaught{}
+hand-written bugs of \ThirdLearnerMutants{} each, against
+\ThirdOtherPairedCaught{} and \ThirdOtherCataloguePairedCaught{} with
+boosting. We suspected that a network cut short changes too much from one
+training run to the next. A network on the same lags that trains until it
+stops by itself needs a weight penalty, or its forecasts explode. With one
+it hardly depends on its seed, and it brings the counts to
+\FollowPairedCaught{} and \FollowCataloguePairedCaught{}. They stay there,
+at \FollowOtherSeedsCaught{} and \FollowOtherSeedsCatalogueCaught{}, when
+the faulty pipeline is trained with other seeds than the clean one.
+
+We also tried to rescue the shift check for networks that change their
+seed. A calibrated version asks only whether the shifted forecast looks
+like one more training run. It raised few false alarms, on
+\ThirdCalibratedCleanPercent\% of clean cases, and flagged
 \ThirdCalibratedMutantPercent\% of the cases with bugs, which is to say
-that it saw nothing. We do not recommend it. The same network also blunts
-the paired check, which catches \ThirdWindowPairedCaught{} and
-\ThirdWindowCataloguePairedCaught{} of \ThirdLearnerMutants{} generated
-and hand-written bugs, against \ThirdOtherPairedCaught{} and
-\ThirdOtherCataloguePairedCaught{} for the other two learners. A likely
-reason, which we did not test, is that its forecasts vary so much between
-training runs that a bug must do more damage to stand out.
+that it saw nothing. With the trained network it flagged
+\FollowCalibratedMutantPercent\%. We do not recommend it.
 
 \subsection{One suite, two questions, and a verdict to avoid}
 
@@ -680,39 +699,66 @@ returned at most about 5\% of the time, it came back too often in
 \ThirdWithinHighest{} of \ThirdRepetitions{} repetitions
 (Figure~\ref{fig:measurement}, right). It is not in the package.
 
-\subsection{Where nine forecasting models stop}
+\subsection{Where nine forecasting models stop, and why}
 \label{sec:models}
 
 \begin{figure}[t]
 \centering
-% BEGIN VECTOR FIGURE paper-models
-\input{figures/paper-models.tikz}
-% END VECTOR FIGURE paper-models
-\caption{\textbf{Nine models, twenty limits.} Scores out of 100 at low and
-high noise, over 30 series per cell. The first column is the attainable
-score; a darker cell is closer to it. The rows are mechanisms, not a
-sample of real series, so column averages would mean little and we give
-none.}
-\label{fig:models}
+% BEGIN VECTOR FIGURE paper-ranges
+\input{figures/paper-ranges.tikz}
+% END VECTOR FIGURE paper-ranges
+\caption{\textbf{Ten forecasters next to the right model.} Scores at low
+noise with their 95\% ranges, over \FollowSeries{} series per panel. The
+blue band is the row's own rule, fitted to the same histories: the
+attainable score. An orange triangle marks a model that is measurably worse. The panels are
+mechanisms, not a sample of real series, so an average over them would
+mean little and we give none. Figure~\ref{fig:models} adds high noise.}
+\label{fig:ranges}
 \end{figure}
 
-Figure~\ref{fig:models} puts nine common models through the scorecard with
-fixed settings. No check failed for any of them, and each has its own
-signature. At low noise, gradient boosting scores \ThirdZooBoostingTrend{} on a
-straight line, since a tree cannot predict a value it has never seen, and
-\ThirdZooBoostingShift{} on a level shift, where Theta scores
-\ThirdZooThetaShift. ETS handles trends and seasons and scores
-\ThirdZooEtsCycles{} on irregular cycles, where \ThirdZooCyclesMark{} is
-attainable. The last value, the simplest forecast there is,
-scores \ThirdZooLastWalk{} on a random walk, and the neural network
-\ThirdZooPerceptronWalk.
+Figure~\ref{fig:ranges} puts nine common models and our Ridge pipeline
+through the scorecard with fixed settings. Beside them stands the right
+model, which is told the rule of the row and has to estimate the rest. Of
+the \FollowScores{} scores at both noise levels, \FollowAsGood{} are as good
+as its own: automatic ARIMA's on irregular cycles at low noise, and
+Chronos's on mean reversion at high noise. The other gaps run from less than a point to nearly the whole
+score. No check failed for any of the nine in Study 3, so a bug is an
+unlikely reason. It is the model, or the data.
 
-Chronos, a model pretrained on many series~\cite{ansari2024chronos}, scores
-\ThirdZooChronosNoise{} on pure noise and \ThirdZooChronosReversion{} on
-noisy mean reversion without being fitted to either. Its lowest score,
-\ThirdZooChronosTrend, is on a clean straight line, although linear trends
-are part of the synthetic data it was trained on. We rank nothing here. A
-model that fails on random walks is fine for a business that has none.
+\begin{figure}[t]
+\centering
+% BEGIN VECTOR FIGURE paper-split
+\input{figures/paper-split.tikz}
+% END VECTOR FIGURE paper-split
+\caption{\textbf{Same loss, different repair.} The points each model loses
+at low noise, divided by fitting it again on 16 times the history (4 times
+for Chronos). Blue went away: more data or a simpler model would help.
+Hatched orange stayed: only another model, or another way of training it,
+will. The dark tick is what the right model loses.}
+\label{fig:split}
+\end{figure}
+
+Figure~\ref{fig:split} says which. On a random walk, Ridge on lags loses
+\FollowRidgeWalkLost{} points and the seasonal naive forecast
+\FollowNaiveWalkLost, for opposite reasons. All but
+\FollowRidgeWalkWrong{} of Ridge's points are estimation error, so a longer
+history repairs it. For the naive forecast none are. Gradient boosting
+loses \FollowBoostingTrendLost{} points on a straight line and gains nothing
+from more of it, since a tree cannot predict a value it has never seen. ETS
+does both: it loses \FollowEtsSeasonLost{} points on a seasonal cycle,
+nearly all for want of data, and \FollowEtsCyclesLost{} on irregular cycles,
+which it cannot express however long it looks.
+
+The strong points are just as specific. Boosting scores
+\FollowBoostingShift{} on a sudden level shift, where Theta scores
+\FollowThetaShift. The last value, the simplest forecast there is,
+scores \FollowLastWalk{} on a random walk. Chronos, a model pretrained on
+many series~\cite{ansari2024chronos}, scores \FollowChronosNoise{} on pure
+noise without being fitted to it, and only \FollowChronosTrend{} on a clean
+straight line of 120 steps, although linear trends are part of the synthetic
+data it was trained on. Most of that is estimation error: shown 480 steps, it scores
+\FollowChronosLongTrend. We rank nothing here. A model that fails on random walks is
+fine for a business that has none.
 
 \subsection{Can predictability be measured without the key?}
 
@@ -923,6 +969,22 @@ measured on 200 other series of the row, so a model can exceed it by
 chance, by shrinking its estimates, or by bringing knowledge from
 elsewhere.
 
+\paragraph{Estimation or the wrong model.} Fit the same forecaster to a
+history of 120 steps and, on other series of the same row, to one of
+1,920. Call its avoidable errors $A$ and $B$. The points it loses divide
+into
+\begin{equation}
+ 100-\mathrm{score}=\frac{100\,A}{U+A}
+ =\underbrace{\frac{100\,B}{U+A}}_{\text{wrong model}}
+ +\underbrace{\frac{100\,(A-B)}{U+A}}_{\text{estimation}} .
+ \label{eq:split}
+\end{equation}
+Sixteen times the data removes the second part and leaves the first. The
+split is slightly too hard on the model: an error that shrinks as $1/n$
+still has a sixteenth of itself left at 1,920 steps, and that counts as
+wrong model. Where a longer history made a forecaster worse, $B>A$, we
+count all of the loss as wrong model.
+
 \paragraph{The kinds of series.} Table~\ref{tab:families} gives the five
 core families with Gaussian innovations
 $\epsilon_t\sim\mathcal{N}(0,\Omega)$, independent over time and possibly
@@ -961,7 +1023,7 @@ Random walk, with or without drift & $Y_t=Y_{t-1}+c+\epsilon_t$;\quad $m_h=y_{L-
 forecast 24. The two columns are noise levels with standard deviation 0.5
 and 2: the white noise of the first six rows, and the measurement noise
 added to the last four, whose shocks keep the standard deviation given. A
-cell averages 10 series by default (30 in Figure~\ref{fig:models}), and
+cell averages 10 series by default (\FollowSeries{} in Figure~\ref{fig:models}), and
 the attainable score is scored on 200 further series.}
 \label{tab:scorecard-settings}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.25\linewidth}>{\raggedright\arraybackslash}p{0.69\linewidth}@{}}
@@ -1209,14 +1271,16 @@ with \ThirdRepetitions{} repetitions per setting.
 scorecard cell, the spectral bound of Feng et al.~\cite{feng2026beyond} is
 computed as their paper defines it, from the last 24 observations and the
 24 realized future values, and weighted permutation entropy from the 120
-observations with word length 3. The nine models of
-Figure~\ref{fig:models} are the last value; the seasonal naive forecast;
+observations with word length 3. The nine models scored are the last
+value; the seasonal naive forecast;
 ETS, automatic ARIMA and Theta from
 StatsForecast~\cite{statsforecast2026}; gradient boosting and the
 window-standardized perceptron on lags; the small pretrained Chronos at a
 fixed revision~\cite{ansari2024chronos}; and context parroting, which
 copies what followed the most similar earlier
 stretch~\cite{zhang2026context}. No setting was tuned.
+Figure~\ref{fig:models} shows them with a trained network in the place of
+the perceptron (Section~\ref{sec:followup}).
 
 \begin{table}[!htb]
 \centering\footnotesize
@@ -1240,6 +1304,43 @@ Three analyses were chosen after the results: bugs grouped by function, the read
 \end{tabular}
 \end{table}
 
+\subsection{Follow-up to Study 3: a trained network, ranges and causes}
+\label{sec:followup}
+
+We added three measurements after the results of Study 3 were known. Their
+plan and code were pushed to the public repository before they ran
+(protocol 3.1). It names the pilot runs, all on series that no study uses,
+and seven expectations, two of which turned out wrong
+(Appendix~\ref{sec:results-network}). What differed from it is in
+\code{experiments/README.md}; no number depends on it.
+
+\paragraph{A network that finishes training.} The perceptron on scaled lags
+stopped at its limit of 500 iterations on every fit. The network that
+replaces it sees the same lags, scaled in the same way, through one hidden
+layer of 32 tanh units, one network per target series. L-BFGS trains it
+with a weight penalty of 10 until it stops by itself. That is the largest
+penalty we tried that leaves the network visibly nonlinear; larger ones
+turn it into a linear regression. All fits on one case start from one
+training seed, so a clean and a faulty pipeline differ only by the bug. We
+repeat the paired check with other seeds for the faulty pipeline, and the
+calibrated shift check with a new seed at every fit, on the first 16 series
+of each condition. Bugs, series and decision rules are those of Study 3.
+
+\paragraph{Ranges.} Every model forecasts the same 100 series in each of
+the 20 cells of the scorecard; the first 30 are those of Study 3. The right
+model is the one behind the attainable score, the row's own family, fitted
+to each of the same histories. The range of a score is the package's
+(Appendix~\ref{app:scorecard}). To compare a model with the right model we
+divide their avoidable errors, leave one series out at a time to get the
+standard error of the logarithm of that ratio, and call the model worse
+when the 95\% interval lies above 1. The ranges are not corrected for their
+number: they describe cells, and rank no model.
+
+\paragraph{Causes.} The split of Equation~\ref{eq:split} uses 100 other
+series of 1,920 steps, 40 for automatic ARIMA. Chronos reads at most 512
+steps, so its long history has 480, on 40 series. The level shift stays at
+three quarters of the history.
+
 \section{Full results}
 \label{sec:results-full}
 
@@ -1260,6 +1361,23 @@ behind every figure, study by study.
 \IfFileExists{generated-study3.tex}{\input{generated-study3.tex}}{%
 \PackageError{timegym}{Missing generated-study3.tex}{Run experiments.render_study3 before compiling.}}
 % END GENERATED STUDY3
+
+% BEGIN GENERATED FOLLOWUP
+\IfFileExists{generated-followup.tex}{\input{generated-followup.tex}}{%
+\PackageError{timegym}{Missing generated-followup.tex}{Run experiments.render_study3_followup before compiling.}}
+% END GENERATED FOLLOWUP
+
+\begin{figure}[htbp]
+\centering
+% BEGIN VECTOR FIGURE paper-models
+\input{figures/paper-models.tikz}
+% END VECTOR FIGURE paper-models
+\caption{\textbf{Every score.} Ten models at low and high noise, over
+\FollowSeries{} series per cell. The first column is the right model on the
+same series, and a darker cell is closer to it. A dot marks a score that is
+as good. The records hold the range of each score.}
+\label{fig:models}
+\end{figure}
 
 \section{More related work}
 \label{app:related}
@@ -1388,7 +1506,8 @@ environments, which the records list.
 The records are in the repository under \code{experiments/}:
 \code{results/} holds Study 1, \code{results-v2/} Study 2,
 \code{results-v2-followup/} and \code{results-v2-addendum/} its exploratory
-additions, and \code{results-v3/} Study 3. The result digest of Study 1 is
+additions, \code{results-v3/} Study 3, and \code{results-v3-followup/} its
+follow-up. The result digest of Study 1 is
 \texttt{cb8b53b50f30c6b6}. That of Study 2 is \texttt{13b1228e7124b95f}; it was
 \texttt{ba9b2e90145ca50d} before two offline migrations that removed
 duplicates and renamed fields. The digests identify the stored files. A

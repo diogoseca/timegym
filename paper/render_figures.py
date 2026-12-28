@@ -30,6 +30,9 @@ STUDY_2 = ["experiments/protocol-v2.json", "experiments/results-v2/results.json"
            "experiments/results-v2-followup/results.json", "experiments/results-v2-followup/manifest.json"]
 
 
+FOLLOWUP = "experiments/results-v3-followup"
+
+
 def _study_3(part, *tables):
     return [f"experiments/results-v3/{part}/{name}" for name in ("results.json", "manifest.json", *tables)]
 
@@ -54,17 +57,19 @@ FIGURES = {
                          [f"{PAPER}/figure_dependence.py", "experiments/results/results.json",
                           "experiments/results-v2/manifest.json"]),
     "paper-learners": (_builder("figure_mutants", "build_learners"),
-                       [f"{PAPER}/figure_mutants.py", *_study_3("part-2", "shift_classification.csv")]),
+                       [f"{PAPER}/figure_mutants.py", *_study_3("part-2", "shift_classification.csv"),
+                        f"{FOLLOWUP}/network/shift_classification.csv", f"{FOLLOWUP}/summary/bugs-caught.csv"]),
     "paper-measurement": (_builder("figure_measurement", "build_measurement"),
                           [f"{PAPER}/figure_measurement.py", *_study_3("part-3", "variants.csv"),
                            *_study_3("part-4", "cells.csv")]),
-    "paper-models": (_builder("figure_models", "build_models"),
-                     [f"{PAPER}/figure_models.py"]
-                     + [f"experiments/results-v3/zoo/{model}.table.csv" for model in
-                        ("last_value", "seasonal_naive", "ets", "auto_arima", "theta", "hgb_lags", "mlp_lags",
-                         "context_parroting", "chronos_small")]),
+    "paper-ranges": (_builder("figure_models", "build_ranges"),
+                     [f"{PAPER}/figure_models.py", f"{FOLLOWUP}/summary/against-right-model.csv"]),
+    "paper-split": (_builder("figure_models", "build_split"),
+                    [f"{PAPER}/figure_models.py", f"{FOLLOWUP}/summary/split.csv"]),
     "paper-bound": (_builder("figure_measurement", "build_bound"),
                     [f"{PAPER}/figure_measurement.py", *_study_3("part-5", "table.csv")]),
+    "paper-models": (_builder("figure_models", "build_models"),
+                     [f"{PAPER}/figure_models.py", f"{FOLLOWUP}/summary/against-right-model.csv"]),
 }
 
 # Fingerprints recorded at the top level of a full render.

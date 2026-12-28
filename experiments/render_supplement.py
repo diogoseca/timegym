@@ -182,13 +182,14 @@ def render_tex(results, manifest, followup=None):
     return "\n\n".join(lines) + "\n"
 
 
-def render_macros(results, manifest, pilot_manifest, followup=None, addendum=None, study3=None):
+def render_macros(results, manifest, pilot_manifest, followup=None, addendum=None, study3=None, study3_followup=None):
     """Caption and prose macros.
 
     ``followup`` adds those of the exploratory follow-up (protocol 2.1),
     ``addendum`` those of the second exploratory record (protocol 2.2) and
     ``study3`` (the summary of ``experiments.render_study3.summarize``) those of
-    Study 3 (protocol 3.0).
+    Study 3 (protocol 3.0), and ``study3_followup`` (the data of
+    ``experiments.render_study3_followup.collect``) those of protocol 3.1.
     """
     selected = next(row for row in results["model"]["loss_summaries"]
                     if row["condition"] == "random_walk_drifts" and row["fault"] == "stale_recursive_state")
@@ -243,6 +244,9 @@ def render_macros(results, manifest, pilot_manifest, followup=None, addendum=Non
                                for name, found in study3["records"]["versions"].items()),
                            "Study 3 ran with the NumPy, pandas, SciPy and scikit-learn versions of Study 2")
         text += macros_text(study3)
+    if study3_followup is not None:
+        from .render_study3_followup import macros_text as followup_macros_text
+        text += followup_macros_text(study3_followup)
     return text
 
 
@@ -307,8 +311,9 @@ def main():
     pilot_manifest = json.loads(args.pilot_manifest.read_text())
     from .render_study3 import RESULTS, load_study3, summarize
     study3 = summarize(load_study3(args.study3_dir if args.study3_dir else RESULTS))
+    from .render_study3_followup import collect
     (args.paper_dir / "generated-macros.tex").write_text(render_macros(results, manifest, pilot_manifest, followup,
-                                                                             addendum, study3))
+                                                                             addendum, study3, collect()))
     print(json.dumps({"tables": str(fragment), "macros": str(args.paper_dir / "generated-macros.tex")}))
 
 

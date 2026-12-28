@@ -18,7 +18,7 @@ def paper_tree(tmp_path):
     source = ROOT / "paper"
     for name in ("main.tex", "references.bib", "build_standalone.py",
                  "generated-results.tex", "generated-supplement.tex", "generated-study3.tex",
-                 "generated-macros.tex"):
+                 "generated-followup.tex", "generated-macros.tex"):
         (tmp_path / name).write_bytes((source / name).read_bytes())
     (tmp_path / "figures").mkdir()
     for scene in (source / "figures").glob("*.tikz"):
@@ -42,8 +42,8 @@ def test_standalone_cli_detects_drift_without_writing(paper_tree):
 
 
 @pytest.mark.parametrize("name", ["generated-results.tex", "generated-supplement.tex",
-                                  "generated-study3.tex", "generated-macros.tex",
-                                  "figures/paper-scorecard.tikz",
+                                  "generated-study3.tex", "generated-followup.tex",
+                                  "generated-macros.tex", "figures/paper-scorecard.tikz",
                                   "references.bib"])
 def test_standalone_tracks_each_input(paper_tree, name):
     original = build(paper_dir=paper_tree)
